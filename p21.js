@@ -49,10 +49,10 @@ ES['All crews work 8:00 AM – 7:00 PM, Friday till 1:15 PM']='Todas las cuadril
 async function put(keys,apply,okMsg){apply();save();let res;
   try{res=window.EX_saveNow?await EX_saveNow({keys:keys.map(k=>['sched',k]),waitMs:15000}):{ok:true,v:21};}catch(e){res={error:String(e&&e.message||e)};}
   try{renderSched();}catch(e){}
-  if(res&&res.ok){toast('✓ '+okMsg,'green');return true;}
+  if(res&&res.ok){toast(okMsg,'green');return true;}
   if(res&&res.rejected&&res.rejected.length){const stale=res.rejected.some(x=>x.stale);if(stale&&window.EX_catchUp){try{await EX_catchUp();}catch(e){}}
     ask(T('Not saved'),'<div style="font-size:14px;line-height:1.45">'+E(stale?T('Someone else changed this day first. Open it again and try once more.'):T('The server did not accept this change.'))+'</div>',null,'OK');return false;}
-  toast('⏳ '+T('Saved on this phone — it will be sent automatically'),'blue');return true;}
+  toast(T('Saved on this phone — it will be sent automatically'),'blue');return true;}
 const stamp=()=>({rev:0,by:me().id,at:Date.now()});
 function cleanA(a){const o={id:a.id||newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;return o;}   // home: Baruch 11/20 — the end the boss set with "Go home at"
 // Baruch 11/20: the same job right after itself is ONE job (crew 4: 246 Cherry 8:00–1:15 + "at 1:15, go home at 2:30" → 8:00–2:30)
@@ -84,6 +84,8 @@ function css(){if(document.getElementById('p21css'))return;const st=document.cre
   +'#p21Body .p21q{width:100%;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--g2);background:var(--g1);color:inherit;margin:2px 0 4px}'
   +'#p21Body .p21sel{display:flex;flex-wrap:wrap;gap:4px 20px;margin:2px 2px 4px}#p21Body .p21sel button{background:none;border:0;border-bottom:2px solid transparent;padding:5px 0;font-size:15px;color:var(--g4);cursor:pointer}'
   +'#p21Body .p21sel button.on{color:inherit;font-weight:700;border-bottom-color:currentColor}'
+  +'#p21Body .p21sel{display:flex;flex-wrap:wrap;gap:4px;background:var(--g1);border-radius:12px;padding:3px;margin:2px 0 6px}#p21Body .p21sel button{flex:1 1 auto;border:0;border-radius:9px;padding:10px 8px;font-size:14px;color:var(--g4);text-align:center}#p21Body .p21sel button.on{background:#2f6fde;color:#fff;font-weight:600}html[data-theme=dark] #p21Body .p21sel button.on{background:#f2f2f7;color:#111}'
+  +'#p21Body .p21g{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:600;margin:14px 2px 5px}'
   +'#p21Body .p21pp{display:flex;flex-wrap:wrap;gap:7px;margin:4px 2px}#p21Body .p21pp button{border:1px solid var(--g2);background:none;color:inherit;border-radius:18px;padding:6px 12px;font-size:14px;cursor:pointer}'
   +'#p21Body .p21pp button.on{background:var(--blue);color:#fff;border-color:var(--blue)}'
   +'#p21Body .p21sum{font-size:13px;color:var(--g4);margin:12px 2px 0;line-height:1.4}#p21Body .p21sum b{color:inherit}'
@@ -213,7 +215,7 @@ async function go(){const st=startMin();const isT=S.day===todayK();
 
 function lateIds(crew){const t0=new Date().toDateString();const last={};(D.goHomeLog||[]).filter(x=>x&&new Date(x.ts).toDateString()===t0).sort((a,b)=>a.ts-b.ts).forEach(x=>{last[x.who]=x;});
   return crewMembers(crew).map(e=>e.id).filter(id=>last[id]&&last[id].kind==='late');}
-window.P21={
+window.P21={keepLate,
   // Stay late for ONE crew, right on its card (same message and same 'no pack-up reminder' as the Stay late button)
   late:crew=>{if(!window.P9L)return;const keep=ghSel.slice();ghSel.splice(0,ghSel.length,crew);try{P9L.late();}finally{ghSel.splice(0,ghSel.length,...keep);}},
   book:(crew,day)=>open({mode:'book',crew,day}),
