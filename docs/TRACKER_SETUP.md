@@ -11,6 +11,10 @@ Everything here was learned on crew 5 (Nov 11–19 2026). Do not drop a step bec
 - Who is on (11/25 night): crew 5 (Mario, Mayquin, Lennin, Luis Guillen), crew 4 (Fernando, Luis Guala, Carlos), Shia, Shauly,
   and crew 1 added 11/25 by Baruch: John Guallpa u6, Gabriel Lema u7, Angel Lema u8, Pato Co u10 (Pato is crew 1 in the app;
   Juan Jose Pina Lema u21 is crew 2 and NOT on). Phones still to set up (section 2). Reminders start only after a phone connects.
+  (11/30 12:40 PM, Baruch: "set up crew 2 & 3, exact the same as crew 1") crew 2: Cristian Lema u11, Juan Jose Pina Lema u21;
+  crew 3: Christian Morales u12, Melvin Angamarca u13 — appClock + otMove on. Before this they had never used the app (all their
+  punches came from Fingercheck), so each needs a Sign-in link first (Team → the man → Sign-in link), then Connect + section 2.
+  Crew 2/3 jobs with a 150 ft fence (below the normal 300): 10 Kakiat Ln t122, 22 E Concord Dr t191, 6 Cameo Ridge Rd t56.
   Crew 1's job 14 Dorset Rd (t70) fence is 150 ft — below the normal 300 ft.
 
 ## 2. Phone steps — EVERY phone, no exceptions
