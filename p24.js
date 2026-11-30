@@ -133,14 +133,14 @@ function circle(r){const tags=[];
   const q=r.e.appClock===true?quietMin(r.e):null;const silent=(r.k==='in'||r.k==='left')&&r.tr==='quiet';
   const tl=tags.map(t=>t[1]);const extra=tl.find(x=>x===T('GPS stuck')||x===T('Quiet mode')||x===T('not on Move'));
   const off=tags.find(t=>t[1].indexOf(T('off job'))===0);
-  let st,sc='';
+  let st,sc='',lc='';   // sc = needs him (label + outline); lc = label colour only (Baruch 11/30: Working / Done green)
   if(r.k==='in'&&r.past){st=T('past go-home');sc='#e0584b';}
   else if(extra){st=extra;sc='#e0584b';}
   else if(silent){st=T('silent');sc='#e0a33a';}
   else if(r.k==='in'){let cs=null;try{cs=(D.sched[r.e.crew+'|'+tk()]||{}).site}catch(z){}
-    if(mode==='crew'&&r.site&&cs&&r.site!==cs){st='@ '+short(r.site);sc='#5aa2ff';}else st=T('Working');}
+    if(mode==='crew'&&r.site&&cs&&r.site!==cs){st='@ '+short(r.site);sc='#5aa2ff';}else{st=T('Working');lc='#2fb36b';}}
   else if(r.k==='left'){const m=off&&off[1].match(/\d+:\d+$/);st=T('left')+' '+(m?m[0]:ft(r.leftAt))+' '+ap(r.leftAt);}
-  else if(r.k==='out')st=T('Done')+' '+ft(r.outAt)+' '+ap(r.outAt);
+  else if(r.k==='out'){st=T('Done')+' '+ft(r.outAt)+' '+ap(r.outAt);lc='#2fb36b';}
   else if(r.k==='wait')st=T('due')+' '+fMin(r.start);
   else if(r.s.waiting)st=T('waiting for OK');
   else{st=T('no punch');sc='#e0584b';}
@@ -151,7 +151,7 @@ function circle(r){const tags=[];
     +(r.k==='out'?'<div class="p24ck">✓</div>':'')+(r.bt&&!r.bt.ch&&!r.bt.old&&r.bt.v<=15&&(r.k==='in'||r.k==='wait'||r.k==='none')?'<div class="p24bt">'+r.bt.v+'%</div>':'')+(r.nw?'<span class="p24nw">'+E(T('new'))+'</span>':'')+'</div>'
     +'<div class="gdn">'+E(r.dn||String(r.e.name||'').split(' ')[0])+(r.lead?'<b>★</b>':'')+'</div>'
     +'<div class="gdh">'+E(hrs)+'</div>'
-    +'<div class="gds"'+(sc?' style="color:'+sc+'"':'')+'>'+E(st)+'</div>'
+    +'<div class="gds"'+((sc||lc)?' style="color:'+(sc||lc)+'"':'')+'>'+E(st)+'</div>'
     +'<div class="gdf"'+(silent?' style="color:#e0a33a"':'')+'>'+(q!=null?E(T('# min ago').replace('#',q)):'&nbsp;')+'</div></div>';}
 
 // Baruch 11/22: the grey panel has everything about his day — full times with AM/PM, each punch, what his phone saw, his week
