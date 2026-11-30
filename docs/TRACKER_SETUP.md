@@ -14,6 +14,9 @@ Everything here was learned on crew 5 (Nov 11–19 2026). Do not drop a step bec
   (11/30 12:40 PM, Baruch: "set up crew 2 & 3, exact the same as crew 1") crew 2: Cristian Lema u11, Juan Jose Pina Lema u21;
   crew 3: Christian Morales u12, Melvin Angamarca u13 — appClock + otMove on. Before this they had never used the app (all their
   punches came from Fingercheck), so each needs a Sign-in link first (Team → the man → Sign-in link), then Connect + section 2.
+  Done 11/30 ~1:20 PM (same as crew 1): lang es for all 4; sign-in account made for Juan Jose u21 (had none); one Sign-in link each
+  (made_by u1, 7 days); emails from Fingercheck directory; the crew 1 Spanish email ("Buenas noticias — la cuadrilla N pasa a la
+  app de Electrix": stop Fingercheck, link, home screen, sign in, OwnTracks iPhone/Android steps) sent from Baruch's Gmail to each.
   Crew 2/3 jobs with a 150 ft fence (below the normal 300): 10 Kakiat Ln t122, 22 E Concord Dr t191, 6 Cameo Ridge Rd t56.
   Crew 1's job 14 Dorset Rd (t70) fence is 150 ft — below the normal 300 ft.
 
