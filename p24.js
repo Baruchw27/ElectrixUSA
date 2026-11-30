@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id);
 const T=s=>{try{if(lang()==='es'&&L24[s])return L24[s];}catch(e){}try{return t(s);}catch(e){return s;}};
 const E=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const J=s=>{try{return jsq(s);}catch(e){return String(s).replace(/'/g,"\\'");}};
-const L24={"not on Move":"no está en Move","Quiet mode":"modo Silencio","GPS stuck":"GPS trabado","silent":"callado","waiting for phone":"esperando teléfono","Last GPS fix":"Última posición GPS","Tracker mode":"Modo del rastreador","not reported yet":"todavía no reportado","Move":"Move","Significant changes":"Cambios significativos","Manual":"Manual","Quiet":"Silencio","App last saw him":"La app lo vio por última vez","not at any job":"en ningún trabajo","off job":"fuera","Crews":"Cuadrillas","Jobs":"Trabajos","Updated":"Actualizado","in":"entró","left":"se fue","out":"salió","due":"entra","late":"tarde",
+const L24={"Working":"trabajando","Done":"terminó","# min ago":"hace # min","not on Move":"no está en Move","Quiet mode":"modo Silencio","GPS stuck":"GPS trabado","silent":"callado","waiting for phone":"esperando teléfono","Last GPS fix":"Última posición GPS","Tracker mode":"Modo del rastreador","not reported yet":"todavía no reportado","Move":"Move","Significant changes":"Cambios significativos","Manual":"Manual","Quiet":"Silencio","App last saw him":"La app lo vio por última vez","not at any job":"en ningún trabajo","off job":"fuera","Crews":"Cuadrillas","Jobs":"Trabajos","Updated":"Actualizado","in":"entró","left":"se fue","out":"salió","due":"entra","late":"tarde",
  "no punch":"sin marca","past go-home":"pasó su hora","tracker quiet":"GPS callado","new":"nuevo",
  "Booked":"Reservado","Not booked today":"Sin reserva hoy","Staying late until":"Se queda hasta","Staying late":"Se queda tarde","Sent home at":"Enviado a casa a las","Go home":"Salida",
  "No tracker on his phone":"Sin rastreador en su teléfono","Tracker last seen":"Rastreador visto por última vez","Tracker not connected":"Rastreador no conectado","crew leader":"líder de cuadrilla",
@@ -59,6 +59,7 @@ const css=document.createElement('style');css.textContent=
 +'.p24tag{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top;box-sizing:border-box;margin-top:3px;font-size:10.5px;line-height:16px;padding:0 7px;border-radius:9px;background:var(--red-bg);color:#c0392b;white-space:nowrap}.p24tag.g{background:var(--g1);color:var(--g4)}'
 +'.p24pn{background:#fff;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:13.5px;line-height:1.65;color:var(--g5)}.p24pn .s{font-size:12.5px;color:var(--g4)}'
 +'html[data-theme=dark] .p24pn{background:var(--g1)}.p24pn .ph{font-size:11.5px;font-weight:600;color:var(--g4);text-transform:uppercase;letter-spacing:.4px;margin:12px 0 2px}.p24pn .pr{display:flex;justify-content:space-between;gap:12px;padding:2px 0}.p24pn .pr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.p24pn .pr b{font-weight:500;white-space:nowrap}.p24pn button{font:inherit;font-size:13.5px;font-weight:600;color:var(--blue-mid);background:none;border:0;padding:6px 0 0;cursor:pointer}'
++'.p24 .p24g{display:grid;grid-template-columns:auto 1fr;align-items:baseline;margin-top:20px}.p24 .p24g>*{grid-column:1/-1}.p24 .p24gt{grid-column:1;font-size:16px;font-weight:700;letter-spacing:-.01em}.p24 .p24gs{grid-column:2;text-align:right;font-size:11.5px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:10px}.p24 .p24ms{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}@media(min-width:700px){.p24 .p24ms{grid-template-columns:repeat(auto-fill,minmax(92px,104px))}}.p24 .p24m{display:flex;flex-direction:column;align-items:center;height:136px;box-sizing:border-box;padding:10px 3px 6px;border:1px solid var(--g2);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}.p24 .p24m .p24r{width:46px;height:46px;flex:none}.p24 .p24m .p24in{width:40px;height:40px;font-size:14px}.p24 .p24m .p24in.tm{flex-direction:column;line-height:1.05;font-size:11.5px;font-weight:700;letter-spacing:-.02em}.p24ap{font-size:7px;font-weight:600;letter-spacing:.06em;opacity:.75;margin-top:1px}.p24 .p24m .p24ck{width:15px;height:15px;font-size:9px}.p24 .p24m .p24bt{height:15px;line-height:15px;font-size:9px;min-width:18px}.gdn{margin-top:7px;max-width:100%;font-size:12.5px;font-weight:600;line-height:15px;color:var(--g5);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gdn b{color:var(--amber);font-size:9px;margin-left:3px;vertical-align:1px}.gdh{margin-top:1px;font-size:12px;font-weight:500;line-height:15px;color:var(--g4)}.gds{margin-top:4px;max-width:100%;font-size:8px;font-weight:700;line-height:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--g4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gdf{margin-top:auto;width:100%;padding-top:4px;border-top:1px solid var(--g1);font-size:9.5px;line-height:12px;color:var(--g4);opacity:.8}'
 +'.p24q{font-size:12.5px;color:var(--g4);margin:22px 2px 0;line-height:1.5}';
 document.head.appendChild(css);
 
@@ -126,15 +127,32 @@ function circle(r){const tags=[];
     :r.k==='out'?ft(r.outAt)+' · '+hm(r.hours)        // the check = he punched out
     :r.k==='wait'?T('due')+' '+fm(r.start)
     :T('due')+' '+fm(r.start);
-  const live=r.k==='in'&&r.tr==='ok'&&!r.past;const noCrew=!r.e.crew;
-  return '<div class="p24m'+(r.k==='left'?' fade':'')+'" onclick="P24.tap(\''+J(r.e.id)+'\')">'
-    +'<div class="p24r'+(live?' p24live':'')+(noCrew&&r.k!=='wait'?' dash':'')+'" style="--p24c:'+col+'" data-p24a="'+(r.pct||0)+'">'
-    +'<div class="p24in'+inC+'">'+E(ini(r.e.name))+'</div>'
+  // Baruch 11/30: tiles — four fixed lines (name, hours, one status word, tracker), start time with AM/PM in the ring,
+  // colour only when the man needs him; the job shows only when it is not his crew's job
+  const noCrew=!r.e.crew;const ap=ms=>new Date(ms).getHours()<12?'AM':'PM';
+  const q=r.e.appClock===true?quietMin(r.e):null;const silent=(r.k==='in'||r.k==='left')&&r.tr==='quiet';
+  const tl=tags.map(t=>t[1]);const extra=tl.find(x=>x===T('GPS stuck')||x===T('Quiet mode')||x===T('not on Move'));
+  const off=tags.find(t=>t[1].indexOf(T('off job'))===0);
+  let st,sc='';
+  if(r.k==='in'&&r.past){st=T('past go-home');sc='#e0584b';}
+  else if(extra){st=extra;sc='#e0584b';}
+  else if(silent){st=T('silent');sc='#e0a33a';}
+  else if(r.k==='in'){let cs=null;try{cs=(D.sched[r.e.crew+'|'+tk()]||{}).site}catch(z){}
+    if(mode==='crew'&&r.site&&cs&&r.site!==cs){st='@ '+short(r.site);sc='#5aa2ff';}else st=T('Working');}
+  else if(r.k==='left'){const m=off&&off[1].match(/\d+:\d+$/);st=T('left')+' '+(m?m[0]:ft(r.leftAt))+' '+ap(r.leftAt);}
+  else if(r.k==='out')st=T('Done')+' '+ft(r.outAt)+' '+ap(r.outAt);
+  else if(r.k==='wait')st=T('due')+' '+fMin(r.start);
+  else if(r.s.waiting)st=T('waiting for OK');
+  else{st=T('no punch');sc='#e0584b';}
+  const hrs=(r.k==='in'||r.k==='left'||r.k==='out')?hm(r.hours):'–';
+  return '<div class="p24m'+(r.k==='left'?' fade':'')+(sc?' bad':'')+'"'+(sc?' style="border-color:'+sc+'"':'')+' onclick="P24.tap(\''+J(r.e.id)+'\')">'
+    +'<div class="p24r'+(noCrew&&r.k!=='wait'?' dash':'')+'" style="--p24c:'+col+'" data-p24a="'+(r.pct||0)+'">'
+    +'<div class="p24in'+inC+(r.firstIn?' tm':'')+'">'+(r.firstIn?E(ft(r.firstIn))+'<small class="p24ap">'+ap(r.firstIn)+'</small>':E(ini(r.e.name)))+'</div>'
     +(r.k==='out'?'<div class="p24ck">✓</div>':'')+(r.bt&&!r.bt.ch&&!r.bt.old&&r.bt.v<=15&&(r.k==='in'||r.k==='wait'||r.k==='none')?'<div class="p24bt">'+r.bt.v+'%</div>':'')+(r.nw?'<span class="p24nw">'+E(T('new'))+'</span>':'')+'</div>'
-    +'<div class="p24nm">'+E(r.dn||String(r.e.name||'').split(' ')[0])+(r.lead?' <b>★</b>':'')+'</div>'
-    +(r.site&&mode==='crew'&&(r.k==='in'||r.k==='left'||r.k==='out')?'<div class="p24s">'+E(short(r.site))+'</div>':'')
-    +'<div class="p24s">'+E(line)+'</div>'
-    +tags.map(t=>'<div><span class="p24tag '+t[0]+'">'+E(t[1])+'</span></div>').join('')+'</div>';}
+    +'<div class="gdn">'+E(r.dn||String(r.e.name||'').split(' ')[0])+(r.lead?'<b>★</b>':'')+'</div>'
+    +'<div class="gdh">'+E(hrs)+'</div>'
+    +'<div class="gds"'+(sc?' style="color:'+sc+'"':'')+'>'+E(st)+'</div>'
+    +'<div class="gdf"'+(silent?' style="color:#e0a33a"':'')+'>'+(q!=null?E(T('# min ago').replace('#',q)):'&nbsp;')+'</div></div>';}
 
 // Baruch 11/22: the grey panel has everything about his day — full times with AM/PM, each punch, what his phone saw, his week
 const FT=ms=>{if(!ms)return '';const d=new Date(ms),t0=new Date();const tm=d.toLocaleTimeString(LOCX(),{hour:'numeric',minute:'2-digit'});
@@ -188,7 +206,7 @@ window.renderAttendance=function(){const box=$('attWrap');if(!box)return;const k
     groups=(D.crews||[]).filter(c=>by[c.id]).map(c=>{let sd=null;try{sd=schedDay(c.id+'|'+k);}catch(x){}const s=sd&&sd.site;
       const ms=by[c.id];const ends=ms.map(r=>r.gh&&r.gh.end).filter(x=>x!=null);
       ms.forEach(r=>r.gsite=s||null);
-      return {id:c.id,t:c.name,s:[s?short(s):'',ends.length?T('until')+' '+fm(Math.max(...ends)):''].filter(Boolean).join(' · '),m:ms};});
+      return {id:c.id,t:c.name,s:[s?short(s):'',ends.length?T('until')+' '+fMin(Math.max(...ends)):''].filter(Boolean).join(' · '),m:ms};});
     if(by._)groups.push({id:'_',t:T('No crew'),s:'',m:by._});}
   else{const by={};show.forEach(r=>{const s=r.site||'_';(by[s]=by[s]||[]).push(r);});
     groups=Object.keys(by).sort((a,b)=>a==='_'?1:b==='_'?-1:by[b].length-by[a].length).map(s=>({id:s,t:s==='_'?T('No job'):short(s)||siteName(s),s:s==='_'?'':crewEnds(s,k),m:by[s]}));}
