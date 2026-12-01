@@ -32,7 +32,7 @@ Object.assign(ES,{'Open until done':'Abierto hasta terminar','Send somewhere els
  'Day off':'Día libre','Days off':'Días libres','Make it a day off':'Hacerlo día libre','It is a work day':'Es día de trabajo','Turn on the days the company does not work.':'Active los días que la compañía no trabaja.',
  'Add a day off':'Agregar un día libre','Name (optional)':'Nombre (opcional)','Add':'Agregar','Upcoming holidays':'Próximos feriados','Your days off':'Sus días libres',
  'in':'en','days':'días','day':'día','Tomorrow':'Mañana','Today':'Hoy','crews booked':'cuadrillas reservadas','of':'de','No GPS fence — punch-in won\'t work':'Sin cerca GPS — no se puede marcar entrada',
- 'Move':'Mover','to':'a','for the rest of today':'por el resto del día','for this day':'por este día','is off this day':'tiene libre este día','Staying late':'Se quedan más tarde','from':'desde',
+ 'Here now':'Aquí ahora','there since':'aquí desde las','Done':'Terminado','Next':'Sigue','nobody punched in here':'nadie marcó aquí','Move':'Mover','to':'a','for the rest of today':'por el resto del día','for this day':'por este día','is off this day':'tiene libre este día','Staying late':'Se quedan más tarde','from':'desde',
  'This day is a day off.':'Este día es día libre.','Weather':'Clima','Only the owner can change days off.':'Solo el dueño puede cambiar los días libres.'});
 
 /* ───────── Hebrew calendar ───────── */
@@ -116,6 +116,7 @@ function wxIcon(c){if(c==null)return '';if(c<=1)return IC.sun;if(c<=3||c===45||c
 +'html[data-theme=dark] .p23warn{background:#4a1d19;color:#ffb4ab}'
 +'.p23late{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#7a4a00;background:#fff4d6;border-radius:7px;padding:2px 8px;margin-top:6px}html[data-theme=dark] .p23late{background:#4a3a10;color:#f5c26b}'
 +'.p23line{margin-top:8px}.p23bar{position:relative;height:20px;border-radius:6px;background:var(--g1);overflow:hidden}.p23bar i{position:absolute;top:0;bottom:0;color:#fff;font-size:10.5px;font-weight:700;font-style:normal;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:2px solid var(--card,#fff)}'
++'.p23jl{margin-top:8px}.p23jr{display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-top:1px solid var(--g2)}.p23jr:first-child{border-top:0}.p23jr .n{flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;background:var(--g1);color:var(--g4)}.p23jr.dn .n{background:rgba(47,179,107,.18);color:#2fb36b}.p23jr.now .n{background:#2fb36b;color:#fff}.p23jr .a{flex:1;min-width:0}.p23jr .a b{display:block;font-size:14px;font-weight:600;color:var(--g5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p23jr.dn .a b,.p23jr.no .a b{color:var(--g4)}.p23jr .a i{font-style:normal;font-size:11.5px;color:var(--g4)}.p23jr .s{flex:none;font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--g4);padding-top:4px;white-space:nowrap}.p23jr.dn .s,.p23jr.now .s{color:#2fb36b}'
 +'.p23ax{display:flex;justify-content:space-between;font-size:10px;color:var(--g3);margin-top:2px}'
 +'.p23pv{margin-top:10px;border:1px solid var(--g2);border-radius:12px;padding:10px;background:var(--g1);cursor:default}.p23ph{display:flex;gap:6px;overflow:hidden}.p23ph img{width:64px;height:48px;object-fit:cover;border-radius:7px;flex:none}'
 +'.p23pv .nt{font-size:13px;margin-top:8px;line-height:1.4;color:var(--text,inherit)}.p23pv .mt{font-size:12.5px;color:var(--g4);margin-top:6px}.p23pv .go{display:block;text-align:right;margin-top:8px;font-weight:700;color:var(--blue-mid,#2f6fde);background:none;border:0;width:100%;cursor:pointer;font-size:14px}'
@@ -178,6 +179,18 @@ function lineBar(list,k){// Baruch 11/18: the bar runs past the end of the day w
   const mid=endB>endOf(k)?endOf(k):Math.round((DAY_START+endB)/2);return '<div class="p23line"><div class="p23bar">'+segs+'</div><div class="p23ax"><span>'+fMin(DAY_START)+'</span><span>'+fMin(mid)+'</span><span>'+fMin(endB)+'</span></div></div>';}
 // Baruch 11/18: on today, the crew's job is where they should be NOW — the latest booking that has started (a move later in the
 // day takes over the card); before the first start, the first one. Other days: the first booking, as before.
+// Baruch 12/1: the day's jobs as a list in order (1, 2, 3) — done / here now / next come from the men's own punches, with the
+// real times; the planned time shows small only for a job they have not reached yet
+function jobList(c,asgs,k){const t0=todayK(),isT=k===t0,past=k<t0;const ids=new Set(crewGuys(c).map(g=>g.id));const dayS=new Date(k+'T12:00').toDateString();
+  const P=(isT||past)?(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&ids.has(p.who)&&new Date(p.in).toDateString()===dayS):[];
+  const tm=ms=>new Date(ms).toLocaleTimeString((()=>{try{return LOC();}catch(e){return 'en-US';}})(),{hour:'numeric',minute:'2-digit'});const hm=ms=>{const m=Math.round(ms/60000);return (m>=60?Math.floor(m/60)+'h ':'')+(m%60)+'m';};
+  let nextSet=false;const rows=asgs.map((a,i)=>{const ps=P.filter(p=>p.site===a.site);const open=ps.filter(p=>!p.out);let st='',cls='',sub='';
+    if(open.length){st=T('Here now');cls='now';sub=T('there since')+' '+tm(Math.min(...ps.map(p=>p.in)));}
+    else if(ps.length){st=T('Done');cls='dn';const a1=Math.min(...ps.map(p=>p.in)),b1=Math.max(...ps.map(p=>p.out));sub=tm(a1)+' – '+tm(b1)+' · '+hm(b1-a1);}
+    else if(past){st='';cls='no';sub=T('nobody punched in here');}
+    else{if(!nextSet&&isT){st=T('Next');nextSet=true;}sub=T('from')+' '+fMin(a.start);}
+    return '<div class="p23jr '+cls+'"><span class="n">'+(cls==='dn'?'✓':(i+1))+'</span><span class="a"><b>'+scAddr(a.site).a+'</b><i>'+E(sub)+(a.note?' · '+E(a.note):'')+'</i></span><span class="s">'+E(st)+'</span></div>';}).join('');
+  return '<div class="p23jl">'+rows+'</div>';}
 function curAsg(asgs,k){if(!asgs.length)return null;if(k!==todayK())return asgs[0];const nm=nowMin();const st=asgs.filter(a=>a.start<=nm);return st.length?st[st.length-1]:asgs[0];}
 function preview(siteId){const s=D.sites.find(x=>x.id===siteId);if(!s)return '';const ph=sitePhotos(s).slice(0,5);const notes=(s.notes||[]).filter(n=>n&&(n.text||n.txt)).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const files=(s.files||[]).filter(f=>f&&f.kind!=='img').length+((s.links||[]).length||0);const tasks=(D.jobs||[]).filter(j=>j&&j.site===s.id&&j.status!=='done'&&!j.deleted).length;
@@ -186,15 +199,18 @@ function preview(siteId){const s=D.sites.find(x=>x.id===siteId);if(!s)return '';
    +'<div class="mt">'+[files?files+' '+E(T(files===1?'file':'files')):'',tasks?tasks+' '+E(T(tasks===1?'open task':'open tasks')):''].filter(Boolean).join(' · ')+'</div>'
    +'<button type="button" class="go" onclick="event.stopPropagation();openFolder(\''+jsq(s.id)+'\')">'+E(T('Open full job'))+' ›</button></div>';}
 function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=new Date().toDateString();const ed=schedCanEdit()&&!past;const guys=crewGuys(c);
-  const asgs=real(slotAsgs(c.id+'|'+k)).sort((a,b)=>a.start-b.start);const a0=curAsg(asgs,k);const aPrev=a0&&asgs.indexOf(a0)>0?asgs[asgs.indexOf(a0)-1]:null;const app=appClockCrew(c);
+  const asgs=real(slotAsgs(c.id+'|'+k)).sort((a,b)=>a.start-b.start);let a0=curAsg(asgs,k);
+  // Baruch 12/1: with several jobs today, the card's title is the job the men are punched in at now (not the one the clock time says)
+  if(isT&&asgs.length>1){const ids=new Set(guys.map(g=>g.id));const op=(D.punches||[]).filter(p=>p&&!p.deleted&&!p.out&&ids.has(p.who)&&new Date(p.in).toDateString()===today).sort((x,y)=>y.in-x.in)[0];const hit=op&&asgs.find(x=>x.site===op.site);if(hit)a0=hit;}
+  const aPrev=a0&&asgs.indexOf(a0)>0?asgs[asgs.indexOf(a0)-1]:null;const app=appClockCrew(c);
   const st=guys.map(g=>scDayState(g,isT,today,k));const on=st.filter(x=>x.k==='in').length;
   const s0=a0&&D.sites.find(x=>x.id===a0.site);const ad=a0?scAddr(a0.site):{a:'',b:''};
   const days=a0?dayCount(c.id,k,a0.site):1;const ong=a0&&(a0.ongoing||!!ruleFor(c.id,k)&&!D.sched[c.id+'|'+k]);
   let h='<div class="p23a"><span class="ad" onclick="event.stopPropagation();P23.pv(\''+jsq(c.id)+'\')">'+ad.a+'</span>'+(ong?'<span class="rp" title="'+E(T('Ongoing'))+'">'+IC.rep+'</span>':'')+(days>1?'<span class="p23tag">'+E(T('Day'))+' '+days+'</span>':'')+'</div>';
   if(!a0)h='';   // Baruch 11/19: crew split by people (no job of its own) — each half is drawn below as its own full job
-  h+='<div class="p23t">'+ad.b+(aPrev?' · '+E(T('from'))+' '+E(fMin(a0.start)):'')+'</div>';
-  if(aPrev)h+='<div class="p23hr" style="opacity:.75">'+scAddr(aPrev.site).a+' · '+E(fMin(aPrev.start))+' – '+E(fMin(a0.start))+'</div>';   // Baruch 11/18: where they were before the move
-  if(asgs.length>1){h+=lineBar(asgs,k);}else if(a0)h+='<div class="p23hr">'+E(slotAsgLabel(a0,k))+'</div>';   // Baruch 11/18: the hours on every crew, under the town
+  h+='<div class="p23t">'+ad.b+(aPrev&&asgs.length<2?' · '+E(T('from'))+' '+E(fMin(a0.start)):'')+'</div>';
+  if(aPrev&&asgs.length<2)h+='<div class="p23hr" style="opacity:.75">'+scAddr(aPrev.site).a+' · '+E(fMin(aPrev.start))+' – '+E(fMin(a0.start))+'</div>';   // Baruch 11/18: where they were before the move
+  if(asgs.length>1){h+=jobList(c,asgs,k);}else if(a0)h+='<div class="p23hr">'+E(slotAsgLabel(a0,k))+'</div>';   // Baruch 11/18: the hours on every crew, under the town
   if(a0&&a0.note)h+='<div class="p23hr">'+E(a0.note)+'</div>';
   // the men (sent-elsewhere men go under their own little line)
   const main=new Set(asgs.map(a=>a.site));const moved={};guys.forEach(g=>{real(loansFor(g.id,k)).filter(a=>!main.has(a.site)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(moved[gk]=moved[gk]||{a,men:[]}).men.push(g);});});
