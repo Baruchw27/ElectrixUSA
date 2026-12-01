@@ -32,7 +32,7 @@ Object.assign(ES,{'Open until done':'Abierto hasta terminar','Send somewhere els
  'Day off':'Día libre','Days off':'Días libres','Make it a day off':'Hacerlo día libre','It is a work day':'Es día de trabajo','Turn on the days the company does not work.':'Active los días que la compañía no trabaja.',
  'Add a day off':'Agregar un día libre','Name (optional)':'Nombre (opcional)','Add':'Agregar','Upcoming holidays':'Próximos feriados','Your days off':'Sus días libres',
  'in':'en','days':'días','day':'día','Tomorrow':'Mañana','Today':'Hoy','crews booked':'cuadrillas reservadas','of':'de','No GPS fence — punch-in won\'t work':'Sin cerca GPS — no se puede marcar entrada',
- 'Now':'Ahora','since':'desde las','Later':'Después','Then':'Luego','First':'Primero','at':'a las','Add job':'Agregar trabajo','Search a job…':'Buscar un trabajo…','Type to search':'Escriba para buscar','Go now':'Ir ahora','Set a time':'Poner hora','Pick men':'Escoger hombres','Remove':'Quitar','Ongoing':'Continuo','there since':'aquí desde las','Done':'Terminado','Next':'Sigue','nobody punched in here':'nadie marcó aquí','Move':'Mover','to':'a','for the rest of today':'por el resto del día','for this day':'por este día','is off this day':'tiene libre este día','Staying late':'Se quedan más tarde','from':'desde',
+ 'Now':'Ahora','Everyone':'Todos','since':'desde las','Later':'Después','Then':'Luego','First':'Primero','at':'a las','Add job':'Agregar trabajo','Search a job…':'Buscar un trabajo…','Type to search':'Escriba para buscar','Go now':'Ir ahora','Set a time':'Poner hora','Pick men':'Escoger hombres','Remove':'Quitar','Ongoing':'Continuo','there since':'aquí desde las','Done':'Terminado','Next':'Sigue','nobody punched in here':'nadie marcó aquí','Move':'Mover','to':'a','for the rest of today':'por el resto del día','for this day':'por este día','is off this day':'tiene libre este día','Staying late':'Se quedan más tarde','from':'desde',
  'This day is a day off.':'Este día es día libre.','Weather':'Clima','Only the owner can change days off.':'Solo el dueño puede cambiar los días libres.'});
 
 /* ───────── Hebrew calendar ───────── */
@@ -200,7 +200,7 @@ function jobList(c,asgs,k,ed,extra,GR){const t0=todayK(),isT=k===t0,past=k<t0;co
     if(a.note)sub+=(sub?' · ':'')+a.note;if(!gm&&first&&extra){sub+=(sub?' · ':'')+extra;}if(!gm)first=false;
     let who='';if(gm)who='<em>'+E(gm.map(fn).join(', '))+'</em>';else if(split&&cls==='now'){const here=guys.filter(g=>open.some(p=>p.who===g.id));if(here.length&&here.length<guys.length)who='<em class="q">'+E(here.map(fn).join(', '))+'</em>';}
     const ref=gm?'g:'+a.site+':'+a.start:a.id;const key=c.id+'|'+k+'|'+ref;const op=ed&&P.jo===key;const can=ed&&cls!=='dn';const R=A+",'"+jsq(ref)+"'";
-    let o='';if(op&&P.pm){const sel=new Set(P.pmSel||[]);o='<div class="p23jm" onclick="event.stopPropagation()">'+guys.map(g=>'<span class="'+(sel.has(g.id)?'on':'')+'" onclick="P23.pmT(\''+jsq(g.id)+'\')">'+E(fn(g))+'</span>').join('')+'<a onclick="P26.menFor('+R+',P23.pmSel())">'+E(T('Done'))+'</a></div>';}
+    let o='';if(op&&P.pm){const sel=new Set(P.pmSel||[]);const allOn=!sel.size||sel.size===guys.length;o='<div class="p23jm" onclick="event.stopPropagation()"><span class="'+(allOn?'on':'')+'" onclick="P23.pm('+E(JSON.stringify(guys.map(g=>g.id)))+')">'+E(T('Everyone'))+'</span>'+guys.map(g=>'<span class="'+(!allOn&&sel.has(g.id)?'on':'')+'" onclick="P23.pmT(\''+jsq(g.id)+'\','+guys.length+')">'+E(fn(g))+'</span>').join('')+'<a onclick="P26.menFor('+R+',P23.pmSel())">'+E(T('Done'))+'</a></div>';}
     else if(op){o='<div class="p23jo" onclick="event.stopPropagation()">'+(isT&&cls!=='now'?'<span onclick="P26.goNow('+R+')">'+E(T('Go now'))+'</span>':'')
         +'<span onclick="P23.jt()">'+E(T('Set a time'))+'</span>'+(guys.length>1?'<span onclick="P23.pm('+E(JSON.stringify(gm?gm.map(g=>g.id):[]))+')">'+E(T('Pick men'))+'</span>':'')+'<span class="r" onclick="P26.rm('+R+')">'+E(T('Remove'))+'</span></div>'
         +(P.jt?'<div class="p23jo" onclick="event.stopPropagation()"><input type="time" value="'+String(Math.floor(a.start/60)).padStart(2,'0')+':'+String(a.start%60).padStart(2,'0')+'" onchange="P26.setTime('+R+',this.value)"></div>':'');}
@@ -357,7 +357,8 @@ window.P23={
     if(P.swiped){P.swiped=null;renderSched();return;}scToggle(cid);},
   pv:cid=>{P.pv=P.pv===cid?null:cid;renderSched();},
   jo:key=>{P.jo=P.jo===key?null:key;P.jt=false;P.pm=false;P.pmSel=[];P.add=null;renderSched();},jt:()=>{P.jt=!P.jt;renderSched();},
-  pm:sel=>{P.pm=true;P.jt=false;P.pmSel=(sel||[]).slice();renderSched();},pmT:id=>{const i=P.pmSel.indexOf(id);if(i<0)P.pmSel.push(id);else P.pmSel.splice(i,1);renderSched();},pmSel:()=>P.pmSel.slice(),
+  pm:sel=>{P.pm=true;P.jt=false;P.pmSel=(sel||[]).slice();renderSched();},pmT:(id,n)=>{if(P.pmSel.length===n)P.pmSel=[];const i=P.pmSel.indexOf(id);if(i<0)P.pmSel.push(id);else P.pmSel.splice(i,1);renderSched();},
+  openMen:key=>{P.jo=key;P.jt=false;P.add=null;P.aqv='';P.pm=true;P.pmSel=[];renderSched();},pmSel:()=>P.pmSel.slice(),
   add:ak=>{P.add=P.add===ak?null:ak;P.aqv='';P.jo=null;renderSched();setTimeout(()=>{const i=document.getElementById('p23aq');if(i)try{i.focus();}catch(e){}},50);},
   aq:v=>{P.aqv=v;const b=document.getElementById('p23al');if(b&&P.add){const x=P.add.split('|');b.innerHTML=addPicks(x[0],x[1]);}},closeJob:()=>{P.jo=null;P.jt=false;P.pm=false;P.pmSel=[];P.add=null;P.aqv='';},
   today:()=>{P.stripX=null;boardDay=0;renderSched();},
