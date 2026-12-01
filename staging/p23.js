@@ -258,7 +258,7 @@ function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=
       +avs(G.men,k,isT,today,ed&&fine()&&wide())
       +(P.pv===pk?preview(cur.site):'')+'</div></div></div>';});
     const fr=guys.filter(g=>!movedIds.has(g.id));
-    if(fr.length){h+='<div'+(GS.length?' class="p23half"':'')+'><div class="p23a"><span class="ad" style="color:#d93025">'+E(T('No job yet'))+'</span></div>'+avs(fr,k,isT,today,ed&&fine()&&wide())
+    if(fr.length){h+='<div'+(Object.keys(halves).length?' class="p23half"':'')+'><div class="p23a"><span class="ad" style="color:#d93025">'+E(T('No job yet'))+'</span></div>'+avs(fr,k,isT,today,ed&&fine()&&wide())
       +(ed?'<button type="button" class="p23bk" onclick="event.stopPropagation();P21.book(\''+jsq(c.id)+'\',\''+k+'\')">'+E(T('+ Book a job'))+'</button>':'')+'</div>';}
   }else{
   {const fr=guys;const dh=asgs.length?fMin(asgs[0].start)+' – '+fMin(Math.max(endOf(k),...asgs.map(x=>x.end||0))):'';if(fr.length)h+='<div class="p23ft">'+avs(fr,k,isT,today,ed&&fine()&&wide())+'<span>'+E(dh)+'</span></div>';else if(dh)h+='<div class="p23ft"><span></span><span>'+E(dh)+'</span></div>';}
