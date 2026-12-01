@@ -195,9 +195,9 @@ async function saveBook(site){const {cid,k,how,st,en}=S;if(D.daysOff&&D.daysOff[
   const end=d=>(en===DAY_END||en==null)?endOf(d):en;const piece=d=>({site,start:st,end:end(d),note:(S.note||'').trim(),home:en!=null&&en!==DAY_END&&end(d)!==endOf(d)});
   if(how==='ong'){const cur=activeRule(cid);const rk='ONG:'+cid+':'+Date.now().toString(36);const key=cid+'|'+k;const keys=[rk];if(cur)keys.push('ONG:'+cid+':'+cur.ruleId);if(D.sched[key])keys.push(key);
     const ok=await put(keys,()=>{if(cur){const ck='ONG:'+cid+':'+cur.ruleId;if((cur.from||'')>=k)delete D.sched[ck];else D.sched[ck]=Object.assign({},D.sched[ck],{to:addD(k,-1),rev:(cur.rev||0)+1,by:me().id,at:Date.now()});}
-      D.sched[rk]={site,start:st,end:en==null?DAY_END:en,workdays:MONFRI,from:k,to:null,note:'',rev:1,by:me().id,at:Date.now()};if(D.sched[key])delete D.sched[key];},T('Saved'));if(ok)closeShell();return;}
+      D.sched[rk]={site,start:st,end:en==null?DAY_END:en,workdays:MONFRI,from:k,to:null,note:'',rev:1,by:me().id,at:Date.now()};if(D.sched[key])delete D.sched[key];},T('Saved'));if(ok&&!BATCH)closeShell();return;}
   const days=[k];if(how==='week'){let d=k;for(let n=0;n<6;n++){d=addD(d,1);const g=new Date(d+'T12:00').getDay();if(g===6||g===0)break;days.push(d);}}
-  const ok=await put(days.map(d=>cid+'|'+d),()=>{days.forEach(d=>{D.sched[cid+'|'+d]=dayRow(cid+'|'+d,[piece(d)],d);});},T('Saved'));if(ok)closeShell();}
+  const ok=await put(days.map(d=>cid+'|'+d),()=>{days.forEach(d=>{D.sched[cid+'|'+d]=dayRow(cid+'|'+d,[piece(d)],d);});},T('Saved'));if(ok&&!BATCH)closeShell();}
 // the men's second job (a split crew): change its job, its hours, or take it off (the men go back to the crew's job)
 function groups(cid,k){const main=new Set(crewDay(cid,k).map(a=>a.site));const G={};
   men(cid).forEach(m=>real(loansFor(m.id,k)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(G[gk]=G[gk]||{site:a.site,start:a.start,end:a.end,timed:!!a.timed,until:!!a.until,men:[]}).men.push(m.id);}));
@@ -305,8 +305,11 @@ async function setTimes(cid,k,ref,from,until){const isT=k===todayK();const f=fro
 async function setNote(cid,k,ref,v){v=String(v||'').trim().slice(0,200);const g=gFind(cid,k,ref);if(g)return done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,a=>Object.assign(a,{note:v})));
   const W=crewDay(cid,k).map(a=>a.id===ref?Object.assign({},a,{note:v}):a);await cPut(cid,k,W);}
 // Baruch 12/1: a new job with everything chosen first (go now · up · time · men · note) is saved ONCE
-async function addDraft(d){const {cid,k,site}=d;BATCH=new Set();let keys=[];
-  try{const had=new Set(crewDay(cid,k).map(a=>a.id));S={cid,k};await saveNext(site);
+async function addDraft(d){const cid=d.cid,k=d.k,site=d.site;BATCH=new Set();let keys=[];
+  try{const had=new Set(crewDay(cid,k).map(a=>a.id));
+    // a crew with nothing that day: this IS the booking (this day · this week · every workday), with its hours and note
+    if(!had.size){const f=hm2(d.from),u=hm2(d.until);S={cid,k,how:d.rep||'day',st:f==null?DAY_START:f,en:u==null?null:u,note:d.note||''};await saveBook(site);d=Object.assign({},d,{note:'',from:'',until:'',up:0});if((S.how||'day')!=='day')d=Object.assign(d,{sel:[],go:false});}
+    else{S={cid,k};await saveNext(site);}
     const nw=crewDay(cid,k).filter(a=>!had.has(a.id)&&a.site===site).pop();
     if(nw){const id=nw.id;if(d.note)await setNote(cid,k,id,d.note);
       for(let i=0;i<(d.up||0);i++)await moveUp(cid,k,id);
