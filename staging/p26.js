@@ -199,7 +199,7 @@ async function saveBook(site){const {cid,k,how,st,en}=S;if(D.daysOff&&D.daysOff[
   const ok=await put(days.map(d=>cid+'|'+d),()=>{days.forEach(d=>{D.sched[cid+'|'+d]=dayRow(cid+'|'+d,[piece(d)],d);});},T('Saved'));if(ok)closeShell();}
 // the men's second job (a split crew): change its job, its hours, or take it off (the men go back to the crew's job)
 function groups(cid,k){const main=new Set(crewDay(cid,k).map(a=>a.site));const G={};
-  men(cid).forEach(m=>real(loansFor(m.id,k)).filter(a=>!main.has(a.site)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(G[gk]=G[gk]||{site:a.site,start:a.start,end:a.end,men:[]}).men.push(m.id);}));
+  men(cid).forEach(m=>real(loansFor(m.id,k)).filter(a=>!main.has(a.site)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(G[gk]=G[gk]||{site:a.site,start:a.start,end:a.end,timed:!!a.timed,men:[]}).men.push(m.id);}));
   return Object.values(G).sort((x,y)=>x.start-y.start);}
 async function saveGroup(g,fn){const k=S.k;const keys=g.men.map(id=>loanKey(id,k));
   const ok=await put(keys,()=>{g.men.forEach(id=>{const key=loanKey(id,k);const L=real(loansFor(id,k)).map(a=>(a.site===g.site&&a.start===g.start)?fn(Object.assign({},a)):a).filter(Boolean);
@@ -230,13 +230,39 @@ async function saveNext(site){const {cid,k}=S;if(D.daysOff&&D.daysOff[k]&&D.days
 // Baruch 12/1: the choices under a job on the card
 const closeJob=()=>{try{P23.closeJob();}catch(e){}};
 async function nextSite(cid,k,site){S={cid,k};await saveNext(site);closeJob();try{renderSched();}catch(e){}}
-async function rmJob(cid,k,id){const key=cid+'|'+k;const L=crewDay(cid,k).filter(a=>a.id!==id);await put([key],()=>{D.sched[key]=dayRow(key,L,k);},T('Saved'));closeJob();try{renderSched();}catch(e){}}
-async function goNow(cid,k,id){if(k!==todayK())return;const key=cid+'|'+k;const st=nowMin();const W=crewDay(cid,k);const me1=W.find(a=>a.id===id);if(!me1)return;
+// take one job out of the crew's list: the job next to it takes over its place, so nobody is left with a hole in the day
+function dropAt(W,id){const i=W.findIndex(a=>a.id===id);if(i<0)return W;const r=W[i];const L=W.map(a=>Object.assign({},a));if(L[i-1])L[i-1].end=r.end;else if(L[i+1])L[i+1].start=r.start;L.splice(i,1);return L;}
+// Baruch 12/1: a job for only some of the men (kept as each man's own booking, shown in the crew's one list). ref "g:<site>:<start>"
+const gRef=ref=>{const m=/^g:(.+):(\d+)$/.exec(String(ref||''));return m?{site:m[1],start:+m[2]}:null;};
+const gFind=(cid,k,ref)=>{const r=gRef(ref);return r&&groups(cid,k).find(g=>g.site===r.site&&g.start===r.start);};
+const nextCrewStart=(cid,k,st)=>{const n=crewDay(cid,k).find(a=>a.start>st);return n?n.start:endOf(k);};
+function gApply(g,k,fn){g.men.forEach(id=>{const key=loanKey(id,k);const L=real(loansFor(id,k)).map(a=>(a.site===g.site&&a.start===g.start)?fn(Object.assign({},a)):a).filter(Boolean);D.sched[key]=loanRow(id,key,L,k);});}
+async function done1(keys,apply){await put(keys,apply,T('Saved'));closeJob();try{renderSched();}catch(e){}}
+async function rmJob(cid,k,id){const g=gFind(cid,k,id);if(g)return done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,()=>null));
+  const key=cid+'|'+k;const L=dropAt(crewDay(cid,k),id);await done1([key],()=>{D.sched[key]=dayRow(key,L,k);});}
+async function goNow(cid,k,id){if(k!==todayK())return;const key=cid+'|'+k;const st=nowMin();
+  const g=gFind(cid,k,id);if(g){const en=nextCrewStart(cid,k,st);return done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,a=>Object.assign(a,{start:st,end:(a.end!=null&&a.end>st+5)?a.end:en,seq:false,timed:false})));}
+  const W=crewDay(cid,k);const me1=W.find(a=>a.id===id);if(!me1)return;
   const before=W.filter(a=>a.id!==id&&a.start<st).map(a=>Object.assign({},a,{home:false}));const after=W.filter(a=>a.id!==id&&a.start>=st);
   const cap=Math.max(endOf(k),st+60)-10;const L=before.concat([Object.assign({},me1,{start:st,end:null,seq:false,timed:false,home:false})],after.map((a,i)=>Object.assign({},a,{start:Math.min(st+60*(i+1),cap-(after.length-1-i)*5),end:null,seq:true,timed:false})));
-  await put([key],()=>{D.sched[key]=dayRow(key,L,k);},T('Saved'));closeJob();try{renderSched();}catch(e){}}
+  await done1([key],()=>{D.sched[key]=dayRow(key,L,k);});}
 async function setTime(cid,k,id,v){const m=/^(\d\d):(\d\d)$/.exec(v||'');if(!m)return;const st=(+m[1])*60+(+m[2]);const key=cid+'|'+k;
-  const L=crewDay(cid,k).map(a=>a.id===id?Object.assign({},a,{start:st,end:null,seq:false,timed:true}):a);await put([key],()=>{D.sched[key]=dayRow(key,L,k);},T('Saved'));closeJob();try{renderSched();}catch(e){}}
+  const g=gFind(cid,k,id);if(g){const en=nextCrewStart(cid,k,st);return done1(g.men.map(x=>loanKey(x,k)),()=>gApply(g,k,a=>Object.assign(a,{start:st,end:(a.end!=null&&a.end>st+5)?a.end:en,seq:false,timed:true})));}
+  const L=crewDay(cid,k).map(a=>a.id===id?Object.assign({},a,{start:st,end:null,seq:false,timed:true}):a);await done1([key],()=>{D.sched[key]=dayRow(key,L,k);});}
+// who goes to this job: nobody picked = no change · everyone = the whole crew's job · some = only they go, the others skip it
+async function menFor(cid,k,ref,sel){const all=men(cid).map(m=>m.id);sel=(sel||[]).filter(id=>all.includes(id));const key=cid+'|'+k;const g=gFind(cid,k,ref);
+  if(!sel.length){closeJob();try{renderSched();}catch(e){}return;}
+  const whole=sel.length===all.length;
+  if(g){const same=g.men.length===sel.length&&g.men.every(id=>sel.includes(id));if(same){closeJob();try{renderSched();}catch(e){}return;}
+    const off=g.men.filter(id=>whole||!sel.includes(id));const on=whole?[]:sel.filter(id=>!g.men.includes(id));const piece=Object.assign({site:g.site,start:g.start,end:g.end,note:''},g.timed?{timed:true}:{seq:true});
+    const keys=off.concat(on).map(id=>loanKey(id,k)).concat(whole?[key]:[]);
+    return done1(keys,()=>{gApply({site:g.site,start:g.start,men:off},k,()=>null);
+      on.forEach(id=>{const lk=loanKey(id,k);D.sched[lk]=loanRow(id,lk,real(loansFor(id,k)).concat([Object.assign({},piece)]),k);});
+      if(whole){const L=crewDay(cid,k).concat([Object.assign({site:g.site,start:g.start,end:null,note:''},g.timed?{timed:true}:{seq:true})]);D.sched[key]=dayRow(key,L,k);}});}
+  if(whole){closeJob();try{renderSched();}catch(e){}return;}
+  const W=crewDay(cid,k);const x=W.find(a=>a.id===ref);if(!x)return;const en=x.end==null?endOf(k):x.end;const L=dropAt(W,ref);
+  const piece={site:x.site,start:x.start,end:en,note:x.note||''};if(x.seq)piece.seq=true;if(x.timed)piece.timed=true;
+  await done1(sel.map(id=>loanKey(id,k)).concat([key]),()=>{sel.forEach(id=>{const lk=loanKey(id,k);D.sched[lk]=loanRow(id,lk,real(loansFor(id,k)).concat([Object.assign({},piece)]),k);});D.sched[key]=dayRow(key,L,k);});}
 async function addJob(){const {cid,k,site,picked}=S;if(!picked.length){toast(T('Pick at least one man'));return;}
   const day=crewDay(cid,k);const st=day.length?day[0].start:DAY_START;const keys=picked.map(id=>loanKey(id,k));
   const ok=await put(keys,()=>{picked.forEach(id=>{const key=loanKey(id,k);D.sched[key]=loanRow(id,key,[{site,start:st,end:endOf(k),note:''}],k);});},T('Saved'));if(ok){const rm=S.rmAfter;closeShell();if(rm)await rmJob(cid,k,rm);}}
@@ -303,7 +329,7 @@ window.P26={
   x:i=>{const {cid,k}=ED;const W=crewDay(cid,k);const a=W[i];if(!a)return;askConfirm(T('Take this job off?')+' ('+(siteName(a.site)||'').split(',')[0]+', '+fmtDay(k)+')',()=>removeJob(cid,k,i),T('Take off'));},
   add:(cid,k)=>openSheet({mode:'add',cid,k,site:'',picked:[]}),
   next:(cid,k)=>openSheet({mode:'next',cid,k}),
-  nextSite:(c,k,s)=>nextSite(c,k,s),rm:(c,k,i)=>rmJob(c,k,i),goNow:(c,k,i)=>goNow(c,k,i),setTime:(c,k,i,v)=>setTime(c,k,i,v),
+  nextSite:(c,k,s)=>nextSite(c,k,s),rm:(c,k,i)=>rmJob(c,k,i),goNow:(c,k,i)=>goNow(c,k,i),menFor:(c,k,r,sel)=>menFor(c,k,r,sel),setTime:(c,k,i,v)=>setTime(c,k,i,v),
   pickMen:(cid,k,id)=>{const a=crewDay(cid,k).find(x=>x.id===id);if(a)openSheet({mode:'add',cid,k,site:a.site,picked:[],rmAfter:crewDay(cid,k).length>1?id:null});},
   recent:(cid,k)=>recent(cid,k),find:q=>D.sites.filter(s=>s&&!s.deleted&&!s.mergedInto&&!s.tgone&&String(s.name||'').toLowerCase().includes(q)),
   set:(key,v)=>{if(key==='site'){S.site=v||null;S.picked=[];}else S[key]=v;if((key==='when'||key==='from')&&v==='at'&&S.at==null)S.at=720;if(key==='until'&&v==='home'&&S.home==null)S.home=endOf(S.k)-60;if(key==='who'&&v==='crew')S.picked=[];if(S.mode==='one'&&(S.who==='people'||S.from!=='day'))S.how='day';draw();},
