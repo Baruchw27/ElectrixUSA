@@ -300,3 +300,10 @@ or autoOut) and his phone shows him at ANOTHER job of ours the same day, before 
 - Also learned 11/24: Luis Guillen's iPhone had no signal at Islandtime — his 1:31–1:34 readings arrived at 4:02 when it joined the
   job Wi-Fi, and it took no new positions 1:34–4:07 while in the background (check Location Always / Background App Refresh).
   Low Power Mode alone does NOT stop reports (Shia's iPhone reports every 5 min in Low Power Mode).
+
+Baruch 12/1 (Cristian Lema u11, crew 2): the Move instruction is sent ONCE per change, in the reply to a phone report, and the
+server then marks it as sent (`ot_tokens.wp_hash` ends in `|m:move250`). If the phone had Remote configuration OFF at that
+moment it throws the instruction away, and turning Remote configuration on later does NOT bring it back — the server thinks
+it was delivered. Fix: `update private.ot_tokens set wp_hash = null where who = '<emp>'` → the next report from his phone gets
+the full instruction again (he must open OwnTracks and send one report). Open: the server should notice by itself (phone
+still not on Move after the instruction was sent → send it again).
