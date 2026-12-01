@@ -10,7 +10,7 @@
    "Every workday" = Monday–Friday. Undo for 10 seconds works as before. */
 (function(){
 if(typeof D==='undefined'||!window.P23||!window.P21||window.P26)return;
-const L26={'Edit':'Editar','Add another job':'Agregar otro trabajo','Copy':'Copiar','Done':'Listo','This day':'Este día','This week':'Esta semana','Every workday':'Cada día de trabajo',
+const L26={'Add a job':'Agregar un trabajo','It goes on the list after the last job — no time to pick':'Va en la lista después del último trabajo — sin escoger hora','That is already the last job on the list':'Ese ya es el último trabajo de la lista','Edit':'Editar','Add another job':'Agregar otro trabajo','Copy':'Copiar','Done':'Listo','This day':'Este día','This week':'Esta semana','Every workday':'Cada día de trabajo',
  'Search jobs…':'Buscar trabajos…',"This crew's recent jobs":'Trabajos recientes de esta cuadrilla','Active jobs':'Trabajos activos','No jobs found':'No se encontraron trabajos',
  'Start':'Empieza','Go home at':'Se van a casa a las','Save':'Guardar','Cancel':'Cancelar','Who goes there?':'¿Quién va allí?','Pick at least one man':'Elija por lo menos un hombre',
  'Back to his crew':'Volver con su cuadrilla','All day':'Todo el día','From now':'Desde ahora','From a time':'Desde una hora','Move':'Mover','Take this job off?':'¿Quitar este trabajo?',
@@ -28,7 +28,7 @@ const fmtDay=k=>new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'short',m
 const real=L=>(L||[]).filter(a=>a&&a.site&&a.start!=null);
 const men=cid=>(D.emps||[]).filter(e=>e.crew===cid&&!e.inactive&&e.active!==false);
 const crewName=cid=>{const c=D.crews.find(x=>x.id===cid);return c?c.name:nameOf(cid);};
-const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;return o;};
+const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;return o;};
 // one clean day: in time order, each job ends where the next starts, only the last can be "go home", the same job back to back = one
 function tidy(L,k){let W0=real(L).map(a=>Object.assign({},a)).sort((a,b)=>a.start-b.start);
   // first: the same job twice at overlapping times = one job (8–7 and 8–5 → 8–7)
@@ -139,6 +139,7 @@ function draw(){const b=document.getElementById('p26Body');if(!b||!S)return;let 
     h='<h2>'+E(T('Move'))+' '+E(e.name||'')+' · '+E(fmtDay(S.k))+'</h2>'+(real(loansFor(S.emp,S.k)).length?'<button type="button" class="p26back" onclick="P26.manBack()">↩ '+E(T('Back to his crew'))+'</button>':'')
      +seg('when',[['all',T('All day')]].concat(isT?[['now',T('From now')]]:[]).concat([['at',T('From a time')]]))
      +(S.when==='at'?'<div style="margin:4px 2px 6px"><input type="time" id="p26at" value="'+min2hhmm(S.at==null?720:S.at)+'" onchange="P26.at(this.value)"></div>':'')+search();}
+  else if(S.mode==='next'){h='<h2>'+E(T('Add a job'))+' · '+title+'</h2><div class="p21s">'+E(T('It goes on the list after the last job — no time to pick'))+'</div>'+search();}
   else if(S.mode==='add'){if(!S.site){h='<h2>'+E(T('Add another job'))+' · '+title+'</h2>'+search();}
     else{const M=men(S.cid);h='<h2>'+E(crewName(S.cid))+' → '+E((siteName(S.site)||'').split(',')[0])+'</h2><div class="p21s">'+E(T('Who goes there?'))+'</div>'
       +'<div class="p21pp">'+M.map(m=>'<button type="button" class="'+(S.picked.includes(m.id)?'on':'')+'" onclick="P26.pick(\''+jsq(m.id)+'\')">'+E(String(m.name).split(' ')[0])+'</button>').join('')+'</div>'
@@ -217,6 +218,15 @@ async function saveMan(site){const {emp,k,cid}=S;const isT=k===todayK();const e=
   const L=back?keep:keep.concat([{site,start:st,end:endOf(k),note:'',remind:S.when==='at'&&(st>nowMin()+2||!isT)}]);
   const ok=await put([key],()=>{if(L.length)D.sched[key]=loanRow(emp,key,L,k);else delete D.sched[key];},T('Saved'));if(ok)closeShell();}
 async function manBack(){const {emp,k}=S;const key=loanKey(emp,k);const ok=await put([key],()=>{delete D.sched[key];},T('Saved'));if(ok)closeShell();}
+// Baruch 12/1: a crew's day is a list of jobs in order. "Add a job" puts the job at the end of the list — nothing to pick but the
+// job. It is saved with a placeholder start after the last job (the list shows the order, not that time); the real times
+// come from the men's punches.
+async function saveNext(site){const {cid,k}=S;if(D.daysOff&&D.daysOff[k]&&D.daysOff[k].off&&!D.daysOff[k].deleted){toast(T('This day is a day off.'));return;}
+  const key=cid+'|'+k;const W=crewDay(cid,k);const last=W[W.length-1];if(!last){S.mode='book';return saveBook(site);}
+  if(last.site===site){toast(T('That is already the last job on the list'));return;}
+  let st=Math.max(last.start+60,k===todayK()?nowMin()+1:0);const cap=Math.max(endOf(k),last.start+60)-30;if(st>cap)st=Math.max(cap,last.start+5);
+  const L=W.map(a=>Object.assign({},a,{home:false})).concat([{id:newAsgId(),site,start:st,end:null,note:'',seq:true}]);
+  const ok=await put([key],()=>{D.sched[key]=dayRow(key,L,k);},T('Saved'));if(ok)closeShell();}
 async function addJob(){const {cid,k,site,picked}=S;if(!picked.length){toast(T('Pick at least one man'));return;}
   const day=crewDay(cid,k);const st=day.length?day[0].start:DAY_START;const keys=picked.map(id=>loanKey(id,k));
   const ok=await put(keys,()=>{picked.forEach(id=>{const key=loanKey(id,k);D.sched[key]=loanRow(id,key,[{site,start:st,end:endOf(k),note:''}],k);});},T('Saved'));if(ok)closeShell();}
@@ -282,6 +292,7 @@ window.P26={
   editMan:id=>{const {cid,k}=ED;openSheet({mode:'man',cid,k,emp:id,when:'all'});},
   x:i=>{const {cid,k}=ED;const W=crewDay(cid,k);const a=W[i];if(!a)return;askConfirm(T('Take this job off?')+' ('+(siteName(a.site)||'').split(',')[0]+', '+fmtDay(k)+')',()=>removeJob(cid,k,i),T('Take off'));},
   add:(cid,k)=>openSheet({mode:'add',cid,k,site:'',picked:[]}),
+  next:(cid,k)=>openSheet({mode:'next',cid,k}),
   set:(key,v)=>{if(key==='site'){S.site=v||null;S.picked=[];}else S[key]=v;if((key==='when'||key==='from')&&v==='at'&&S.at==null)S.at=720;if(key==='until'&&v==='home'&&S.home==null)S.home=endOf(S.k)-60;if(key==='who'&&v==='crew')S.picked=[];if(S.mode==='one'&&(S.who==='people'||S.from!=='day'))S.how='day';draw();},
   one:(cid,k)=>{if(!schedCanEdit())return;openSheet(Object.assign({mode:'one',cid,k,who:'crew',picked:[],at:null,until:'day',home:null,how:'day',note:'',then:'back',late:'no',back:null,site:null},oneDefaults(cid,k)));},
   note:v=>{S.note=v;},
@@ -296,7 +307,7 @@ window.P26={
   at:v=>{S.at=hhmm2min(v);},
   q:v=>{S.q=v;const l=document.getElementById('p26list');if(l)l.innerHTML=jobList();},
   pick:id=>{const i=S.picked.indexOf(id);if(i>=0)S.picked.splice(i,1);else S.picked.push(id);draw();},
-  job:id=>{if(S.mode==='one'){S.site=id;const sc=document.querySelector('.p26sh');const t=sc?sc.scrollTop:0;draw();if(sc)sc.scrollTop=t;return;}if(S.mode==='book')return saveBook(id);if(S.mode==='gjob')return saveGroup(S.g,a=>Object.assign(a,{site:id}));if(S.mode==='job')return saveJob(id);if(S.mode==='man')return saveMan(id);if(S.mode==='add'){S.site=id;S.q='';draw();}},
+  job:id=>{if(S.mode==='one'){S.site=id;const sc=document.querySelector('.p26sh');const t=sc?sc.scrollTop:0;draw();if(sc)sc.scrollTop=t;return;}if(S.mode==='next')return saveNext(id);if(S.mode==='book')return saveBook(id);if(S.mode==='gjob')return saveGroup(S.g,a=>Object.assign(a,{site:id}));if(S.mode==='job')return saveJob(id);if(S.mode==='man')return saveMan(id);if(S.mode==='add'){S.site=id;S.q='';draw();}},
   tm:(f,v)=>{const m=hhmm2min(v);if(m!=null)S[f]=m;},
   close:()=>closeShell(),
   editGroupJob:i=>{const {cid,k}=ED;const g=groups(cid,k)[i];if(g)openSheet({mode:'gjob',cid,k,g});},
