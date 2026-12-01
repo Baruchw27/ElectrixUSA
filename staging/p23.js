@@ -228,12 +228,13 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const t0=todayK(),isT=k===t0,past=k<t
   // Baruch 12/1: a NEW job is not saved the moment you pick it — it opens with the same choices as any job (go now, up, time,
   // men, note); play with them, then Save sends it once
   let drafting=false;
-  if(!sec&&ed&&P.draft&&P.draft.cid===c.id&&P.draft.k===k){drafting=true;const d=P.draft;let mu=0;for(let i=info.length-1;i>=0&&!info[i].cls&&!info[i].gm;i--)mu++;d.maxUp=mu;const up=Math.min(d.up||0,mu);
-    const ad=scAddr(d.site);const sel=d.mp?(P.pmSel||[]):(d.sel||[]);const part=sel.length>0&&sel.length<guys.length;const w=d.mp?P.pmW:d.w,t=d.mp?P.pmT:d.t;const tt=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?fMin((+m[1])*60+(+m[2])):'';};
-    const empty=!info.length;const rp=empty?(d.rep||'day'):'day';const one=rp==='day';const sub=[ad.b.replace(/&amp;/g,'&'),rp==='week'?T('this week'):rp==='ong'?T('every workday'):'',part?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', '):'',part?(w==='at'?T('at')+' '+tt(t):w==='later'?T('Later'):T(isT?'Now':'From the morning')):(d.go?T('Go now'):'')].filter(Boolean).join(' · ');
-    let h='<div class="p23jr nw"><span class="a"><b>'+ad.a+'</b><i>'+E(sub)+'</i>'+(d.note?'<q>'+E(d.note)+'</q>':'')+'</span><span class="s">'+E(T('New'))+(d.from?'<small class="at">'+E(T('at')+' '+tt(d.from))+'</small>':'')+(d.until?'<small>'+E(T('till')+' '+tt(d.until))+'</small>':'')+'</span></div>'
+  const secKey=sec?sec.men.map(g=>g.id).join(','):'';
+  if(ed&&P.draft&&P.draft.cid===c.id&&P.draft.k===k&&(P.draft.sec||'')===secKey){drafting=true;const d=P.draft;let mu=0;for(let i=info.length-1;i>=0&&!info[i].cls&&(sec||!info[i].gm);i--)mu++;d.maxUp=mu;const up=Math.min(d.up||0,mu);
+    const ad=scAddr(d.site);const sel=sec?[]:(d.mp?(P.pmSel||[]):(d.sel||[]));const part=sel.length>0&&sel.length<guys.length;const w=d.mp?P.pmW:d.w,t=d.mp?P.pmT:d.t;const tt=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?fMin((+m[1])*60+(+m[2])):'';};
+    const empty=!sec&&!info.length;const rp=empty?(d.rep||'day'):'day';const one=rp==='day';const sub=[ad.b.replace(/&amp;/g,'&'),rp==='week'?T('this week'):rp==='ong'?T('every workday'):'',part?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', '):'',part?(w==='at'?T('at')+' '+tt(t):w==='later'?T('Later'):T(isT?'Now':'From the morning')):(d.go?T('Go now'):'')].filter(Boolean).join(' · ');
+    let h='<div class="p23jr nw"><span class="a"><b>'+ad.a+'</b><i>'+E((sec?sec.men.map(fnm).join(', ')+' · ':'')+sub)+'</i>'+(d.note?'<q>'+E(d.note)+'</q>':'')+'</span><span class="s">'+E(T('New'))+(d.from?'<small class="at">'+E(T('at')+' '+tt(d.from))+'</small>':'')+(d.until?'<small>'+E(T('till')+' '+tt(d.until))+'</small>':'')+'</span></div>'
       +'<div class="p23jo" onclick="event.stopPropagation()">'+(isT&&!part&&one&&!empty?'<span class="'+(d.go?'on':'')+'" onclick="P23.dT(\'go\')">'+JIC.go+E(T('Go now'))+'</span>':'')+(mu>up?'<span onclick="P23.dT(\'up\')">'+JIC.up+E(T('Up'))+'</span>':'')
-      +'<span class="'+(d.tp?'on':'')+'" onclick="P23.dT(\'tp\')">'+JIC.time+E(T('Time'))+'</span>'+(guys.length>1&&one?'<span class="'+(d.mp?'on':'')+'" onclick="P23.dT(\'mp\')">'+JIC.men+E(T('Men'))+'</span>':'')+(empty?'<span class="'+(d.rp?'on':'')+'" onclick="P23.dT(\'rp\')">'+JIC.rep+E(T('Repeat'))+'</span>':'')+'<span class="r" role="button" aria-label="'+E(T('Remove'))+'" onclick="P23.dX()">'+JIC.x+'</span></div>';
+      +'<span class="'+(d.tp?'on':'')+'" onclick="P23.dT(\'tp\')">'+JIC.time+E(T('Time'))+'</span>'+(guys.length>1&&one&&!sec?'<span class="'+(d.mp?'on':'')+'" onclick="P23.dT(\'mp\')">'+JIC.men+E(T('Men'))+'</span>':'')+(empty?'<span class="'+(d.rp?'on':'')+'" onclick="P23.dT(\'rp\')">'+JIC.rep+E(T('Repeat'))+'</span>':'')+'<span class="r" role="button" aria-label="'+E(T('Remove'))+'" onclick="P23.dX()">'+JIC.x+'</span></div>';
     if(d.tp)h+='<div class="p23hp p23tp" onclick="event.stopPropagation()"><div><span>'+E(T('From'))+'</span><input type="time" value="'+E(d.from||'')+'" onchange="P23.dV(\'from\',this.value)"></div><div><span>'+E(T('Until'))+'</span><input type="time" value="'+E(d.until||'')+'" onchange="P23.dV(\'until\',this.value)"></div></div>';
     else if(d.mp)h+=chipRow(guys,'P23.pmNone()','P23.dT(\'mp\')','',whenMid());
     else if(d.rp&&empty)h+='<div class="p23sg" onclick="event.stopPropagation()">'+[['day','This day'],['week','This week'],['ong','Every workday']].map(x=>'<span class="'+(rp===x[0]?'on':'')+'" onclick="P23.dR(\''+x[0]+'\')">'+E(T(x[1]))+'</span>').join('')+'</div>';
@@ -247,7 +248,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const t0=todayK(),isT=k===t0,past=k<t
 function addPicks(cid,k,emp){const qv=String(P.aqv||'').trim().toLowerCase();let L;try{L=qv?P26.find(qv):P26.recent(cid,k);}catch(e){L=[];}
   const have=new Set((emp?real(loansFor(emp.split(',')[0],k)):real(slotAsgs(cid+'|'+k))).map(a=>a.site));L=L.filter(s=>s&&(qv||!have.has(s.id))).slice(0,qv?8:5);
   if(!L.length)return '<div class="p23jp none">'+E(T(qv?'No jobs found':'Type to search'))+'</div>';
-  return L.map(s=>{const p=String(s.name||'').split(',');return '<div class="p23jp" onclick="event.stopPropagation();'+(emp?'P26.secAdd(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(emp)+'\',\''+jsq(s.id)+'\')':'P23.dNew(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(s.id)+'\')')+'">'+E(p[0].trim())+'<span>'+E((p[1]||'').trim())+'</span></div>';}).join('');}
+  return L.map(s=>{const p=String(s.name||'').split(',');return '<div class="p23jp" onclick="event.stopPropagation();'+(emp?'P23.dNew(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(s.id)+'\',\''+jsq(emp)+'\')':'P23.dNew(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(s.id)+'\')')+'">'+E(p[0].trim())+'<span>'+E((p[1]||'').trim())+'</span></div>';}).join('');}
 // Baruch 11/18: on today, the crew's job is where they should be NOW — the latest booking that has started (a move later in the
 // day takes over the card); before the first start, the first one. Other days: the first booking, as before.
 // Baruch 12/1: the day's jobs as a list in order (1, 2, 3) — done / here now / next come from the men's own punches, with the
@@ -281,7 +282,7 @@ function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=
   // jobs of men who are back with the crew (or a past day) stay on the crew's list as a line with their names
   const main=new Set(asgs.map(a=>a.site));const moved={};top.forEach(g=>{LN[g.id].filter(a=>!main.has(a.site)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(moved[gk]=moved[gk]||{a,men:[]}).men.push(g);});});
   // Baruch 12/1: a crew with no job is the same calm card — one grey line and Add job (no red button, no separate Book screen)
-  if(!asgs.length&&!past&&!(P.draft&&P.draft.cid===c.id&&P.draft.k===k))h+='<div class="p23jr dn nj"><span class="a"><b>'+E(T('No job yet'))+'</b><i>'+E(T('nothing booked for this day'))+'</i></span><span class="s rd">●</span></div>';
+  if(!asgs.length&&!past&&!(P.draft&&P.draft.cid===c.id&&P.draft.k===k&&!P.draft.sec))h+='<div class="p23jr dn nj"><span class="a"><b>'+E(T('No job yet'))+'</b><i>'+E(T('nothing booked for this day'))+'</i></span><span class="s rd">●</span></div>';
   h+=jobList(c,asgs,k,ed,[ong?T('Ongoing'):'',days>1?T('Day')+' '+days:''].filter(Boolean).join(' · '),Object.values(moved));
   if(past){const hrs=guys.map(g=>({g,h:dayHours(g.id,k)})).filter(x=>x.h>0);const tot=hrs.reduce((s,x)=>s+x.h,0);
     h+='<div class="p23hrs">'+(hrs.length?hrs.map(x=>'<b>'+E(x.g.name.split(' ')[0])+(x.g.lead?' ★':'')+'</b> '+x.h.toFixed(1)+' h').join(' · '):E(T('No hours')))+'</div>';
@@ -319,7 +320,7 @@ function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=
   // each part of a divided card swipes left on its own: Stay late for just those men
   const subs=secs.map((S,gi)=>{const ids=S.men.map(g=>g.id);const csv=ids.join(',');const lateH=ids.every(id=>lateAll.includes(id));const canH=isT&&ed&&window.P9L;const hk=c.id+'#'+gi;
     const pend=S.L.filter(a=>!doneAt(S.men[0],a));let hs=jobList(c,S.L,k,ed,'',null,{men:S.men});
-    if(pend.length===1&&P.add!==fk+'|'+csv)hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):T('When done → back with the crew'))+'</div>';
+    if(pend.length===1&&P.add!==fk+'|'+csv&&!(P.draft&&P.draft.sec===csv))hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):T('When done → back with the crew'))+'</div>';
     hs+=footH(S.men,fk+'|'+csv+'|s',true);
     if(lateH)hs+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+'</div>';
     return '<div class="p23c p23sub p23prt'+(lateH?' home':'')+(canH?'':' nolate')+'" data-crew="'+E(hk)+'">'+(canH?'<div class="act" onclick="event.stopPropagation();P23.lateHalf('+E(JSON.stringify(ids))+','+(lateH?1:0)+')">'+(lateH?IC.home:IC.clock)+'<span>'+E(T(lateH?'Send home':'Stay late'))+'</span></div>':'')
@@ -405,7 +406,7 @@ window.P23={
   jo:key=>{const v=P.jo===key?null:key;shut();P.jo=v;renderSched();},jt:()=>{P.jt=!P.jt;P.tF=null;P.tU=null;renderSched();},tV:(w,v)=>{if(w==='f')P.tF=v||'';else P.tU=v||'';},tGo:x=>{P26.setTimes(x[0],x[1],x[2],P.tF==null?undefined:P.tF,P.tU==null?undefined:P.tU);},
   pm:sel=>{P.pm=true;P.jt=false;P.pmSel=(sel||[]).slice();renderSched();},pmT:(id,n)=>{if(P.pmSel.length===n)P.pmSel=[];const i=P.pmSel.indexOf(id);if(i<0)P.pmSel.push(id);else P.pmSel.splice(i,1);renderSched();},
   openMen:key=>{shut();P.jo=key;P.pm=true;renderSched();},pmNone:()=>{P.pmSel=[];renderSched();},
-  dNew:(cid,k,site)=>{shut();P.draft={cid,k,site,up:0,go:false,tp:false,mp:false,from:'',until:'',note:'',sel:[],w:'now',t:null};renderSched();},
+  dNew:(cid,k,site,sec)=>{shut();P.draft={cid,k,site,sec:sec||'',up:0,go:false,tp:false,mp:false,from:'',until:'',note:'',sel:[],w:'now',t:null};renderSched();},
   dT:w=>{const d=P.draft;if(!d)return;const keepMen=()=>{if(d.mp){d.sel=P.pmSel.slice();d.w=P.pmW;d.t=P.pmT;d.mp=false;P.pm=false;}};
     if(w==='rp'){keepMen();d.rp=!d.rp;d.tp=false;}else if(w==='go'){keepMen();d.go=!d.go;}else if(w==='up'){keepMen();d.up=Math.min((d.up||0)+1,d.maxUp||0);}else if(w==='tp'){keepMen();d.tp=!d.tp;d.rp=false;}
     else if(w==='mp'){if(d.mp)keepMen();else{P.pmSel=(d.sel||[]).slice();P.pmW=d.w||'now';P.pmT=d.t;d.mp=true;d.tp=false;d.rp=false;}}renderSched();},
