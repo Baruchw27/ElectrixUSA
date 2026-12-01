@@ -246,7 +246,7 @@ const lGo=(W,id,k)=>{const st=nowMin();const me1=W.find(a=>a.id===id);if(!me1)re
   const cap=Math.max(endOf(k),st+60)-10;return before.concat([Object.assign({},me1,{start:st,end:null,seq:false,timed:false,home:false})],after.map((a,i)=>Object.assign({},a,{start:Math.min(st+60*(i+1),cap-(after.length-1-i)*5),end:null,seq:true,timed:false})));};
 const lTime=(W,id,st)=>W.map(a=>a.id===id?Object.assign({},a,{start:st,end:null,seq:false,timed:true}):a);
 // move a job one place up: the two jobs trade places, the times stay with the places
-const lUp=(W,id)=>{const i=W.findIndex(a=>a.id===id);if(i<1)return null;const L=W.map(a=>Object.assign({},a));const A=L[i-1],B=L[i];const sw=x=>({id:x.id,site:x.site,note:x.note||''});const a1=sw(A),b1=sw(B);Object.assign(A,b1);Object.assign(B,a1);return L;};
+const lUp=(W,id)=>{const i=W.findIndex(a=>a.id===id);if(i<1)return null;const L=W.map(a=>Object.assign({},a));const A=L[i-1],B=L[i];const sw=x=>({id:x.id,site:x.site,note:x.note||''});const a1=sw(A),b1=sw(B);Object.assign(A,b1,{timed:false});Object.assign(B,a1,{timed:false});if(i-1>0)A.seq=true;B.seq=true;return L;};
 const ownL=(emp,k)=>tidy(real(loansFor(emp,k)).filter(a=>a.own),k);
 const oRef=ref=>{const m=/^o:([^:]+):(.+)$/.exec(String(ref||''));return m?{emp:m[1],id:m[2]}:null;};
 const oPut=(emp,k,L)=>{const key=loanKey(emp,k);return done1([key],()=>{D.sched[key]=loanRow(emp,key,(L||[]).map(a=>Object.assign({},a,{own:true})),k);});};
