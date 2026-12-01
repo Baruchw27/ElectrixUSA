@@ -28,7 +28,7 @@ const fmtDay=k=>new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'short',m
 const real=L=>(L||[]).filter(a=>a&&a.site&&a.start!=null);
 const men=cid=>(D.emps||[]).filter(e=>e.crew===cid&&!e.inactive&&e.active!==false);
 const crewName=cid=>{const c=D.crews.find(x=>x.id===cid);return c?c.name:nameOf(cid);};
-const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;if(a.timed)o.timed=true;if(a.own)o.own=true;if(a.until&&o.end!=null)o.until=true;return o;};
+const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;if(a.timed)o.timed=true;if(a.own)o.own=true;if(a.until&&o.end!=null)o.until=true;if(a.with)o.with=a.with;return o;};
 // one clean day: in time order, each job ends where the next starts, only the last can be "go home", the same job back to back = one
 function tidy(L,k){let W0=real(L).map(a=>Object.assign({},a)).sort((a,b)=>a.start-b.start);
   // first: the same job twice at overlapping times = one job (8–7 and 8–5 → 8–7)
@@ -328,7 +328,9 @@ async function addDraft(d){const cid=d.cid,k=d.k,site=d.site;BATCH=new Set();let
       for(let i=0;i<(d.up||0);i++)await moveUp(cid,k,id);
       if(d.from||d.until)await setTimes(cid,k,id,d.from||undefined,d.until||undefined);
       const all=men(cid).map(m=>m.id);const sel=(d.sel||[]).filter(x=>all.includes(x));const part=sel.length>0&&sel.length<all.length;
-      if(part)await menFor(cid,k,id,sel,d.w==='at'?d.t:(d.w==='later'?'later':null));else if(d.go)await goNow(cid,k,id);}}
+      if(part)await menFor(cid,k,id,sel,d.w==='at'?d.t:(d.w==='later'?'later':null));else if(d.go)await goNow(cid,k,id);
+      // "With crew N": those men follow that crew for the day (kept on their own booking as with:<crew>)
+      if(part&&d.with)await put(sel.map(x=>loanKey(x,k)),()=>{sel.forEach(x=>{const lk=loanKey(x,k);const L=real(loansFor(x,k)).slice().sort((a,b)=>a.start-b.start);const hit=L.filter(a=>a.site===site).pop();if(hit){D.sched[lk]=loanRow(x,lk,L.map(a=>a===hit?Object.assign({},a,{with:d.with}):a),k);}});},'');}}
   }catch(e){console.warn(e);}finally{keys=[...BATCH];BATCH=null;}
   await put(keys,()=>{},T('Saved'));closeJob();try{renderSched();}catch(e){}}
 // who goes to this job: nobody picked = no change · everyone = the whole crew's job · some = only they go, the others skip it
