@@ -208,14 +208,14 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const t0=todayK(),isT=k===t0,past=k<t
     if(a.note)sub+=(sub?' · ':'')+a.note;if(!gm&&first&&extra){sub+=(sub?' · ':'')+extra;}if(!gm)first=false;
     return {it,a,gm,ad,st,cls,sub,open};});
   // a man who was sent and has not clocked in there yet is "Going" (not Next / Later)
-  if(sec&&isT){let gi=-1;info.forEach((x,i)=>{if(!x.cls&&x.a.start<=nm)gi=i;});if(gi>=0&&!info.some(x=>x.cls==='now')){const x=info[gi];x.st=T('Going');x.cls='go';x.sub=T('sent')+' '+fMin(x.a.start)+(x.a.until&&x.a.end!=null?' · '+T('until')+' '+fMin(x.a.end):'')+(x.a.note?' · '+x.a.note:'');let n=0;info.forEach(y=>{if(!y.cls){y.st=n++?T('Later'):T('Next');}});}}
+  if(sec&&isT){let gi=-1;info.forEach((x,i)=>{if(!x.cls&&!x.a.seq&&x.a.start<=nm)gi=i;});if(gi>=0&&!info.some(x=>x.cls==='now')){const x=info[gi];x.st=T('Going');x.cls='go';x.sub=T('sent')+' '+fMin(x.a.start)+(x.a.until&&x.a.end!=null?' · '+T('until')+' '+fMin(x.a.end):'')+(x.a.note?' · '+x.a.note:'');let n=0;info.forEach(y=>{if(!y.cls){y.st=n++?T('Later'):T('Next');}});}}
   const rows=info.map((x,i)=>{const {it,a,gm,ad,st,cls,sub,open}=x;
     let who='';if(gm&&!sec)who='<em>'+E(gm.map(fnm).join(', '))+'</em>';else if(sec)who=E(gm.map(fnm).join(', '));
     const ref=gm?'g:'+a.site+':'+a.start:a.id;const key=c.id+'|'+k+'|'+ref;const op=ed&&P.jo===key;const can=ed&&cls!=='dn';const R=A+",'"+jsq(ref)+"'";
     const pv=info[i-1];const canUp=!!pv&&!cls&&!pv.cls&&(!!sec||(!gm&&!pv.gm));
     let o='';if(op&&P.pm){const at=P.pmW==='at';const dflt=hh0(Math.min(Math.ceil((nm+30)/30)*30,23*60+30));
       // Baruch 12/1: when you pick only some men, say WHEN before it is saved — now (they get the message right away) or at a time
-      const mid=gm?'':'<i class="br"></i><span class="'+(at?'':'on')+'" onclick="P23.pmW(\'now\')">'+E(T(isT?'Now':'From the morning'))+'</span><span class="'+(at?'on':'')+'" onclick="P23.pmW(\'at\',\''+dflt+'\')">'+E(T('At a time'))+'</span>'+(at?'<input type="time" value="'+E(P.pmT||dflt)+'" onchange="P23.pmTm(this.value)">':'');
+      const mid=gm?'':'<i class="br"></i><span class="'+(P.pmW==='now'?'on':'')+'" onclick="P23.pmW(\'now\')">'+E(T(isT?'Now':'From the morning'))+'</span>'+(isT?'<span class="'+(P.pmW==='later'?'on':'')+'" onclick="P23.pmW(\'later\')">'+E(T('Later'))+'</span>':'')+'<span class="'+(at?'on':'')+'" onclick="P23.pmW(\'at\',\''+dflt+'\')">'+E(T('At a time'))+'</span>'+(at?'<input type="time" value="'+E(P.pmT||dflt)+'" onchange="P23.pmTm(this.value)">':'');
       o=chipRow(guys,'P23.pm('+E(JSON.stringify(guys.map(g=>g.id)))+')','P26.menFor('+R+',P23.pmSel(),P23.pmAt())','',mid);}
     else if(op){o='<div class="p23jo" onclick="event.stopPropagation()">'+(isT&&cls!=='now'&&cls!=='go'?'<span onclick="P26.goNow('+R+')">'+E(T('Go now'))+'</span>':'')+(canUp?'<span onclick="P26.up('+R+')">'+E(T('Move up'))+'</span>':'')
         +'<span onclick="P23.jt()">'+E(T('Time'))+'</span>'+(guys.length>1?'<span onclick="P23.pm('+E(JSON.stringify(gm?gm.map(g=>g.id):[]))+')">'+E(T('Men'))+'</span>':'')+'<span class="r" onclick="P26.rm('+R+')">'+E(T('Remove'))+'</span></div>'
@@ -384,7 +384,7 @@ window.P23={
   pv:cid=>{P.pv=P.pv===cid?null:cid;renderSched();},
   jo:key=>{const v=P.jo===key?null:key;shut();P.jo=v;renderSched();},jt:()=>{P.jt=!P.jt;P.tF=null;P.tU=null;renderSched();},tV:(w,v)=>{if(w==='f')P.tF=v||'';else P.tU=v||'';},tGo:x=>{P26.setTimes(x[0],x[1],x[2],P.tF==null?undefined:P.tF,P.tU==null?undefined:P.tU);},
   pm:sel=>{P.pm=true;P.jt=false;P.pmSel=(sel||[]).slice();renderSched();},pmT:(id,n)=>{if(P.pmSel.length===n)P.pmSel=[];const i=P.pmSel.indexOf(id);if(i<0)P.pmSel.push(id);else P.pmSel.splice(i,1);renderSched();},
-  openMen:key=>{shut();P.jo=key;P.pm=true;renderSched();},pmNone:()=>{P.pmSel=[];renderSched();},pmW:(w,d)=>{P.pmW=w;if(w==='at'&&!P.pmT)P.pmT=d;renderSched();},pmTm:v=>{P.pmT=v;},pmAt:()=>P.pmW==='at'?P.pmT:null,
+  openMen:key=>{shut();P.jo=key;P.pm=true;renderSched();},pmNone:()=>{P.pmSel=[];renderSched();},pmW:(w,d)=>{P.pmW=w;if(w==='at'&&!P.pmT)P.pmT=d;renderSched();},pmTm:v=>{P.pmT=v;},pmAt:()=>P.pmW==='at'?P.pmT:(P.pmW==='later'?'later':null),
   man:key=>{const v=P.mn===key?null:key;shut();P.mn=v;renderSched();},
   hr:fk=>{const v=P.hr===fk?null:fk;shut();P.hr=v;renderSched();},hrV:(w,v)=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');if(!m)return;const t=(+m[1])*60+(+m[2]);if(w==='s')P.hrS=t;else P.hrE=t;},
   hrGo:()=>{if(!P.hr)return;const x=P.hr.split('|');const own=(x[2]||'').split(',').filter(Boolean);const c=D.crews.find(y=>y.id===x[0]);const n=crewGuys(c||{id:x[0]}).length;P26.setHours(x[0],x[1],P.hrS,P.hrE,x[3]==='s'&&own.length<n?own:P.pmSel.slice());},
