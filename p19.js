@@ -48,6 +48,7 @@ const css=document.createElement('style');css.textContent=
 +'.p19how summary{cursor:pointer;color:var(--blue-mid,#d93a2b);font-weight:600;font-size:14px;margin:10px 2px;list-style:none}.p19how summary::-webkit-details-marker{display:none}'
 +'.p19dim{position:fixed;inset:0;z-index:240}.p19menu{position:fixed;z-index:241;min-width:170px;background:#fff;border:1px solid var(--g2);border-radius:12px;box-shadow:0 10px 28px rgba(20,24,40,.18);padding:4px 0}'
 +'html[data-theme=dark] .p19menu{background:#1c1c1e}.p19menu button{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:14.5px;background:none;border:0;padding:11px 14px;color:var(--g5);text-align:left;cursor:pointer}.p19menu button.on{font-weight:600}';
+css.textContent+='#pg-hours.payro [onclick^="tvSendOpen"],#pg-hours.payro [onclick^="fcSendOpen"],#pg-hours.payro [onclick^="openBulkFix"],#pg-hours.payro [onclick^="tcSelMode"],#pg-hours.payro [onclick^="tcFixCrew"],#pg-hours.payro [onclick^="openPunchEdit"]{pointer-events:none}#pg-hours.payro .ln[onclick^="tvSendOpen"],#pg-hours.payro .ln[onclick^="fcSendOpen"],#pg-hours.payro button[onclick^="openBulkFix"],#pg-hours.payro button[onclick^="tcSelMode"],#pg-hours.payro button[onclick^="tcFixCrew"],#pg-hours.payro [onclick^="tcFixCrew"],#pg-hours.payro [onclick^="tcSelMode"],#pg-hours.payro .p19send{display:none!important}';
 document.head.appendChild(css);
 
 // ── tabs ──
@@ -55,9 +56,16 @@ const SECS=[['cards','Time cards'],['today','Today'],['fix','To fix'],['setup','
 function head(){const pg=$('pg-hours');if(!pg)return;let h=$('p19h');
   if(!h){const h2=pg.querySelector('h2');h=document.createElement('div');h.id='p19h';if(h2){h2.parentNode.insertBefore(h,h2);h.appendChild(h2);}else pg.prepend(h);const r=document.createElement('div');r.id='p19slot';h.appendChild(r);}
   const sl=$('p19slot');if(sl)sl.innerHTML='';}   // Baruch 11/22 (idea 5): no Week/Day switch — the week stays, a tapped day opens under it
-window.renderPaySeg=function(){const el=$('paySeg');if(!el)return;if(!SECS.some(s=>s[0]===paySec))paySec='cards';
+// Baruch 12/2: the two site managers SEE Payroll — Today and Time cards only, nothing can be changed, no pay rates or dollars.
+// (The server already refuses a clock change from anyone but the owner and Payroll; this keeps the screen honest about it.)
+window.payViewOnly=m=>{try{return !!m&&m.role==='manager'&&!canEditHours(m);}catch(e){return false;}};
+const RO=()=>{try{return payViewOnly(me());}catch(e){return false;}};
+const RO_OK=/^\s*(setPaySec\('(cards|today)'\)|P24\.mode|P19\.(dday|open|shut|prob|pick)|tcMove|tcToggleCrew|_attPos|_attFocus|jhTog|jhSetRange|event\.stopPropagation\(\)\s*;?\s*$)/;
+document.addEventListener('click',ev=>{if(!RO())return;const pg=$('pg-hours');if(!pg||!pg.contains(ev.target))return;const a=ev.target.closest('[onclick]');if(!a||!pg.contains(a))return;
+  if(!RO_OK.test(a.getAttribute('onclick')||'')){ev.stopPropagation();ev.preventDefault();}},true);
+window.renderPaySeg=function(){const el=$('paySeg');if(!el)return;const ro=RO();const SECS_=ro?SECS.filter(s=>s[0]==='today'||s[0]==='cards'):SECS;const pg0=$('pg-hours');if(pg0)pg0.classList.toggle('payro',ro);if(!SECS_.some(s=>s[0]===paySec))paySec=ro?'today':'cards';
   const n=payFixCount()+clockIssues().length;el.className='p19tabs';
-  el.innerHTML=SECS.map(([k,l])=>'<button class="'+(paySec===k?'on':'')+'" onclick="setPaySec(\''+k+'\')">'+E(T(l))+(k==='fix'&&n?'<span class="n">'+n+'</span>':'')+'</button>').join('');
+  el.innerHTML=SECS_.map(([k,l])=>'<button class="'+(paySec===k?'on':'')+'" onclick="setPaySec(\''+k+'\')">'+E(T(l))+(k==='fix'&&n?'<span class="n">'+n+'</span>':'')+'</button>').join('');
   document.querySelectorAll('#pg-hours [data-ps]').forEach(d=>{d.style.display=d.getAttribute('data-ps')===paySec?'':'none';});
   if(paySec==='cards')setTimeout(()=>{try{P19.lay();}catch(e){}},0);
   try{const tb=document.querySelector('.top');const ps=$('paySeg');const r=document.documentElement;if(tb)r.style.setProperty('--p19t0',(getComputedStyle(tb).position==='sticky'||getComputedStyle(tb).position==='fixed'?tb.offsetHeight:0)+'px');if(ps&&ps.offsetHeight)r.style.setProperty('--p19t1',ps.offsetHeight+'px');}catch(e){}   // the labels are placed once the page is showing (it was hidden while drawn)
@@ -98,7 +106,7 @@ window.tcTable=function(people,ws,sel){const DL=lang()==='es'?['D','L','M','M','
     return '<tr style="cursor:pointer" onclick="'+(sel?'tcToggle(\''+J(e.id)+'\')':'openTimeCard(\''+J(e.id)+'\')')+'">'
       +(sel?'<td style="'+bt+'width:26px"><div style="width:20px;height:20px;border-radius:6px;border:2px solid var(--blue-mid);display:flex;align-items:center;justify-content:center;font-size:12px;'+(tcSel.has(e.id)?'background:var(--blue-mid);color:#fff':'')+'">'+(tcSel.has(e.id)?'✓':'')+'</div></td>':'')
       +'<td style="'+bt+'text-align:left;font-weight:600;font-size:13px;white-space:nowrap;max-width:92px;overflow:hidden;text-overflow:ellipsis;padding:9px 4px 9px 0">'+E(nm)+(e.lead?' <span style="color:var(--amber)">★</span>':'')+'</td>'+cells
-      +'<td style="'+bt+'text-align:right;white-space:nowrap;padding-left:4px"><b style="font-size:13.5px">'+s.total.toFixed(1)+'</b>'+(s.ot?'<div style="font-size:10.5px;font-weight:600;color:var(--amber)">+'+s.ot.toFixed(1)+' '+E(T('OT'))+'</div>':'')+(()=>{const tp=tcTravel(e.id,ws);return tp?'<div style="font-size:10.5px;color:var(--green)">'+money(tp)+'</div>':'';})()+'</td></tr>';}).join('');
+      +'<td style="'+bt+'text-align:right;white-space:nowrap;padding-left:4px"><b style="font-size:13.5px">'+s.total.toFixed(1)+'</b>'+(s.ot?'<div style="font-size:10.5px;font-weight:600;color:var(--amber)">+'+s.ot.toFixed(1)+' '+E(T('OT'))+'</div>':'')+(()=>{const tp=RO()?0:tcTravel(e.id,ws);return tp?'<div style="font-size:10.5px;color:var(--green)">'+money(tp)+'</div>':'';})()+'</td></tr>';}).join('');
   return '<table style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup>'+(sel?'<col style="width:28px">':'')+'<col style="width:84px">'+'<col>'.repeat(7)+'<col style="width:58px"></colgroup>'+th+rows+'</table>';};
 try{tcTable=window.tcTable;}catch(e){}
 
@@ -166,7 +174,7 @@ function sendCard(ws,we){if(!canSendFC())return '';const L=fcWeekPending(ws,we);
 // ── Time cards ──
 function hasProb(e,ws){return tcPunches(e.id,ws).some(tcMissing);}
 window.renderTimeCards=function(){const box=$('tcBox');if(!box)return;if(tcEditing()){tcLater();return;}
-  const sy=window.scrollY,sc=[];{let el=box.parentElement;while(el){if(el.scrollHeight>el.clientHeight&&el.scrollTop)sc.push([el,el.scrollTop]);el=el.parentElement;}}const m=me();if(!canEditHours(m)){box.innerHTML='';return;}
+  const sy=window.scrollY,sc=[];{let el=box.parentElement;while(el){if(el.scrollHeight>el.clientHeight&&el.scrollTop)sc.push([el,el.scrollTop]);el=el.parentElement;}}const m=me();if(!canEditHours(m)&&!RO()){box.innerHTML='';return;}
   const ws=tcStart(),we=ws+7*864e5;let G=tcGroups(ws);const sel=!!tcSel&&tcMode==='week';
   if(tcDay==null){const td=dayIndex(Date.now(),ws);tcDay=td>=0&&td<7?td:1;}   // Baruch 11/22: Day opens on today (was yesterday)
   const all=G.flatMap(g=>g.people);let tot=0,ot=0,miss=0,trv=0;all.forEach(e=>{const s=weekStats(e.id,new Date(ws+12*36e5));tot+=s.total;ot+=s.ot;miss+=tcPunches(e.id,ws).filter(tcMissing).length;trv+=tcTravel(e.id,ws);});
@@ -184,7 +192,7 @@ window.renderTimeCards=function(){const box=$('tcBox');if(!box)return;if(tcEditi
     top='<div class="p19stick"><div class="card" style="padding:12px 14px">'+nav('tcMove',lbl,ws===weekStart().getTime()?T('This week'):ws===weekStart().getTime()-7*864e5?T('Last week'):'')
       +'<div class="p19strip">'+DL.map((d,i)=>'<button class="'+(isDay&&i===tcDay?'on':'')+'" onclick="P19.dday('+i+')">'+E(T(d).slice(0,2))+'<b>'+new Date(ws+i*864e5+12*36e5).getDate()+'</b></button>').join('')+'</div></div></div>'
       +'<div class="card" style="padding:4px 14px 12px">'+(isDay?'<div class="p19st" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+box_(dh.toFixed(1),T('hours'))+box_(dw,T('worked'))+box_(dm,T('missing'),dm?'bad':'')+'</div>'
-        :'<div class="p19st">'+box_(tot.toFixed(1),T('hours'))+box_(ot.toFixed(1),T('overtime'))+box_(miss,T('missing'),miss?'bad':'',miss?"setPaySec('fix')":'')+(TRAVEL_ON?box_(money(trv).replace(/\.00$/,''),T('travel')):'')+'</div>')
+        :'<div class="p19st">'+box_(tot.toFixed(1),T('hours'))+box_(ot.toFixed(1),T('overtime'))+box_(miss,T('missing'),miss?'bad':'',miss?"setPaySec('fix')":'')+(TRAVEL_ON&&!RO()?box_(money(trv).replace(/\.00$/,''),T('travel')):'')+'</div>')
       +'</div>'+hn;
     if(!isDay){top+=sendCard(ws,we)
       +(probN?'<div class="p19words"><button class="'+(onlyProb?'':'on')+'" onclick="P19.prob(false)">'+E(T('Everyone'))+'</button><button class="'+(onlyProb?'on':'')+'" onclick="P19.prob(true)">'+E(T('Only problems'))+' · '+probN+'</button></div>':'');
