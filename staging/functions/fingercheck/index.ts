@@ -50,7 +50,7 @@ function nyAt(day: string, h: number, mi: number) {
 }
 // Baruch 11/8: pay starts at 8:00 New York time — a clock-in before 8 counts from 8
 function payStart(p: Punch) { if ((p as any).src === "fingercheck") return p.in; return Math.max(p.in, nyAt(dkey(p.in), PAY_FROM_H, 0)); }
-function weekHours(punches: Punch[], ws: number, we: number, now: number) {
+function weekHours(punches: Punch[], ws: number, we: number, now: number, startOf: (p: Punch) => number = payStart) {
   const out: Record<string, { days: number[]; payable: number; paidLunchMin: number; unpaidLunchMin: number; runMin: number; reg: number; ot: number; entries: number }> = {};
   const byDay: Record<string, Punch[]> = {};
   for (const p of punches) if (p && p.in != null && payCounts(p)) (byDay[p.who + "|" + dkey(p.in)] ||= []).push(p);
@@ -61,7 +61,7 @@ function weekHours(punches: Punch[], ws: number, we: number, now: number) {
       const tot = lunchMs(p, now); const paid = Math.min(tot, Math.max(0, PAID_LUNCH_MIN * 60000 - used)); used += tot; const unpaid = tot - paid;
       if (p.in < ws || p.in >= we) continue;
       if (!p.out && !p.away && now - p.in > 14 * 3600000) continue;
-      const end = p.out || p.away || now; const h = Math.max(0, (end - payStart(p) - unpaid) / 3600000);
+      const end = p.out || p.away || now; const h = Math.max(0, (end - startOf(p) - unpaid) / 3600000);
       const r = (out[p.who] ||= { days: [0, 0, 0, 0, 0, 0, 0], payable: 0, paidLunchMin: 0, unpaidLunchMin: 0, runMin: 0, reg: 0, ot: 0, entries: 0 });
       const di = Math.round((nyMidnight(dkey(p.in)) - ws) / 86400000); if (di >= 0 && di < 7) r.days[di] += h;
       r.payable += h; r.paidLunchMin += paid / 60000; r.unpaidLunchMin += unpaid / 60000; r.entries++;
@@ -230,14 +230,15 @@ const handle = async (req: Request): Promise<Response> => {
     });
     return json({ company: CO_NAME[co], fingercheck_active: list.length, people: res, note: "Nothing was linked or changed." });
   }
-  if (action === "hours") {
+  // Baruch 12/2: the hours check pays from the booked start when it is before 8:00, same as the app and the send
+  async function hoursCheck() {
     const week = a.week && /^\d{4}-\d{2}-\d{2}$/.test(a.week) ? a.week : dkey(Date.now());
     let ws = nyMidnight(week); const dow = new Date(ws + 12 * 3600000).getUTCDay(); ws = nyMidnight(dkey(ws - dow * 86400000 + 12 * 3600000));
     const sun = dkey(ws + 12 * 3600000), we = nyMidnight(dkey(ws + 7 * 86400000 + 12 * 3600000)), sat = dkey(we - 12 * 3600000);
     const { data: rows } = await adm.from("records").select("id,data").eq("coll", "punches").eq("deleted", false)
       .gte("data->>in", String(ws - 86400000)).lt("data->>in", String(we + 86400000));
     const punches = (rows || []).map((r: any) => ({ ...(r.data || {}), id: r.id, in: Number(r.data?.in), out: r.data?.out ? Number(r.data.out) : null, away: r.data?.away ? Number(r.data.away) : null })) as Punch[];
-    const hrs = weekHours(punches, ws, we, Date.now());
+    await loadBooked(punches); const hrs = weekHours(punches, ws, we, Date.now(), payIn);
     const electrix = people.filter((p) => p.clock).map((p) => ({ electrix: p.id, name: p.name, fcNum: p.fc, ...(hrs[p.id] || { payable: 0 }) }));
     let fingercheck: unknown = "keys not saved";
     if (has(co)) { const r = await fc(co, `v1/Reports/GetAllTimeCardsForDateRange?startDate=${sun}&endDate=${sat}`); fingercheck = r.status === 200 ? r.body : { status: r.status, body: String(r.body).slice(0, 300) }; }
@@ -428,6 +429,55 @@ const handle = async (req: Request): Promise<Response> => {
   }
   const payIn = (p: any) => { if (!p || p.src === "fingercheck") return Number(p.in); const d = dkey(Number(p.in)); let from = PAY_FROM_H * 60; const b = bookedMin[p.who + "|" + d];
     if (b != null && b < from) from = b; return Math.max(Number(p.in), nyAt(d, Math.floor(from / 60), from % 60)); };
+  // Baruch 12/2: "always add jobs that are not in Fingercheck when someone worked there" — before hours go in, every job of
+  // those punches gets its Fingercheck code: a job already in Fingercheck (same house number + street) keeps its code; a new
+  // one gets the next free number and is added in BOTH companies (v1/Sync/SyncAndUpdateJobs). The code is saved on the job
+  // (sites.data.fcCode). A code that is already used for another address is never sent (that call would rename that job).
+  // While nothing is being sent (preview) it only says what it would add.
+  async function ensureJobs(srows: any[], P: any[], codeOfSite: Record<string, string>, write: boolean) {
+    const need = [...new Set(P.filter((p: any) => p.site && !p.voided && !codeOfSite[p.site]).map((p: any) => String(p.site)))];
+    const out: any[] = []; if (!need.length) return out;
+    const lists: Record<string, any[]> = {};
+    const load = async (c: string) => { const r = await fc(c, "v1/Sync/GetJobList"); if (r.status !== 200) throw new Error("Fingercheck job list (" + CO_NAME[c] + ") answered " + r.status); lists[c] = asList(r.body); };
+    try { for (const c of COS) { if (!has(c)) throw new Error("Fingercheck keys are not saved for " + CO_NAME[c]); await load(c); } }
+    catch (e) { return need.map((sid) => ({ site: sid, problem: String((e as Error).message || e) })); }
+    const codeOf = (x: any) => String(x?.Code ?? x?.JobCode ?? x?.code ?? "").trim();
+    const descOf = (x: any) => String(x?.Description ?? x?.JobDescription ?? x?.Name ?? "").trim();
+    const key = (t: string) => { const w = String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" ").filter((x) => !["n", "s", "e", "w", "north", "south", "east", "west"].includes(x)); return w.length >= 2 && /^\d+$/.test(w[0]) ? w[0] + " " + w[1] : ""; };
+    let next = 0; for (const c of COS) for (const x of lists[c]) { const cd = codeOf(x); if (/^\d+$/.test(cd) && Number(cd) > next) next = Number(cd); }
+    const byId: Record<string, any> = {}; for (const r of srows || []) byId[r.id] = r;
+    const added: string[] = [];
+    for (const sid of need) {
+      const name = String(byId[sid]?.data?.name || "").replace(/\s+/g, " ").trim(); const k = key(name);
+      const it: any = { site: sid, name, add: [] as string[] }; out.push(it);
+      if (!k) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
+      let code: string | null = null;
+      for (const c of COS) { const m = lists[c].filter((x: any) => key(descOf(x)) === k);
+        if (m.length > 1) { it.problem = CO_NAME[c] + " has more than one job for " + name + " — pick one in Fingercheck"; break; }
+        if (m.length === 1 && !code) code = codeOf(m[0]); }
+      if (it.problem) continue;
+      if (!code) { do { next++; } while (COS.some((c) => lists[c].some((x: any) => codeOf(x) === String(next)))); code = String(next); it.isNew = true; }
+      for (const c of COS) { const same = lists[c].find((x: any) => codeOf(x) === code);
+        if (same && key(descOf(same)) !== k) { it.problem = "code " + code + " is " + descOf(same) + " in " + CO_NAME[c] + " — add " + name + " in Fingercheck by hand"; break; }
+        if (!same) it.add.push(c); }
+      if (it.problem) continue;
+      it.code = code;
+      if (it.add.length && !write) { it.wouldAdd = true; codeOfSite[sid] = code; continue; }
+      for (const c of it.add) { const r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: name.slice(0, 100) }]);
+        if (!r.ok) { it.problem = "adding the job in " + CO_NAME[c] + " — Fingercheck answered " + r.status; break; } }
+      if (it.problem) continue;
+      if (it.add.length) { for (const c of it.add) { try { await load(c); } catch (_) { /* checked below */ } }
+        const miss = it.add.filter((c: string) => !(lists[c] || []).some((x: any) => codeOf(x) === code));
+        if (miss.length) { it.problem = "the job did not show up in " + miss.map((c: string) => CO_NAME[c]).join(" and ") + " after adding it"; continue; }
+        added.push(code + " – " + name); }
+      codeOfSite[sid] = code;
+      await adm.from("records").update({ data: { ...(byId[sid].data || {}), fcCode: code }, updated_at: new Date().toISOString(), updated_by: "server" }).eq("coll", "sites").eq("id", sid);
+    }
+    if (added.length) await notifyFc("🏗 Added to Fingercheck (both companies): " + added.join(", "), "🏗 Agregado a Fingercheck (ambas compañías): " + added.join(", "), { tab: "time" });
+    const bad = out.filter((x) => x.problem); if (bad.length && write) await notifyFc("⚠️ Fingercheck job not added: " + bad.map((x) => (x.name || x.site) + " — " + x.problem).join("; "), "⚠️ Trabajo no agregado en Fingercheck: " + bad.map((x) => (x.name || x.site) + " — " + x.problem).join("; "), { tab: "time" });
+    return out;
+  }
+  if (action === "hours") return await hoursCheck();
   if (action === "push") return await push();
   if (action === "redo") return await redoDays();
   if (action === "travel") return await travelPush();
@@ -635,6 +685,7 @@ const handle = async (req: Request): Promise<Response> => {
     for (const s of srows || []) if (s.data?.fcCode) codeOfSite[s.id] = String(s.data.fcCode);
     for (const c of cos) for (const x of rows[c]) if (x.JobPunch) { const sid = siteOfDesc(x.JobDescriptionPunch || ""); if (sid && !codeOfSite[sid]) codeOfSite[sid] = String(x.JobPunch); }
     for (const p of P) if (p.site && p.fcJobCode && !codeOfSite[p.site]) codeOfSite[p.site] = String(p.fcJobCode);
+    const newJobs = await ensureJobs(srows || [], P, codeOfSite, send && writeOn);
     const nyIso = (ms: number) => { const f = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms));
       const g = (k: string) => (f.find((x) => x.type === k) || { value: "00" }).value; const hh = g("hour") === "24" ? "00" : g("hour");
       const local = Date.UTC(+g("year"), +g("month") - 1, +g("day"), +hh, +g("minute"), +g("second")); const off = Math.round((local - ms) / 60000);
@@ -665,7 +716,7 @@ const handle = async (req: Request): Promise<Response> => {
       it.appHours = Math.round(it.after.reduce((q: number, y: any) => q + Math.max(0, y.out - y.in) / 3600000, 0) * 100) / 100;
       it.fcHoursBefore = Math.round(mineFc.reduce((q: number, r: any) => q + Number(r.Hours || 0), 0) * 100) / 100;
     }
-    if (!send) return json({ preview: true, writeOn, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
+    if (!send) return json({ preview: true, writeOn, newJobs, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
     const res: any[] = [];
     for (const it of items) { let err: string | null = it.problem; let n0 = 0;
       if (!err) for (const o of it.ops) {
@@ -698,7 +749,7 @@ const handle = async (req: Request): Promise<Response> => {
           await adm.from("records").update({ data: { ...(cur.data || {}), fcSync: { state: "sent", at: Date.now(), by: me.id, redo: true, note: "not paid in the app — nothing in Fingercheck" } },
             updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", p.id); } }
     }
-    return json({ sent: true, results: res });
+    return json({ sent: true, newJobs, results: res });
   }
   async function push() {
     const send = String(a.send) === "true";
@@ -741,6 +792,7 @@ const handle = async (req: Request): Promise<Response> => {
     for (const c of cos) for (const x of rows[c]) { if (x.InPunchID) byIn[String(x.InPunchID)] = { ...x, _co: c };
       if (x.JobPunch) { const sid = siteOfDesc(x.JobDescriptionPunch || ""); if (sid && !codeOfSite[sid]) codeOfSite[sid] = String(x.JobPunch); } }
     for (const p of P) if (p.site && p.fcJobCode && !codeOfSite[p.site]) codeOfSite[p.site] = String(p.fcJobCode);
+    const newJobs = await ensureJobs(srows || [], P, codeOfSite, send && writeOn);
     const nyIso = (ms: number) => { const f = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms));
       const g = (k: string) => (f.find((x) => x.type === k) || { value: "00" }).value; const hh = g("hour") === "24" ? "00" : g("hour");
       const local = Date.UTC(+g("year"), +g("month") - 1, +g("day"), +hh, +g("minute"), +g("second")); const off = Math.round((local - ms) / 60000);
@@ -798,7 +850,7 @@ const handle = async (req: Request): Promise<Response> => {
     }
     for (const it of items) { const p = P.find((x: any) => x.id === it.id); if (p && p.out && !p.voided && dkey(p.out) !== dkey(p.in) && !it.problem)
       it.note = (it.note ? it.note + " · " : "") + "ends after midnight — it goes on " + dkey(p.in) + " in Fingercheck"; }
-    if (!send) return json({ preview: true, writeOn, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
+    if (!send) return json({ preview: true, writeOn, newJobs, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
     // send, one punch at a time; stop that punch at its first refusal
     const nowIso = new Date().toISOString(); const res: any[] = [];
     for (const it of items) {
@@ -858,7 +910,7 @@ const handle = async (req: Request): Promise<Response> => {
     if (failed.length) { const ls = failed.slice(0, 6).map((r) => r.name + " " + String(r.day).slice(5)).join(", ") + (failed.length > 6 ? " +" + (failed.length - 6) : "");
       await notifyFc("🕒 Fingercheck: " + failed.length + " punch" + (failed.length > 1 ? "es" : "") + " did not go in right — " + ls + ". Open Time cards to see why.",
         "🕒 Fingercheck: " + failed.length + " marcaje" + (failed.length > 1 ? "s" : "") + " no entró bien — " + ls + ". Abra Tarjetas de tiempo para ver por qué.", { tab: "hours" }); }
-    return json({ sent: true, checked: sentOk.length, results: res });
+    return json({ sent: true, newJobs, checked: sentOk.length, results: res });
   }
 };
 Deno.serve(handle);
