@@ -650,9 +650,16 @@ const handle = async (req: Request): Promise<Response> => {
       for (const r of mineFc) { const j = r.JobPunch ? String(r.JobPunch) : null;
         if (r.OutPunchID && at(r.TimeOut) != null) it.ops.push({ kind: "delete", what: "out", body: base(1, at(r.TimeOut)!, j, String(r.OutPunchID)) });
         if (r.InPunchID) it.ops.push({ kind: "delete", what: "in", body: base(0, at(r.TimeIn)!, j, String(r.InPunchID)) }); }
-      for (const p of mineApp) { const job = p.site ? (codeOfSite[p.site] || null) : null; const pin = payIn(p);
-        it.ops.push({ kind: "add", what: "in", body: base(0, pin, job, null) });
-        it.ops.push({ kind: "add", what: "out", body: dkey(p.out) !== dkey(p.in) ? { ...base(1, p.out, job, null), ISExplicit: true } : base(1, p.out, job, null) }); }
+      // Baruch 12/2: a punch that starts the same minute the one before ends, where either one has no Fingercheck job, is dropped
+      // by Fingercheck — so such back-to-back pieces go in as ONE punch from the first start to the last end (same hours; the job
+      // split stays in the app). Back-to-back pieces that both have a job go in separately (Fingercheck keeps a job change).
+      const segs: { s: number; e: number; job: string | null; ids: string[] }[] = [];
+      for (const p of mineApp) { const job = p.site ? (codeOfSite[p.site] || null) : null; const pin = payIn(p); const L0 = segs[segs.length - 1];
+        if (L0 && Math.abs(pin - L0.e) < 60000 && (!job || !L0.job)) { L0.e = Math.max(L0.e, p.out); L0.job = L0.job === job ? job : null; L0.ids.push(p.id); }
+        else segs.push({ s: pin, e: p.out, job, ids: [p.id] }); }
+      it.segs = segs.map((g) => ({ in: g.s, out: g.e, job: g.job, n: g.ids.length }));
+      for (const g of segs) { it.ops.push({ kind: "add", what: "in", body: base(0, g.s, g.job, null) });
+        it.ops.push({ kind: "add", what: "out", body: dkey(g.e) !== dkey(g.s) ? { ...base(1, g.e, g.job, null), ISExplicit: true } : base(1, g.e, g.job, null) }); }
       it.appHours = Math.round(it.after.reduce((q: number, y: any) => q + Math.max(0, y.out - y.in) / 3600000, 0) * 100) / 100;
       it.fcHoursBefore = Math.round(mineFc.reduce((q: number, r: any) => q + Number(r.Hours || 0), 0) * 100) / 100;
     }
@@ -678,10 +685,10 @@ const handle = async (req: Request): Promise<Response> => {
         r0.fcHours = fcH; r0.open = open;
         if (open || Math.abs(fcH - it.appHours) > 0.02) { r0.ok = false; r0.err = (r0.err ? r0.err + " · " : "") + "Fingercheck " + fcH.toFixed(2) + " h, the app " + it.appHours.toFixed(2) + " h" + (open ? ", " + open + " punch-in with no punch-out" : ""); }
         // link each app punch to its new Fingercheck punch (so the hourly import never brings a second copy) and mark it
-        for (const y of it.after) { const m = got.find((x: any) => Math.abs((at(x.TimeIn) || 0) - y.in) < 60000);
+        for (const y of it.after) { const m = got.find((x: any) => Math.abs((at(x.TimeIn) || 0) - y.in) < 60000) || (got.find((x: any) => (at(x.TimeIn) || 0) <= y.in + 60000 && (at(x.TimeOut) || 0) >= y.out - 60000) ? { merged: true } as any : null);
           const { data: cur } = await adm.from("records").select("data").eq("coll", "punches").eq("id", y.id).maybeSingle(); if (!cur) continue;
           const fcSync = r0.ok ? { state: "sent", at: Date.now(), by: me.id, redo: true } : { state: "problem", at: Date.now(), by: me.id, err: r0.err };
-          await adm.from("records").update({ data: { ...(cur.data || {}), ...(m ? { fcInId: m.InPunchID || undefined, fcOutId: m.OutPunchID || undefined, fcNum: n.fc, fcCo: c } : {}), fcSync },
+          await adm.from("records").update({ data: { ...(cur.data || {}), ...(m && !m.merged ? { fcInId: m.InPunchID || undefined, fcOutId: m.OutPunchID || undefined, fcNum: n.fc, fcCo: c } : {}), ...(m && m.merged ? { fcMerged: true, fcNum: n.fc, fcCo: c } : {}), fcSync },
             updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", y.id); }
         // punches of that day the app does not pay (taken out / refused) have nothing in Fingercheck now — they count as sent
         if (r0.ok) for (const p of P.filter((p: any) => p.who === it.who && dkey(p.in) === it.day && !payCounts(p) && p.fcSync && p.fcSync.state !== "sent")) {
