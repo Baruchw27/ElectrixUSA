@@ -643,7 +643,7 @@ const handle = async (req: Request): Promise<Response> => {
       items.push(it); if (!n) { it.problem = "no Fingercheck number for this person"; continue; } it.co = n.co;
       const base = (type: number, t: number, job: string | null, pid: string | null) => ({ EmployeeNumber: n.fc, PunchType: type, TimePunch: nyIso(t), Job: job, PunchID: pid, Note: "Fixed in Electrix app" });
       const mineFc = (rows[n.co] || []).filter((r: any) => String(r.EmployeeNumber) === n.fc && at(r.TimeIn) != null && dkey(at(r.TimeIn)!) === x.day);
-      const mineApp = P.filter((p: any) => p.who === x.who && payCounts(p) && p.out).sort((p: any, q: any) => p.in - q.in);
+      const mineApp = P.filter((p: any) => p.who === x.who && dkey(p.in) === x.day && payCounts(p) && p.out).sort((p: any, q: any) => p.in - q.in);
       if (mineApp.some((p: any) => !p.out)) { it.problem = "a punch of this day has no punch-out in the app"; continue; }
       it.before = mineFc.map((r: any) => ({ in: at(r.TimeIn), out: at(r.TimeOut), job: r.JobDescriptionPunch || null }));
       it.after = mineApp.map((p: any) => ({ id: p.id, in: payIn(p), out: p.out, job: sname[p.site] || null }));
@@ -684,7 +684,7 @@ const handle = async (req: Request): Promise<Response> => {
           await adm.from("records").update({ data: { ...(cur.data || {}), ...(m ? { fcInId: m.InPunchID || undefined, fcOutId: m.OutPunchID || undefined, fcNum: n.fc, fcCo: c } : {}), fcSync },
             updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", y.id); }
         // punches of that day the app does not pay (taken out / refused) have nothing in Fingercheck now — they count as sent
-        if (r0.ok) for (const p of P.filter((p: any) => p.who === it.who && !payCounts(p) && p.fcSync && p.fcSync.state !== "sent")) {
+        if (r0.ok) for (const p of P.filter((p: any) => p.who === it.who && dkey(p.in) === it.day && !payCounts(p) && p.fcSync && p.fcSync.state !== "sent")) {
           const { data: cur } = await adm.from("records").select("data").eq("coll", "punches").eq("id", p.id).maybeSingle(); if (!cur) continue;
           await adm.from("records").update({ data: { ...(cur.data || {}), fcSync: { state: "sent", at: Date.now(), by: me.id, redo: true, note: "not paid in the app — nothing in Fingercheck" } },
             updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", p.id); } }
