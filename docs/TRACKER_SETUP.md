@@ -307,3 +307,11 @@ moment it throws the instruction away, and turning Remote configuration on later
 it was delivered. Fix: `update private.ot_tokens set wp_hash = null where who = '<emp>'` → the next report from his phone gets
 the full instruction again (he must open OwnTracks and send one report). Open: the server should notice by itself (phone
 still not on Move after the instruction was sent → send it again).
+
+Baruch 12/1 (live vh143): the Clock page's one-tap punch now matches the man's GPS against EVERY job in the app (liveSites),
+not only the jobs he is allowed to see (visSites = his crew's / scheduled / shared). Before, a crew that went to a job that was
+not on its schedule saw "You are not at any job" and typed it as a new job (8 punches on 12/1, 5 on 11/30). "Job not on the
+list" also checks GPS first: standing inside a job's fence → saved as that job. The men get NO message from this — it only
+changes what the Clock page shows when they open it. The heads-up ("punched in at X — scheduled for Y") goes to the site
+managers (or owner + managers when the job has none) and is skipped when X is anywhere on his schedule that day.
+The automatic clock is unchanged: app_here2 still gets sched=false for such a job → the sighting is only recorded.
