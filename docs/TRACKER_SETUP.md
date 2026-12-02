@@ -326,3 +326,5 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
   changes made at night are told once at 7:00 AM.
   SQL: sql/man_hours_1201.sql, sql/sched_notify_1201.sql, sql/sched_clock_follow_1201.sql (staging 12/1, live 12/2 as one
   migration; on live the sched_mark call in notify_assign is wrapped so a message problem never blocks a schedule save).
+- 12/2 (live vh146): a man's own job can be "After a job" (assignment.after = the crew job's site). His page is one list in
+  the order he does it; messages say "After <job> you go to …". SQL: sql/sched_after_1202.sql (staging and live 12/2).
