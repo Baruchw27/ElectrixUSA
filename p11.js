@@ -81,7 +81,7 @@ const S_ES={"New request":"Nuevo pedido","Open":"Abiertos","Done":"Terminados","
 "Menachem knows what is missing.":"Menachem sabe lo que falta.","Open checklist":"Abrir lista de preparación","Edit list":"Editar lista",
 "needed":"para","Deliver to the job":"Entrega en la obra","Pick up at the garage":"Recoger en el garaje","Pick up at the store":"Recoger en la tienda",
 "Missing at the job":"Falta en la obra","Arrived — all here":"Llegó — todo completo","Photos":"Fotos","Voice doesn't work on this phone — type it or use the keyboard mic.":"La voz no funciona en este teléfono — escríbelo o usa el micrófono del teclado.",
-"Nothing found":"No se encontró nada","More":"Más","Other":"Otros","Show English":"Ver en inglés","No job picked":"Sin trabajo","Garage / van stock":"Garaje / camioneta",
+"Nothing found":"No se encontró nada","Reading your list…":"Leyendo su lista…","Search one item — or type your whole list: 40 1 gang boxes, 3 rolls 12/2…":"Busque un artículo — o escriba toda su lista: 40 cajas de 1 gang, 3 rollos 12/2…","More":"Más","Other":"Otros","Show English":"Ver en inglés","No job picked":"Sin trabajo","Garage / van stock":"Garaje / camioneta",
 "Not for a job":"No es para un trabajo","Plastic":"Plástico","Metal":"Metal","Order again added":"Pedir otra vez agregó","Kit":"Kit",
 "Wire & cable":"Cable y alambre","What's in the garage":"Lo que hay en el garaje","Search the garage":"Buscar en el garaje","In stock":"En existencia","Took":"Saqué","Put back":"Devolví","In the garage":"En el garaje","Not in the garage":"No hay en el garaje","None in the garage":"No hay en el garaje","in the garage":"en el garaje","garage will have":"el garaje tendrá","Fix the count":"Corregir la cantidad","how many are on the shelf?":"¿cuántos hay en el estante?","Save the count":"Guardar cantidad","Not enough in the garage":"No hay suficiente en el garaje","Saved on the phone — it sends when there is signal.":"Guardado en el teléfono — se envía cuando haya señal.","Garage now":"Garaje ahora","Nothing counted in the garage yet.":"Todavía no hay nada contado en el garaje.","It's in the garage — go pick it up and tap Took, instead of asking Menachem.":"Está en el garaje — ve a recogerlo y toca Saqué, en vez de pedírselo a Menachem.","Manage Materials":"Administrar materiales","Could not save":"No se pudo guardar","Boxes & rings":"Cajas y anillos","Lighting":"Iluminación","Fittings & fasteners":"Conectores y fijaciones","Tape & misc":"Cinta y varios","Fittings":"Conectores","Switches, outlets":"Switches, tomacorrientes","Type it instead":"Escribirlo","Say what you need, e.g. “40 1-gang boxes, 3 rolls of 12/2”":"Di lo que necesitas, ej. “40 cajas de 1 gang, 3 rollos de 12/2”","Say it again":"Decirlo otra vez","Show {n} more":"Ver {n} más","Show less":"Ver menos","Boxes & covers":"Cajas y tapas","Devices & plates":"Dispositivos y tapas","Panels & breakers":"Paneles y breakers",
 "Lighting & fans":"Luces y abanicos","Conduit & fittings":"Tubería y conectores","Low voltage":"Bajo voltaje","Tape & supplies":"Cinta y varios",
@@ -242,19 +242,21 @@ function kitsH(){const ORD=Object.keys(KSH);const T=(D.mtpl||[]).filter(x=>x&&(x
 const KSH={'Residential rough-in':['Rough-in','Rough'],'Residential finish':['Finish','Finish'],'Service upgrade (200A)':['Service','Servicio'],'Complete house (rough + finish)':['Whole house','Casa completa'],'Apartment (one unit)':['Apartment','Apartamento'],'Renovation (old work)':['Old work','Old work'],'Panel replacement':['Panel swap','Cambio de panel'],'Commercial job (light commercial)':['Commercial','Comercial']};
 function kitName(x){const n=String(x.name||'');const k=KSH[n];return k?k[ES_ON()?1:0]:n;}
 function kitFull(x){const n=String(x.name||'');if(!ES_ON())return n;return ({'Residential rough-in':'Rough residencial','Residential finish':'Finish residencial','Complete house (rough + finish)':'Casa completa (rough + finish)','Apartment (one unit)':'Apartamento (una unidad)','Renovation (old work)':'Renovación (old work)','Service upgrade (200A)':'Cambio de servicio (200A)','Panel replacement':'Cambio de panel','Commercial job (light commercial)':'Trabajo comercial (ligero)'})[n]||n;}
+P11.grow=el=>{try{el.style.height='auto';el.style.height=Math.max(48,Math.min(el.scrollHeight+2,Math.round(window.innerHeight*0.46)))+'px';}catch(e){}};
+function listBox(val){return '<div class="p11srch p11ta p11big">'+I('srch',18)+'<textarea id="p11bq" class="p11in" rows="2" data-nomic="1" autocomplete="off" autocapitalize="off" placeholder="'+E(L('Search one item — or type your whole list: 40 1 gang boxes, 3 rolls 12/2…'))+'" oninput="P11.grow(this);P11.find(this.value,\'p11bq\')">'+E(val||'')+'</textarea><button class="p11mic" onclick="P11.dict(\'p11bq\')" aria-label="'+E(L('Say it'))+'">'+I('mic',18)+'</button></div>';}
 function searchBox(id,ph,val){return '<div class="p11srch">'+I('srch',18)+'<input id="'+id+'" class="p11in" type="text" inputmode="search" enterkeyhint="search" data-nomic="1" autocomplete="off" placeholder="'+E(ph)+'" value="'+E(val||'')+'" oninput="P11.find(this.value,\''+id+'\')"><button class="p11mic" onclick="P11.dict(\''+id+'\')" aria-label="'+E(L('Say it'))+'">'+I('mic',18)+'</button></div>';}
 function resultsH(q){const R=search(q,40);return R.length?'<div class="p11list">'+R.map(itemRow).join('')+'</div>'+(R.some(s=>gq(s)>0)?'<div class="p11gnote">'+I('gar',18)+'<span>'+E(L("It's in the garage — go pick it up and tap Took, instead of asking Menachem."))+'</span></div>':''):'<div class="p11empty sm">'+E(L('Nothing found'))+'<button class="p11btn p11ghost" onclick="P11.custom(\''+J(q)+'\')">'+I('pen',17)+E(L('Something else'))+': '+E(q)+'</button></div>';}
 P11.newReq=function(re){const m=M();if(!m)return;esLoad();
   if(!re){if(!loadCart()||(!JOB.site&&!JOB.addr)){const d=defaultJob();if(!JOB.site&&!JOB.addr)JOB=d;}else if(!CART.length){JOB=defaultJob();}}
   const body=hdr(L('New request'),'x',"P11.closeNew()")+'<div class="p11body">'+jobCard()
    +'<div class="p11trio p11duo"><button onclick="P11.say()"><span class="p11ic">'+I('mic',21)+'</span>'+E(L('Say it'))+'</button><button onclick="P11.again()"><span class="p11ic">'+I('rep',21)+'</span>'+E(L('Order again'))+'</button></div>'
-   +kitsH()+'<div style="margin-top:14px">'+searchBox('p11bq',L('Search 12/2, GFI, 4 square…'),bq)+'</div><div id="p11bres">'+(bq?resultsH(bq):usualH())+'</div>'
+   +kitsH()+'<div style="margin-top:14px">'+listBox(bq)+'</div><div id="p11bres">'+(bq&&bList&&FOUND.length?'':(bq?resultsH(bq):usualH()))+'</div>'
    +'<button class="p11link" onclick="P11.all()">'+E(L('Browse all materials'))+'</button><div style="height:110px"></div></div>'+cartBar();
-  const sc=re&&$('m-p11b')?($('m-p11b').querySelector('.p11body')||{}).scrollTop:0;open('m-p11b',body);if(sc){const b=$('m-p11b').querySelector('.p11body');if(b)b.scrollTop=sc;}};
+  const sc=re&&$('m-p11b')?($('m-p11b').querySelector('.p11body')||{}).scrollTop:0;open('m-p11b',body);if(bq&&bList&&FOUND.length)drawBL();{const ta=$('p11bq');if(ta)P11.grow(ta);}if(sc){const b=$('m-p11b').querySelector('.p11body');if(b)b.scrollTop=sc;}};
 function usualH(){const U=myUsual();return U.length?'<div class="p11sec">'+E(L('My usual'))+'</div><div class="p11list">'+U.map(itemRow).join('')+'</div>':'';}
 P11.closeNew=()=>{saveCart();close('m-p11b');try{home();}catch(e){}};
 let findT=null;
-P11.find=(v,id)=>{clearTimeout(findT);findT=setTimeout(()=>{if(id==='p11bq'){bq=v;const el=$('p11bres');if(el)el.innerHTML=v.trim()?resultsH(v):usualH();}else if(id==='p11cq'){cq=v;const el=$('p11cres');if(el)el.innerHTML=v.trim()?resultsH(v):tilesH();}else if(id==='p11dq'){dq=v;drawD();}else if(id==='p11gq'){gQ=v;gN=120;drawG();}},140);};
+P11.find=(v,id)=>{clearTimeout(findT);findT=setTimeout(()=>{if(id==='p11bq'){bq=v;const el=$('p11bres');if(isList(v)){readList(v);return;}bList=false;bSeq++;if(el)el.innerHTML=v.trim()?resultsH(v):usualH();}else if(id==='p11cq'){cq=v;const el=$('p11cres');if(el)el.innerHTML=v.trim()?resultsH(v):tilesH();}else if(id==='p11dq'){dq=v;drawD();}else if(id==='p11gq'){gQ=v;gN=120;drawG();}},id==='p11bq'&&/[,\n]|\d\s/.test(v)?420:140);};
 P11.add=sid=>{addStock(sid);refreshRows(sid);};
 P11.q=(key,v)=>{if(!CART.find(x=>(x.sid||'c:'+x.name)===key)&&gst(key)){addStock(key,num(v)||0);}else setQty(key,v);refreshRows(key);if(opened('m-p11f'))P11.review(true);};
 function refreshRows(sid){document.querySelectorAll('.p11it[data-sid="'+(window.CSS&&CSS.escape?CSS.escape(sid):sid)+'"]').forEach(row=>{const s=gst(sid);if(s){const tmp=document.createElement('div');tmp.innerHTML=itemRow(s);row.replaceWith(tmp.firstChild);}});
@@ -321,8 +323,33 @@ P11.cuAdd=()=>{const n=(($('p11oN')||{}).value||'').trim();if(!n)return;addCusto
 
 /* ---------- E: say it / photo ---------- */
 let rec=null,listening=false,eMode='say';
-P11.say=function(){eMode='say';eType=false;SPOKEN='';FOUND=[];eNote='';ePhoto='';drawE(true);setTimeout(()=>P11.listen(),150);};
+P11.say=function(){bList=false;bSeq++;eMode='say';eType=false;SPOKEN='';FOUND=[];eNote='';ePhoto='';drawE(true);setTimeout(()=>P11.listen(),150);};
 let eType=false,ePhoto='',eBusy=false,eNote='';
+function foundH(){return '<div class="p11sec">'+E(L('Found'))+' '+FOUND.length+' — '+E(L('fix anything that is off'))+'</div><div class="p11list">'+FOUND.map((f,i)=>{
+     if(f.sid){const nm=nmOf(gst(f.sid).name);return '<div class="p11it'+(f.on===false?' dim':'')+'"><div class="p11w" onclick="P11.alt('+i+')"><b>'+E(nm.a)+'</b>'+(nm.b?'<small>'+E(nm.b)+'</small>':'')+'</div><div class="p11stp"><button onclick="P11.fq('+i+','+Math.max(0,f.n-1)+')">'+I('minus',16,2.2)+'</button><input data-nomic="1" inputmode="decimal" value="'+E(fmt(f.n))+'" onchange="P11.fq('+i+',this.value)"><button onclick="P11.fq('+i+','+(f.n+1)+')">'+I('plus',16,2.2)+'</button></div></div>'+(f.open?altH(i):'');}
+     return '<div class="p11it p11warn"><div class="p11w" onclick="P11.alt('+i+')"><b>'+E(f.said)+'?</b><small>'+E(L('Not sure — tap to pick the right one'))+'</small></div><span class="p11wi">'+I('alert',20)+'</span></div>'+(f.open?altH(i):'');}).join('')+'</div>';}
+// Baruch 12/2 (M1): type the whole list in the search box of New request — "40 1 gang boxes, 3 rolls 12/2, 20 mud rings" — and it is read right there
+let bList=false,bAi=false,bSeq=0;
+const reFound=()=>{drawE();if(bList&&opened('m-p11b'))drawBL();};
+function isList(v){v=String(v||'');if(!v.trim())return false;let P=[];try{P=parse(v);}catch(e){}if(P.length>=2)return true;if(P.length===1&&P[0].q>1&&/\s/.test(v.trim())&&!search(v,3).length)return true;return false;}
+function drawBL(){const el=$('p11bres');if(!el)return;const n=FOUND.filter(f=>f.on!==false&&f.n).length;
+  el.innerHTML=(FOUND.length?foundH():'')+(bAi?'<div class="p11meta" style="margin:8px 2px"><span class="p11spin sm"></span> '+E(L('Reading your list…'))+'</div>':'')+(n?'<button class="p11btn" style="margin-top:12px" onclick="P11.bAdd()">'+E(L('Add {n} to my list').replace('{n}',n))+'</button>':'');}
+function readList(v){const my=++bSeq;bList=true;SPOKEN=v;FOUND=parse(v).map(matchOne);bAi=false;drawBL();aiFix(()=>my===bSeq&&bList,()=>{if(my===bSeq&&bList&&opened('m-p11b'))drawBL();});}
+P11.bAdd=()=>{let n=0;FOUND.forEach(f=>{if(f.on===false||!f.n)return;if(f.sid)addStock(f.sid,f.n);else addCustom(f.said,f.n,f.unit||'pc');n++;});saveCart();bList=false;bSeq++;FOUND=[];SPOKEN='';bq='';if(n)toast('+ '+n+' '+L('items'),'green');P11.newReq(true);};
+// Baruch 12/2 ("turn on the AI for that"): every typed line goes to the AI once, each with the closest items from OUR catalog — it can only
+// pick one of those, or say it is not sure. Until it answers (and if it cannot be reached) the word matcher's picks are shown.
+async function aiFix(still,done){const U=FOUND.map((f,i)=>({f,i})).filter(x=>!x.f.fixed&&!x.f.keep);if(!U.length)return;let sample=null;try{sample=window.claude&&window.claude.use?await window.claude.use('sample'):null;}catch(e){}if(!sample||!sample.json)return;
+  const F0=FOUND;bAi=true;eBusyAi=true;done();
+  try{let fq={};try{fq=matFreq2();}catch(e){}
+    const lines=U.map(x=>{const seen=new Set();const C=[];const add=(L0,cap)=>(L0||[]).forEach(c=>{if(c&&!seen.has(c.id)&&C.length<cap){seen.add(c.id);C.push(c);}});add(x.f.alts,10);try{add(search(toEn(x.f.said),20),24);String(x.f.said).split(/\s+/).filter(w=>w.length>2&&!/^(box|boxes|rolls?|coils?|bags?|packs?|cajas?|rollos?)$/.test(w)).forEach(w=>add(search(toEn(w),10),30));}catch(e){}x.C=C;
+      return 'LINE '+x.i+': "'+x.f.said+'" (amount '+x.f.n+')\n'+C.map(c=>'  '+c.id+' = '+c.name+(fq[c.id]?' [ordered '+fq[c.id]+'x]':'')).join('\n');}).join('\n\n');
+    const prompt='An electrician at a residential electrical contractor typed a material list. For each LINE pick the ONE catalog item (by its id) that he means, only from the choices listed under that line. He writes in trade slang, short forms and typos, sometimes Spanish or Yiddish words. When he does not say more, he means the plain everyday version: a "1 gang box" is the new-work plastic box, "rolls" or "coils" of 12/2 or 14/2 is NM-B Romex in a 250ft coil, a "mud ring" goes on a 4" square box, devices are white, and an item marked [ordered Nx] is one this company orders often. If none of the choices is clearly what he means, or two are equally likely and it matters, use null — never guess. Answer with JSON only, no other text: [{"line":<number>,"id":"<id or null>"}]\n\n'+lines;
+    const r=await Promise.race([sample.json(prompt,{modelTier:'quick'}),new Promise((_,no)=>setTimeout(()=>no(new Error('timeout')),10000))]);
+    if(FOUND===F0&&still()&&Array.isArray(r))r.forEach(a=>{const x=U.find(y=>y.i===+a.line);if(!x||x.f.fixed||x.f.keep)return;const c=a.id?x.C.find(c=>c.id===a.id):null;if(c&&gst(c.id)){x.f.sid=c.id;x.f.on=true;}else if(a.id===null){x.f.sid=null;}x.f.ai=true;});
+  }catch(e){}
+  bAi=false;eBusyAi=false;done();}
+function matFreq2(){const fq={};(D.mats||[]).slice(0,800).forEach(r=>{try{(liItems(r)||[]).forEach(i=>{if(i.sid)fq[i.sid]=(fq[i.sid]||0)+1;});}catch(e){}});return fq;}
+let eBusyAi=false;
 function drawE(force){if(!force&&!opened('m-p11e'))return;const n=FOUND.filter(f=>f.on!==false).length;const res=FOUND.length||(SPOKEN&&!listening);
   let h=hdr(L(res?'Check the list':'Say it'),'back',"P11.stopE()")+'<div class="p11body">';
   if(!res&&!eBusy){/* listening (approved idea 4): one big mic */
@@ -331,18 +358,17 @@ function drawE(force){if(!force&&!opened('m-p11e'))return;const n=FOUND.filter(f
   if(eType||(!res&&!listening))h+='<div class="p11srch p11ta">'+I('pen',18)+'<textarea id="p11et" data-nomic="1" class="p11in" rows="2" placeholder="'+E(L('Or type it here'))+'">'+E(eType?SPOKEN:'')+'</textarea><button class="p11mini" onclick="P11.readText()">'+E(L('Read it'))+'</button></div>';
   else if(res)h+='<button class="p11quiet" onclick="P11.typeIt()">'+I('pen',14)+E(L('Type it instead'))+'</button>';
   if(eBusy)h+='<div class="p11empty sm"><span class="p11spin"></span></div>';
-  if(FOUND.length){h+='<div class="p11sec">'+E(L('Found'))+' '+FOUND.length+' — '+E(L('fix anything that is off'))+'</div><div class="p11list">'+FOUND.map((f,i)=>{
-     if(f.sid){const nm=nmOf(gst(f.sid).name);return '<div class="p11it'+(f.on===false?' dim':'')+'"><div class="p11w" onclick="P11.alt('+i+')"><b>'+E(nm.a)+'</b>'+(nm.b?'<small>'+E(nm.b)+'</small>':'')+'</div><div class="p11stp"><button onclick="P11.fq('+i+','+Math.max(0,f.n-1)+')">'+I('minus',16,2.2)+'</button><input data-nomic="1" inputmode="decimal" value="'+E(fmt(f.n))+'" onchange="P11.fq('+i+',this.value)"><button onclick="P11.fq('+i+','+(f.n+1)+')">'+I('plus',16,2.2)+'</button></div></div>'+(f.open?altH(i):'');}
-     return '<div class="p11it p11warn"><div class="p11w" onclick="P11.alt('+i+')"><b>'+E(f.said)+'?</b><small>'+E(L('Not sure — tap to pick the right one'))+'</small></div><span class="p11wi">'+I('alert',20)+'</span></div>'+(f.open?altH(i):'');}).join('')+'</div>';}
+  if(eBusyAi&&!bList)h+='<div class="p11meta" style="margin:8px 2px">'+E(L('Reading your list…'))+'</div>';
+  if(FOUND.length)h+=foundH();
   h+='<div style="height:110px"></div></div>'+(n?'<div class="p11foot"><button class="p11btn" onclick="P11.eAdd()">'+E(L('Add {n} to my list').replace('{n}',n))+'</button></div>':'');
   open('m-p11e',h);}
 P11.typeIt=()=>{eType=true;drawE();setTimeout(()=>{const t=$('p11et');if(t)t.focus();},60);};
 P11.again2=()=>{eType=false;SPOKEN='';FOUND=[];drawE();P11.listen();};
 function altH(i){const f=FOUND[i];const A=(f.alts||[]).slice(0,6);return '<div class="p11alts"><div class="p11meta">'+E(L('Pick the right one'))+'</div>'+A.map(s=>'<button onclick="P11.pickAlt('+i+',\''+J(s.id)+'\')">'+E(nmOf(s.name).a)+'</button>').join('')+'<button class="p11k" onclick="P11.keepAs('+i+')">'+E(L('Keep as written'))+': “'+E(f.said)+'”</button></div>';}
-P11.alt=i=>{FOUND[i].open=!FOUND[i].open;drawE();};
-P11.pickAlt=(i,sid)=>{FOUND[i].sid=sid;FOUND[i].open=false;FOUND[i].on=true;drawE();};
-P11.keepAs=i=>{FOUND[i].sid=null;FOUND[i].keep=true;FOUND[i].open=false;FOUND[i].on=true;drawE();};
-P11.fq=(i,v)=>{FOUND[i].n=Math.max(0,num(v)||0);FOUND[i].on=FOUND[i].n>0;drawE();};
+P11.alt=i=>{FOUND[i].open=!FOUND[i].open;reFound();};
+P11.pickAlt=(i,sid)=>{FOUND[i].sid=sid;FOUND[i].fixed=true;FOUND[i].open=false;FOUND[i].on=true;reFound();};
+P11.keepAs=i=>{FOUND[i].sid=null;FOUND[i].keep=true;FOUND[i].open=false;FOUND[i].on=true;reFound();};
+P11.fq=(i,v)=>{FOUND[i].n=Math.max(0,num(v)||0);FOUND[i].on=FOUND[i].n>0;reFound();};
 P11.stopE=()=>{try{if(rec&&listening)rec.abort();}catch(e){}listening=false;close('m-p11e');};
 P11.eAdd=()=>{try{if(rec&&listening)rec.abort();}catch(e){}listening=false;let n=0;FOUND.forEach(f=>{if(f.on===false||!f.n)return;if(f.sid)addStock(f.sid,f.n);else addCustom(f.said,f.n,f.unit||'pc');n++;});saveCart();close('m-p11e');if(n)toast('+ '+n+' '+L('items'),'green');else if(PHOTOS.length)toast(L('The photo is attached to your request.'),'green');redraw();};
 P11.listen=function(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){toast(L("Voice doesn't work on this phone — type it or use the keyboard mic."));const ta=$('p11et');if(ta)ta.focus();return;}
@@ -352,24 +378,24 @@ P11.listen=function(){const SR=window.SpeechRecognition||window.webkitSpeechReco
   rec.onend=()=>{listening=false;if(!opened('m-p11e'))return;if(SPOKEN.trim())P11.readText(SPOKEN);else drawE();};rec.onerror=()=>{listening=false;drawE();};
   try{rec.start();listening=true;drawE();}catch(e){listening=false;}};
 P11.readText=async function(txt){if(!opened('m-p11e'))return;eType=false;txt=txt!=null?txt:(($('p11et')||{}).value||'');txt=String(txt).trim();if(!txt)return;SPOKEN=txt;eBusy=true;FOUND=[];drawE();
-  let items=parse(txt);eBusy=false;FOUND=items.map(matchOne);drawE();};
+  let items=parse(txt);eBusy=false;FOUND=items.map(matchOne);drawE();const F1=FOUND;aiFix(()=>FOUND===F1&&opened('m-p11e'),()=>{if(FOUND===F1)drawE();});};
 /* split what was said into items: "40 cajas de un gang, 3 rollos 12/2 y 2 cajas para abanico" */
 function parse(txt){let s=' '+norm(txt).replace(/[;\n]+/g,',')+' ';
   s=s.replace(/\b(\d+|un|uno|una|dos|tres|cuatro|one|two|three|four)\s*-?\s*(gang|polos?|poles?|vias|way)\b/g,(w,n,u)=>' '+(NUMW[n]||n)+'~'+u+' ');
   const parts=s.split(/,|\s+y\s+|\s+and\s+|\s+e\s+|\s+mas\s+/).map(x=>x.trim()).filter(Boolean);const out=[];
-  parts.forEach(p=>{const toks=p.split(/\s+/);let cur=null;toks.forEach((w,i)=>{const nx=toks[i+1]||'';const isQ=(/^\d+$/.test(w)||(NUMW[w]&&w!=='a'))&&nx&&!/^(\d|\/|"|-|amp|a$|v$|ft|pies?|pulgadas?|inch)/.test(nx)&&!/^\d+~/.test(nx);
+  parts.forEach(p=>{const toks=p.split(/\s+/);let cur=null;toks.forEach((w,i)=>{const nx=toks[i+1]||'';const isQ=(/^\d+$/.test(w)||(NUMW[w]&&w!=='a'))&&nx&&!/^(\d|\/|"|-|amp|a$|v$|ft|pies?|pulgadas?|inch)/.test(nx)&&!/^\d+~/.test(nx)||(i===0&&/^\d+$/.test(w)&&toks.length>=3&&/^\d/.test(nx)&&!/^\d+\/\d/.test(w));   // Baruch 12/2: "40 1 gang boxes", "10 4 square boxes" — the first number is the amount
       if(isQ&&(!cur||cur.words.length)){if(cur)out.push(cur);cur={q:/^\d+$/.test(w)?+w:NUMW[w],words:[]};}else{if(!cur)cur={q:1,words:[]};cur.words.push(w);}});if(cur&&cur.words.length)out.push(cur);});
   return out.map(o=>{const raw=o.words.join(' ').replace(/~/g,'-');const unitCoil=/\b(rollos?|rolls?|coils?)\b/.test(raw);return {q:o.q||1,said:raw.replace(/-(gang|polos?|poles?|vias|way)/g,' $1'),en:toEn(raw)+(unitCoil?' coil':'')};});}
 /* pick the item: every word they said must be in the name; the most used / simplest one wins; the others stay one tap away */
-const UNITW=/^(boxes|box|bags?|packs?|cajas?|bolsas?|paquetes?)\s+(of|de)\s+(.+)$/;
+const UNITW=/^(boxes|box|bags?|packs?|cajas?|bolsas?|paquetes?)\s+(of\s+|de\s+)?(.+)$/;   // "2 box wire nuts red" = 2 of "wire nuts red"
 const BOXY=/^(\d+[ ~-]?gang|un gang|una? |dos gang|fan|ceiling|round|square|junction|outdoor|old work|new work|metal|plastic|deep|weatherproof|abanico|techo|redonda|cuadrada|registro|plastic|plastico|metalica|exterior)/;
-function matchOne(it){const raw=norm(it.said||'').trim();let q=it.en||toEn(raw);const um=raw.match(UNITW);if(um&&!BOXY.test(um[3]))q=toEn(um[3]);
+function matchOne(it){const raw=norm(it.said||'').trim();let q=it.en||toEn(raw);const um=raw.match(UNITW);if(um&&!BOXY.test(um[3])&&(um[2]||(it.q>0&&!/^(covers?|tapas?|extension|connectors?)\b/.test(um[3]))))q=toEn(um[3]);
   const toks=norm(q).split(/\s+/).filter(w=>w&&!STOP.has(w));
   let R=search(q,30);if(!R.length)R=search(it.said||'',30);
   const fq={};try{(D.mats||[]).forEach(r=>(liItems(r)||[]).forEach(i=>{if(i.sid)fq[i.sid]=(fq[i.sid]||0)+1;}));}catch(e){}
   const coil=/\bcoil\b/.test(q),size=/\b\d+\/\d\b/.test(q)&&!/\b(uf|mc|bx|ser|thhn|xhhw|cord|soow)\b/.test(q);
   const sc=R.map(s=>{const h=' '+norm(s.name+' '+(s.cat||''))+' ';const hit=toks.filter(w=>h.includes(w.replace(/(es|s)$/,''))).length;const cov=toks.length?hit/toks.length:0;
-    let v=cov*100+Math.min(fq[s.id]||0,10)*3-String(s.name).length*0.15;if(coil&&/250ft coil/i.test(s.name))v+=8;if(size&&/romex/i.test(s.name))v+=6;if(/\bbox\b/.test(q)&&!/old work|metal|fs|weatherproof|deep|junction|4"|square/.test(q)){if(/new work/i.test(s.name))v+=12;if(/plastic/i.test(s.name))v+=4;}if(!/black|ivory|almond|gray|grey|brown|red|blue|stainless/.test(q)){if(/white/i.test(s.name))v+=5;else if(/black|ivory|almond|gray|brown|stainless/i.test(s.name))v-=4;}if(/leviton/i.test(s.name))v+=2;if(/gfci/.test(q)&&!/breaker/.test(q)&&/receptacle/i.test(s.name))v+=6;return {s,v,cov};}).sort((a,b)=>b.v-a.v);
+    let v=cov*100+Math.min(fq[s.id]||0,10)*3-String(s.name).length*0.15;if(coil&&/250ft coil/i.test(s.name))v+=8;if(size&&/romex/i.test(s.name))v+=6;if(/\bbox(es)?\b/.test(q)&&!/old work|metal|fs|weatherproof|deep|junction|4"|square/.test(q)){if(/new work/i.test(s.name))v+=12;if(/plastic/i.test(s.name))v+=4;}if(!/black|ivory|almond|gray|grey|brown|red|blue|stainless/.test(q)){if(/white/i.test(s.name))v+=5;else if(/black|ivory|almond|gray|brown|stainless/i.test(s.name))v-=4;}if(/leviton/i.test(s.name))v+=2;if(/gfci/.test(q)&&!/breaker/.test(q)&&/receptacle/i.test(s.name))v+=6;return {s,v,cov};}).sort((a,b)=>b.v-a.v);
   const best=sc[0];const sure=!!best&&best.cov>=0.99;
   return {said:it.said||it.name||'',n:Math.max(1,+it.q||1),sid:sure?best.s.id:null,alts:sc.map(x=>x.s).slice(0,8),on:true,unit:'pc'};}
 /* photo reading and the AI helper are off until Baruch turns the AI on (10/30) */
@@ -520,6 +546,7 @@ html[data-theme=dark]{--p11bg:#000;--p11card:#1c1c1e;--p11line:#2c2c2e;--p11ink:
 .p11 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .p11 .p11in{font:inherit;color:var(--p11ink);background:transparent;border:0;outline:0;box-shadow:none;padding:0;margin:0;width:100%;min-width:0;-webkit-appearance:none;appearance:none}
 .p11 textarea.p11in{resize:none;line-height:1.35;min-height:0!important;height:auto;field-sizing:content;max-height:120px}
+.p11 .p11big textarea.p11in{max-height:46vh;min-height:48px!important;line-height:1.5;font-size:16px}.p11 .p11big .p11mic{align-self:flex-start}.p11spin.sm{width:12px;height:12px;display:inline-block;vertical-align:-2px}
 .p11 .p11in::placeholder{color:var(--p11mut);opacity:1}
 .p11ov.ov{position:fixed!important;inset:0!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;background:var(--p11bg)!important;box-shadow:none!important;border:0!important;padding:0!important}
 .p11ov.ov.hid{display:none!important}
