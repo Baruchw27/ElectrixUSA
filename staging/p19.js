@@ -60,7 +60,7 @@ function head(){const pg=$('pg-hours');if(!pg)return;let h=$('p19h');
 // (The server already refuses a clock change from anyone but the owner and Payroll; this keeps the screen honest about it.)
 window.payViewOnly=m=>{try{return !!m&&m.role==='manager'&&!canEditHours(m);}catch(e){return false;}};
 const RO=()=>{try{return payViewOnly(me());}catch(e){return false;}};
-const RO_OK=/^\s*(setPaySec\('(cards|today)'\)|P24\.mode|P19\.(dday|open|shut|prob|pick)|tcMove|tcToggleCrew|_attPos|_attFocus|jhTog|jhSetRange|event\.stopPropagation\(\)\s*;?\s*$)/;
+const RO_OK=/^\s*(setPaySec\('(cards|today)'\)|P24\.(mode|tap)|P19\.(dday|open|shut|prob|pick)|tcMove|tcToggleCrew|_attPos|_attFocus|jhTog|jhSetRange|event\.stopPropagation\(\)\s*;?\s*$)/;
 document.addEventListener('click',ev=>{if(!RO())return;const pg=$('pg-hours');if(!pg||!pg.contains(ev.target))return;const a=ev.target.closest('[onclick]');if(!a||!pg.contains(a))return;
   if(!RO_OK.test(a.getAttribute('onclick')||'')){ev.stopPropagation();ev.preventDefault();}},true);
 window.renderPaySeg=function(){const el=$('paySeg');if(!el)return;const ro=RO();const SECS_=ro?SECS.filter(s=>s[0]==='today'||s[0]==='cards'):SECS;const pg0=$('pg-hours');if(pg0)pg0.classList.toggle('payro',ro);if(!SECS_.some(s=>s[0]===paySec))paySec=ro?'today':'cards';
