@@ -28,7 +28,7 @@ const fmtDay=k=>new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'short',m
 const real=L=>(L||[]).filter(a=>a&&a.site&&a.start!=null);
 const men=cid=>(D.emps||[]).filter(e=>e.crew===cid&&!e.inactive&&e.active!==false);
 const crewName=cid=>{const c=D.crews.find(x=>x.id===cid);return c?c.name:nameOf(cid);};
-const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;if(a.timed)o.timed=true;if(a.own)o.own=true;if(a.until&&o.end!=null)o.until=true;if(a.with)o.with=a.with;return o;};
+const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;if(a.timed)o.timed=true;if(a.own)o.own=true;if(a.until&&o.end!=null)o.until=true;if(a.with)o.with=a.with;if(a.noteTr&&o.note){o.noteTr=a.noteTr;o.noteLang=a.noteLang||'';}return o;};
 // one clean day: in time order, each job ends where the next starts, only the last can be "go home", the same job back to back = one
 function tidy(L,k){let W0=real(L).map(a=>Object.assign({},a)).sort((a,b)=>a.start-b.start);
   // first: the same job twice at overlapping times = one job (8–7 and 8–5 → 8–7)
@@ -307,8 +307,14 @@ async function setTimes(cid,k,ref,from,until){const isT=k===todayK();const f=fro
   W[i]=n;if(n.until){let t=n.end;const cap=Math.max(endOf(k),t+30);for(let j=i+1;j<W.length;j++){if(!W[j].timed){W[j].start=Math.min(t,cap-5*(W.length-j));if(!W[j].until)W[j].end=null;}t=W[j].until?W[j].end:W[j].start+60;}
     if(i===W.length-1)n.home=n.end!==endOf(k);}
   await cPut(cid,k,W);}
-async function setNote(cid,k,ref,v){v=String(v||'').trim().slice(0,200);const g=gFind(cid,k,ref);if(g)return done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,a=>Object.assign(a,{note:v})));
-  const W=crewDay(cid,k).map(a=>a.id===ref?Object.assign({},a,{note:v}):a);await cPut(cid,k,W);}
+// a note is kept in the language it was typed in plus its translation (noteTr) — each man reads it in his own language
+async function setNote(cid,k,ref,v,_tr){v=String(v||'').trim().slice(0,200);const L0=lang();const tr=v?(_tr||autoTranslate(v,L0)):'';const nt=a=>{const o=Object.assign({},a,{note:v});if(v){o.noteTr=tr;o.noteLang=L0;}else{delete o.noteTr;delete o.noteLang;}return o;};
+  const g=gFind(cid,k,ref);if(g)await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,nt));
+  else await cPut(cid,k,crewDay(cid,k).map(a=>a.id===ref?nt(a):a));
+  // the real translation arrives a second or two later and is saved quietly (the note itself did not change → no new message)
+  if(v&&!_tr)trReal(v,L0).then(x=>{if(!x||x===tr)return;const g2=gFind(cid,k,ref);const fix=a=>(a.note===v?Object.assign({},a,{noteTr:x,noteLang:L0}):a);
+    if(g2)put(g2.men.map(m=>loanKey(m,k)),()=>gApply(g2,k,fix),'');else{const W=crewDay(cid,k);const hit=W.find(a=>a.note===v&&(a.id===ref||a.site));if(hit){const key=cid+'|'+k;put([key],()=>{D.sched[key]=dayRow(key,W.map(a=>a.note===v?fix(a):a),k);},'');}}
+    try{renderSched();}catch(e){}}).catch(()=>{});}
 // Baruch 12/1: a new job with everything chosen first (go now · up · time · men · note) is saved ONCE
 async function addDraft(d){const cid=d.cid,k=d.k,site=d.site;BATCH=new Set();let keys=[];
   try{

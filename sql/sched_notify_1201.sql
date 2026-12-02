@@ -30,7 +30,7 @@ begin
       select public._num(x->>'start') s, 1 o, jsonb_build_object('site', x->>'site', 'start', public._num(x->>'start'),
                'timed', coalesce((x->>'timed')::boolean, false), 'seq', coalesce((x->>'seq')::boolean, false),
                'until', case when coalesce((x->>'until')::boolean, false) then public._num(x->>'end') end,
-               'note', nullif(btrim(coalesce(x->>'note','')), ''), 'own', false) j
+               'note', nullif(btrim(coalesce(x->>'note','')), ''), 'note_en', nullif(btrim(case when x->>'noteLang' = 'es' then coalesce(nullif(x->>'noteTr',''), x->>'note', '') else coalesce(x->>'note','') end), ''), 'note_es', nullif(btrim(case when x->>'noteLang' = 'es' then coalesce(x->>'note','') else coalesce(nullif(x->>'noteTr',''), x->>'note', '') end), ''), 'own', false) j
         from jsonb_array_elements(c->'assignments') x where coalesce(x->>'site','') <> '') z;
   elsif coalesce(p_crew,'') <> '' and (c is null or not (coalesce(c->'cancel','[]'::jsonb) @> '["ONG"]'::jsonb)) then
     ong := private.clock_sched_site_ong(p_crew, p_day);
@@ -43,7 +43,7 @@ begin
       select public._num(x->>'start'), 0, jsonb_build_object('site', x->>'site', 'start', public._num(x->>'start'),
                'timed', coalesce((x->>'timed')::boolean, false), 'seq', coalesce((x->>'seq')::boolean, false),
                'until', case when coalesce((x->>'until')::boolean, false) then public._num(x->>'end') end,
-               'note', nullif(btrim(coalesce(x->>'note','')), ''), 'own', true, 'with', nullif(x->>'with',''))
+               'note', nullif(btrim(coalesce(x->>'note','')), ''), 'note_en', nullif(btrim(case when x->>'noteLang' = 'es' then coalesce(nullif(x->>'noteTr',''), x->>'note', '') else coalesce(x->>'note','') end), ''), 'note_es', nullif(btrim(case when x->>'noteLang' = 'es' then coalesce(x->>'note','') else coalesce(nullif(x->>'noteTr',''), x->>'note', '') end), ''), 'own', true, 'with', nullif(x->>'with',''))
         from jsonb_array_elements(l->'assignments') x where coalesce(x->>'site','') <> '') z;
   end if;
   en := coalesce(
@@ -145,27 +145,27 @@ begin
        and (yb->>'timed') = (y->>'timed') and (yb->>'seq') = (y->>'seq') and (not (y->>'timed')::boolean or yb->>'start' = y->>'start') then continue; end if;
     if y->>'with' is not null then
       cname := private.crew_name(y->>'with');
-      pe := pe || (dl_en || ' you work with ' || cname || ' — ' || case when ist then 'now at ' else '' end || private.short_site(y->>'site') || coalesce(' · ' || left(y->>'note', 80), ''));
-      ps := ps || (dl_es || ' trabaja con ' || cname || ' — ' || case when ist then 'ahora en ' else '' end || private.short_site(y->>'site') || coalesce(' · ' || left(y->>'note', 80), ''));
+      pe := pe || (dl_en || ' you work with ' || cname || ' — ' || case when ist then 'now at ' else '' end || private.short_site(y->>'site') || coalesce(' · ' || left(y->>'note_en', 80), ''));
+      ps := ps || (dl_es || ' trabaja con ' || cname || ' — ' || case when ist then 'ahora en ' else '' end || private.short_site(y->>'site') || coalesce(' · ' || left(y->>'note_es', 80), ''));
       if yb is null then lead_crew := y->>'with'; end if;
     elsif not ist or p_held then
-      pe := pe || (dl_en || ': you go to ' || private.plan_item_label(y, 'en', true) || coalesce(' · ' || left(y->>'note', 80), ''));
-      ps := ps || (dl_es || ': va a ' || private.plan_item_label(y, 'es', true) || coalesce(' · ' || left(y->>'note', 80), ''));
+      pe := pe || (dl_en || ': you go to ' || private.plan_item_label(y, 'en', true) || coalesce(' · ' || left(y->>'note_en', 80), ''));
+      ps := ps || (dl_es || ': va a ' || private.plan_item_label(y, 'es', true) || coalesce(' · ' || left(y->>'note_es', 80), ''));
     elsif (y->>'timed')::boolean and (y->>'start')::numeric > nm + 2 then
-      pe := pe || ('At ' || private.min_label(y->>'start') || ' you go to ' || private.plan_item_label(y, 'en', false) || coalesce(' · ' || left(y->>'note', 80), ''));
-      ps := ps || ('A las ' || private.min_label(y->>'start') || ' va a ' || private.plan_item_label(y, 'es', false) || coalesce(' · ' || left(y->>'note', 80), ''));
+      pe := pe || ('At ' || private.min_label(y->>'start') || ' you go to ' || private.plan_item_label(y, 'en', false) || coalesce(' · ' || left(y->>'note_en', 80), ''));
+      ps := ps || ('A las ' || private.min_label(y->>'start') || ' va a ' || private.plan_item_label(y, 'es', false) || coalesce(' · ' || left(y->>'note_es', 80), ''));
     elsif (y->>'seq')::boolean then
-      pe := pe || ('After this job you go to ' || private.plan_item_label(y, 'en', false) || coalesce(' · ' || left(y->>'note', 80), ''));
-      ps := ps || ('Después de este trabajo va a ' || private.plan_item_label(y, 'es', false) || coalesce(' · ' || left(y->>'note', 80), ''));
+      pe := pe || ('After this job you go to ' || private.plan_item_label(y, 'en', false) || coalesce(' · ' || left(y->>'note_en', 80), ''));
+      ps := ps || ('Después de este trabajo va a ' || private.plan_item_label(y, 'es', false) || coalesce(' · ' || left(y->>'note_es', 80), ''));
     else
-      pe := pe || ('➔ Go now to ' || private.plan_item_label(y, 'en', false) || coalesce(' · ' || left(y->>'note', 80), '')
+      pe := pe || ('➔ Go now to ' || private.plan_item_label(y, 'en', false) || coalesce(' · ' || left(y->>'note_en', 80), '')
              || case when y = oa->(jsonb_array_length(oa) - 1) and y->>'until' is null then '. When done, back with the crew.' else '' end);
-      ps := ps || ('➔ Vaya ahora a ' || private.plan_item_label(y, 'es', false) || coalesce(' · ' || left(y->>'note', 80), '')
+      ps := ps || ('➔ Vaya ahora a ' || private.plan_item_label(y, 'es', false) || coalesce(' · ' || left(y->>'note_es', 80), '')
              || case when y = oa->(jsonb_array_length(oa) - 1) and y->>'until' is null then '. Al terminar, vuelva con la cuadrilla.' else '' end);
     end if;
   end loop;
   if jsonb_array_length(ob) > 0 and jsonb_array_length(oa) = 0 then
-    pe := pe || (case when ist then '' else dl_en || ': ' end || 'you are back with your crew'); ps := ps || (case when ist then '' else dl_es || ': ' end || 'vuelve con su cuadrilla');
+    pe := pe || (case when ist then 'You are back with your crew' else dl_en || ': you are back with your crew' end); ps := ps || (case when ist then 'Vuelve con su cuadrilla' else dl_es || ': vuelve con su cuadrilla' end);
   end if;
 
   -- 2 · the crew's list. A man who is away on his own job today is not told about it.
@@ -190,16 +190,16 @@ begin
       nxa := ra->0; nxb := rb->0;
       if nxa is not null and not (nxa->>'seq')::boolean and (nxa->>'start')::numeric <= nm + 1 and (nxa->>'start')::numeric >= nm - 30
          and (nxb is null or nxb->>'site' <> nxa->>'site' or (nxb->>'seq')::boolean or (nxb->>'start')::numeric < nm - 30) then
-        pe := pe || ('➔ Go now to ' || private.plan_item_label(nxa, 'en', false) || coalesce(' · ' || left(nxa->>'note', 80), ''));
-        ps := ps || ('➔ Vayan ahora a ' || private.plan_item_label(nxa, 'es', false) || coalesce(' · ' || left(nxa->>'note', 80), ''));
+        pe := pe || ('➔ Go now to ' || private.plan_item_label(nxa, 'en', false) || coalesce(' · ' || left(nxa->>'note_en', 80), ''));
+        ps := ps || ('➔ Vayan ahora a ' || private.plan_item_label(nxa, 'es', false) || coalesce(' · ' || left(nxa->>'note_es', 80), ''));
       elsif nxa is not null and (nxb is null or (nxb - 'start' - 'seq') is distinct from (nxa - 'start' - 'seq') or ((nxa->>'timed')::boolean and nxa->>'start' <> nxb->>'start')) then
         select string_agg(private.plan_item_label(x, 'en', true), ', then ' order by ord), string_agg(private.plan_item_label(x, 'es', true), ', luego ' order by ord)
           into lst_en, lst_es from jsonb_array_elements(ra) with ordinality t(x, ord) where ord <= 4;
-        pe := pe || (case when curit is not null then 'After ' || private.short_site(cur) || ': ' else 'Next: ' end || lst_en || coalesce(' · ' || left(nxa->>'note', 80), ''));
-        ps := ps || (case when curit is not null then 'Después de ' || private.short_site(cur) || ': ' else 'Sigue: ' end || lst_es || coalesce(' · ' || left(nxa->>'note', 80), ''));
+        pe := pe || (case when curit is not null then 'After ' || private.short_site(cur) || ': ' else 'Next: ' end || lst_en || coalesce(' · ' || left(nxa->>'note_en', 80), ''));
+        ps := ps || (case when curit is not null then 'Después de ' || private.short_site(cur) || ': ' else 'Sigue: ' end || lst_es || coalesce(' · ' || left(nxa->>'note_es', 80), ''));
       elsif curit is not null and exists (select 1 from jsonb_array_elements(cb) x where x->>'site' = cur and (coalesce(x->>'until','') <> coalesce(curit->>'until','') or coalesce(x->>'note','') <> coalesce(curit->>'note',''))) then
-        pe := pe || (private.plan_item_label(curit, 'en', false) || coalesce(' · ' || left(curit->>'note', 80), '') || coalesce(', then ' || private.short_site(nxa->>'site'), ''));
-        ps := ps || (private.plan_item_label(curit, 'es', false) || coalesce(' · ' || left(curit->>'note', 80), '') || coalesce(', luego ' || private.short_site(nxa->>'site'), ''));
+        pe := pe || (private.plan_item_label(curit, 'en', false) || coalesce(' · ' || left(curit->>'note_en', 80), '') || coalesce(', then ' || private.short_site(nxa->>'site'), ''));
+        ps := ps || (private.plan_item_label(curit, 'es', false) || coalesce(' · ' || left(curit->>'note_es', 80), '') || coalesce(', luego ' || private.short_site(nxa->>'site'), ''));
       else
         -- N8: only a job further down changed. A job that got a set time is still worth one line.
         for y in select x from jsonb_array_elements(ra) x where (x->>'timed')::boolean
