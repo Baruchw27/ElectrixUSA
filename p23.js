@@ -32,7 +32,7 @@ Object.assign(ES,{'Open until done':'Abierto hasta terminar','Send somewhere els
  'Day off':'Día libre','Days off':'Días libres','Make it a day off':'Hacerlo día libre','It is a work day':'Es día de trabajo','Turn on the days the company does not work.':'Active los días que la compañía no trabaja.',
  'Add a day off':'Agregar un día libre','Name (optional)':'Nombre (opcional)','Add':'Agregar','Upcoming holidays':'Próximos feriados','Your days off':'Sus días libres',
  'in':'en','days':'días','day':'día','Tomorrow':'Mañana','Today':'Hoy','crews booked':'cuadrillas reservadas','of':'de','No GPS fence — punch-in won\'t work':'Sin cerca GPS — no se puede marcar entrada',
- 'Move':'Mover','to':'a','for the rest of today':'por el resto del día','for this day':'por este día','is off this day':'tiene libre este día','Staying late':'Se quedan más tarde','from':'desde',
+ 'Now':'Ahora','Everyone':'Todos','not on the plan':'no estaba en el plan','Then with your crew':'Luego con su cuadrilla','Tomorrow':'Mañana','No job scheduled':'Sin trabajo programado','With':'Con','now at':'ahora en','Pick the men who go with that crew':'Escoge los hombres que van con esa cuadrilla','Repeat':'Repetir','This day':'Este día','This week':'Esta semana','Every workday':'Cada día laboral','this week':'esta semana','every workday':'cada día laboral','nothing booked for this day':'nada reservado para este día','New':'Nuevo','Not saved yet':'Sin guardar','Save':'Guardar','till':'hasta','Up':'Subir','At a time':'A una hora','From the morning':'Desde la mañana','From':'Desde','Until':'Hasta','until':'hasta las','At':'A las','back with the crew':'vuelve con la cuadrilla','Empty = by the order · till done':'Vacío = por el orden · hasta terminar','Note for the men…':'Nota para los hombres…','Going':'En camino','sent':'enviado','Time':'Hora','Men':'Hombres','When done → back with the crew':'Al terminar → vuelve con la cuadrilla','Own day':'Día aparte','Back to crew':'Volver a la cuadrilla','Move up':'Subir','Go home':'Se van a casa','Start':'Empieza','since':'desde las','Later':'Después','Then':'Luego','First':'Primero','at':'a las','Add job':'Agregar trabajo','Search a job…':'Buscar un trabajo…','Type to search':'Escriba para buscar','Go now':'Ir ahora','Set a time':'Poner hora','Pick men':'Escoger hombres','Remove':'Quitar','Ongoing':'Continuo','there since':'aquí desde las','Done':'Terminado','Next':'Sigue','nobody punched in here':'nadie marcó aquí','Move':'Mover','to':'a','for the rest of today':'por el resto del día','for this day':'por este día','is off this day':'tiene libre este día','Staying late':'Se quedan más tarde','from':'desde',
  'This day is a day off.':'Este día es día libre.','Weather':'Clima','Only the owner can change days off.':'Solo el dueño puede cambiar los días libres.'});
 
 /* ───────── Hebrew calendar ───────── */
@@ -116,6 +116,9 @@ function wxIcon(c){if(c==null)return '';if(c<=1)return IC.sun;if(c<=3||c===45||c
 +'html[data-theme=dark] .p23warn{background:#4a1d19;color:#ffb4ab}'
 +'.p23late{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:#7a4a00;background:#fff4d6;border-radius:7px;padding:2px 8px;margin-top:6px}html[data-theme=dark] .p23late{background:#4a3a10;color:#f5c26b}'
 +'.p23line{margin-top:8px}.p23bar{position:relative;height:20px;border-radius:6px;background:var(--g1);overflow:hidden}.p23bar i{position:absolute;top:0;bottom:0;color:#fff;font-size:10.5px;font-weight:700;font-style:normal;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-right:2px solid var(--card,#fff)}'
++'.p23jr .s u{display:inline-block;text-decoration:none;font-size:15px;font-weight:600;line-height:1;color:#3b82f6;margin-left:10px;padding:2px 2px 2px 6px;vertical-align:-1px;cursor:pointer}.p23jm i.br{flex-basis:100%;height:0}.p23jm input[type=time]{font:inherit;font-size:13px;font-weight:600;color:#3b82f6;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;width:auto!important;height:auto!important;color-scheme:dark}.p23jr .a q{display:block;quotes:none;font-size:10.5px;line-height:1.35;color:var(--g4);margin-top:5px;padding-left:7px;border-left:1.5px solid var(--g3);white-space:normal}.p23jr .a q:before,.p23jr .a q:after{content:none}.p23jr .s{text-align:right}.p23jr .s small{display:block;font-size:9px;font-weight:600;letter-spacing:0;text-transform:none;color:#e0a33a;margin-top:3px}.p23jr .s small.at{color:#8fb4f5}.p23jr.nw .s{color:#3b82f6}.p23jo span.on{color:#fff}.p23sv{display:flex;justify-content:space-between;align-items:center;padding:2px 0 10px;font-size:11px;color:var(--g3)}.p23sv a{font-size:13px;font-weight:700;color:#fff;background:#2563c9;border-radius:999px;padding:5px 16px;cursor:pointer}.p23jr.nj{cursor:default;border-top:0;padding-top:1px}.p23jr.nj .s.rd{color:#d93025!important}.p23jr.nj .a b{font-weight:500}.p23jr .s.rd{color:#d93025;font-size:9px}.p23sg{display:flex;border:1px solid var(--g3);border-radius:9px;overflow:hidden;margin:0 0 10px}.p23sg span{flex:1;text-align:center;font-size:12px;font-weight:600;color:var(--g4);padding:6px 4px;white-space:nowrap;cursor:pointer}.p23sg span+span{border-left:1px solid var(--g3)}.p23sg span.on{background:rgba(59,130,246,.22);color:#fff}.p23jp.wc b{font-weight:600;color:#8f8ff5}.p23gs{margin-left:9px!important;position:relative;overflow:visible!important}.p23gs:after{content:attr(data-n);position:absolute;right:-6px;top:-5px;min-width:13px;height:13px;border-radius:7px;background:#3a3a55;color:#d7d7ff;font-size:8.5px;font-weight:700;line-height:13px;text-align:center;border:1.5px solid #1c1c1e;box-sizing:content-box}.p23md{padding:12px 14px!important}.p23md-h{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--g4);margin-bottom:8px}.p23md-n{color:var(--g3);font-size:14px}.p23md-l{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--g4);border-top:1px solid var(--g2);padding:10px 0 4px;margin-top:4px}.p23md-l+.p23jl>.p23jr:first-child{padding-top:1px}.p23md-f{font-size:12px;color:var(--g4);text-align:right;margin-top:10px}.p23md-f b{color:#e0a33a;font-weight:600}.p23jr.up .a b{font-weight:500}.p23jr.up .a i{white-space:normal;overflow:visible}.p23tp{margin-top:0}.p23tp div:first-child{border-top:0;padding-top:2px}.p23tp+.p23jm em{font-size:11px;font-weight:500;color:var(--g3)}.p23nt{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:var(--g5);background:none!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:0 0 9px!important;margin:0!important;outline:0}.p23nt::placeholder{color:var(--g4)}.p23g{border-radius:14px;overflow:hidden;display:flex;flex-direction:column;gap:1px;background:#000}html:not([data-theme=dark]) .p23g{background:var(--g2)}.p23g>.p23c{border-radius:0;margin:0}.p23prt .p23card{padding-top:13px;padding-bottom:12px}.p23prt .p23card{background:#19191b!important}html:not([data-theme=dark]) .p23prt .p23card{background:#fafafa!important}.p23jr.go .s{color:#3b82f6}.p23bn{font-size:12px;color:var(--g4);padding:8px 0 0}.p23nj{font-size:15px;font-weight:600;color:#d93025;padding:1px 0 9px}.p23nj+.p23jl>.p23ja{border-top:0;padding-top:0}.p23ft span.t u{text-decoration:none;color:#3b82f6;margin-left:5px}.p23ft em{font-style:normal;font-size:11px;font-weight:600;color:var(--g3);margin:0 8px 0 10px;flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.p23ft span.t{flex:none;white-space:nowrap}.p23ft .sc-avs{flex:none}.p23jo{gap:6px 10px!important;flex-wrap:wrap!important;white-space:nowrap}.p23jo .r{margin-left:auto;padding:0 2px 0 8px}.p23jo span{display:inline-flex;align-items:center;gap:4px;cursor:pointer}.p23jo svg{flex:none}.p23jo .r svg{width:14px;height:14px}.p23oh{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--g2);margin-top:12px;padding:12px 0 2px}.p23oh span{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#3b82f6}.p23oh a{font-size:12px;font-weight:600;color:var(--g4);cursor:pointer}.p23oh+.p23jr{border-top:0}.p23ft span.t{cursor:pointer}.p23f2{font-size:12px;color:var(--g4);text-align:right;margin-top:4px}.p23f2 b{font-weight:600;color:#e0a33a}.p23jm em,.p23fo em{font-style:normal;font-size:12px;font-weight:600;color:var(--g4);margin-right:2px}.p23fo{margin-top:10px}.p23hp{margin-top:10px}.p23hp div{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--g2);font-size:15px;font-weight:500;color:var(--g5)}.p23hp div span{white-space:nowrap}.p23hp input{font:inherit;font-size:15px;font-weight:600;color:#3b82f6;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;width:auto!important;min-width:0;height:auto!important;text-align:right;color-scheme:dark}.p23hp+.p23jm{padding-top:8px}'
++'.p23jr .a i em{font-style:normal;font-weight:600;color:#3b82f6}.p23jr .a i em.q{color:var(--g5)}.p23jm{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 0 10px}.p23jm span{font-size:13px;font-weight:600;color:var(--g4);border:1px solid var(--g3);border-radius:999px;padding:5px 10px;cursor:pointer}.p23jm span.on{color:#fff;border-color:#3b82f6;background:rgba(59,130,246,.22)}.p23jm a{margin-left:auto;padding:2px 0 0 8px;font-size:13px;font-weight:600;color:#3b82f6;cursor:pointer}'
++'.p23jr{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-top:1px solid var(--g2);cursor:pointer}.p23jl>.p23jr:first-child{border-top:0;padding-top:1px}.p23jr .a{flex:1;min-width:0}.p23jr .a b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;color:var(--g5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p23jr .a i{display:block;font-style:normal;font-size:12px;color:var(--g4);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p23jr .s{flex:none;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--g4)}.p23jr.dn .s,.p23jr.now .s{color:#30b96f}.p23jr.dn .a b{color:var(--g4);font-weight:500}.p23jr.dn{cursor:default}.p23ja{padding:10px 0 2px;border-top:1px solid var(--g2);font-size:15px;font-weight:500;color:var(--g4);cursor:pointer}.p23ja u{text-decoration:none;color:#3b82f6;font-weight:600}.p23jl{position:relative;z-index:2}.p23jo{display:flex;gap:13px;padding:0 0 9px;font-size:12.5px;font-weight:600;color:#3b82f6}.p23jo span{cursor:pointer;white-space:nowrap}.p23jo .r{color:#e0584b;margin-left:auto}.p23jo input{font:inherit;font-size:15px;padding:6px 8px;border:1px solid var(--g2);border-radius:8px;background:transparent;color:var(--g5)}.p23jq{border-top:1px solid var(--g2);padding-top:9px}.p23jq input{width:100%;box-sizing:border-box;font:inherit;font-size:15px;padding:9px 11px;border:1px solid var(--g3);border-radius:10px;background:transparent;color:var(--g5)}.p23jp{font-size:15px;font-weight:500;color:var(--g5);padding:9px 0;border-top:1px solid var(--g2);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#p23al>.p23jp:first-child{border-top:0}.p23jp span{font-size:12px;color:var(--g4);margin-left:6px;font-weight:400}.p23jp.none{color:var(--g4);font-size:13px;cursor:default}.p23ft{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}.p23ft .sc-avs{margin:0}.p23ft>span{font-size:12px;color:var(--g4);white-space:nowrap}'
 +'.p23ax{display:flex;justify-content:space-between;font-size:10px;color:var(--g3);margin-top:2px}'
 +'.p23pv{margin-top:10px;border:1px solid var(--g2);border-radius:12px;padding:10px;background:var(--g1);cursor:default}.p23ph{display:flex;gap:6px;overflow:hidden}.p23ph img{width:64px;height:48px;object-fit:cover;border-radius:7px;flex:none}'
 +'.p23pv .nt{font-size:13px;margin-top:8px;line-height:1.4;color:var(--text,inherit)}.p23pv .mt{font-size:12.5px;color:var(--g4);margin-top:6px}.p23pv .go{display:block;text-align:right;margin-top:8px;font-weight:700;color:var(--blue-mid,#2f6fde);background:none;border:0;width:100%;cursor:pointer;font-size:14px}'
@@ -153,7 +156,8 @@ function sitePhotos(s){const L=[];(s.files||[]).forEach(f=>{if(f&&f.kind==='img'
 const COLS=['#4a5bd8','#8e57d6','#1a8a6a','#c27a12','#2a7fb8'];
 
 /* ───────── state ───────── */
-const P={pv:null,swiped:null,stripX:null};
+const P={pv:null,swiped:null,stripX:null,jo:null,jt:false,add:null,aqv:'',pm:false,pmSel:[],mn:null,hr:null,hrS:null,hrE:null,lt:null,tF:null,tU:null,pmW:'now',pmT:null,draft:null};
+const shut=()=>{P.jo=null;P.jt=false;P.pm=false;P.pmSel=[];P.add=null;P.aqv='';P.mn=null;P.hr=null;P.hrS=null;P.hrE=null;P.lt=null;P.tF=null;P.tU=null;P.pmW='now';P.pmT=null;P.draft=null;};
 
 /* ───────── top box ───────── */
 function stripDays(k){const out=[];const t0=todayK();const from=addD(k<t0?k:t0,-21);const to=addD(k>t0?k:t0,60);for(let x=from;x<=to;x=addD(x,1)){const wd=new Date(x+'T12:00').getDay();if(wd===6&&!satB(x)&&x!==k)continue;out.push(x);}return out;}
@@ -170,7 +174,7 @@ function topBox(k){const t0=todayK();const d=new Date(k+'T12:00');const h=heb(k)
 
 /* ───────── crew cards ───────── */
 const ringT=(c,html)=>'<div class="p23rt">'+html+'<span class="sc-type '+(c.type==='finish'?'f':'r')+'">'+E(T(c.type==='finish'?'Finishing':'Rough'))+'</span></div>';
-function avs(guys,k,isT,today,dragOk){return '<div class="sc-avs">'+guys.map(g=>{const st=scDayState(g,isT,today,k);return '<span class="sc-av p23av '+st.k+'" title="'+E(g.name)+'"'+(dragOk?' draggable="true" data-emp="'+E(g.id)+'"':'')+'>'+scInit(g.name)+'</span>';}).join('')+'</div>';}
+function avs(guys,k,isT,today,dragOk,tap){return '<div class="sc-avs">'+guys.map(g=>{const st=scDayState(g,isT,today,k);return '<span class="sc-av p23av '+st.k+'" title="'+E(g.name)+'"'+(dragOk?' draggable="true" data-emp="'+E(g.id)+'"':'')+(tap?' onclick="'+tap(g)+'"':'')+'>'+scInit(g.name)+'</span>';}).join('')+'</div>';}
 function lineBar(list,k){// Baruch 11/18: the bar runs past the end of the day when a job does (a move at 6:47 PM must show)
   const L=list.slice().sort((a,b)=>a.start-b.start);const endB=Math.max(endOf(k),...L.map(a=>a.end!=null?a.end:a.start+60));const span=endB-DAY_START;let i=0;
   const segs=L.map((a,j)=>{const nx=L[j+1];const s=Math.max(a.start,DAY_START),e=Math.min(a.end!=null?a.end:(nx?nx.start:endB),endB);const l=(s-DAY_START)/span*100,w=Math.max(4,(e-s)/span*100);
@@ -178,6 +182,91 @@ function lineBar(list,k){// Baruch 11/18: the bar runs past the end of the day w
   const mid=endB>endOf(k)?endOf(k):Math.round((DAY_START+endB)/2);return '<div class="p23line"><div class="p23bar">'+segs+'</div><div class="p23ax"><span>'+fMin(DAY_START)+'</span><span>'+fMin(mid)+'</span><span>'+fMin(endB)+'</span></div></div>';}
 // Baruch 11/18: on today, the crew's job is where they should be NOW — the latest booking that has started (a move later in the
 // day takes over the card); before the first start, the first one. Other days: the first booking, as before.
+// Baruch 12/1 (the picture he OK'd): the crew card IS the day's list of jobs. Every job the same size, no numbers; the word on
+// the right says where it stands (Done · Now · Next · Later) — from the men's own punches. One quiet line under the name: the
+// real times when done, "since" while there, else the town. "+ Add job" opens a search on the card; tapping a job opens its
+// few choices under it (Go now · Set a time · Pick men · Remove).
+const fnm=g=>String(g.name||'').split(' ')[0];
+// the small row of names: Everyone, or tap who (used by Pick men, Stay late and the hours)
+function chipRow(guys,allFn,doneFn,lab,mid){const sel=new Set(P.pmSel||[]);const allOn=!sel.size||sel.size===guys.length;
+  return '<div class="p23jm" onclick="event.stopPropagation()">'+(lab?'<em>'+E(lab)+'</em>':'')+'<span class="'+(allOn?'on':'')+'" onclick="'+allFn+'">'+E(T('Everyone'))+'</span>'+guys.map(g=>'<span class="'+(!allOn&&sel.has(g.id)?'on':'')+'" onclick="P23.pmT(\''+jsq(g.id)+'\','+guys.length+')">'+E(fnm(g))+'</span>').join('')+(mid&&!allOn?mid:'')+'<a onclick="'+doneFn+'">'+E(T('Done'))+'</a></div>';}
+const hh0=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+// Baruch 12/1 (S15): a small sign before each choice — arrow = Go now, up arrow, clock, person; Remove is a red ✕
+const JI=(d)=>'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+const JIC={rep:JI('<path d="M12.6 8a4.6 4.6 0 1 1-1.5-3.4"/><path d="M11.6 2.4v2.6H9"/>'),go:JI('<path d="M2.5 8h10M9 4.2 12.8 8 9 11.8"/>'),up:JI('<path d="M8 13.5v-10M4.2 7 8 3.2 11.8 7"/>'),time:JI('<circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/>'),men:JI('<circle cx="8" cy="5.4" r="2.5"/><path d="M3.2 13.4c.5-2.6 2.4-4 4.8-4s4.3 1.4 4.8 4"/>'),x:JI('<path d="M4 4l8 8M12 4l-8 8"/>')};
+function jobList(c,asgs,k,ed,extra,GR,sec){const t0=todayK(),isT=k===t0,past=k<t0;const guys=crewGuys(c);const ids=new Set(guys.map(g=>g.id));const dayS=new Date(k+'T12:00').toDateString();
+  const Pn=(isT||past)?(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&ids.has(p.who)&&new Date(p.in).toDateString()===dayS):[];
+  const tm=ms=>new Date(ms).toLocaleTimeString((()=>{try{return LOC();}catch(e){return 'en-US';}})(),{hour:'numeric',minute:'2-digit'});const hm=ms=>{const m=Math.round(ms/60000);return (m>=60?Math.floor(m/60)+'h ':'')+(m%60)+'m';};
+  // Baruch 12/1: a job for only some of the men stays on the same list, in its place, with their names — no second block.
+  // A man with his "own day" gets his own short list (own = that man), same rows.
+  const items=sec?asgs.map(a=>({a,men:sec.men})):asgs.map(a=>({a})).concat((GR||[]).map(G=>({a:G.a,men:G.men}))).sort((x,y)=>(x.a.start-y.a.start)||((x.men?0:1)-(y.men?0:1)));
+  const dS=new Date(k+'T12:00');dS.setHours(0,0,0,0);const nm=nowMin();
+  let nextSet=false,first=true;const A="'"+jsq(c.id)+"','"+k+"'";
+  const info=items.map((it,i)=>{const a=it.a,gm=it.men;const gid=gm?new Set(gm.map(g=>g.id)):null;const wS=a.with?new Set(real(slotAsgs(a.with+'|'+k)).map(x=>x.site).concat([a.site])):null;const ps=Pn.filter(p=>(wS?wS.has(p.site):p.site===a.site)&&(!gid||gid.has(p.who))&&(!sec||p.in>=dS.getTime()+(a.start-30)*60000));const open=ps.filter(p=>!p.out);const ad=scAddr(a.site);let st='',cls='',sub='';
+    if(open.length){st=T('Now');cls='now';sub=P.ro?ad.b.replace(/&amp;/g,'&'):T('since')+' '+tm(Math.min(...ps.map(p=>p.in)));}
+    else if(ps.length){st=T('Done');cls='dn';const a1=Math.min(...ps.map(p=>p.in)),b1=Math.max(...ps.map(p=>p.out));sub=P.ro?ad.b.replace(/&amp;/g,'&'):tm(a1)+' – '+tm(b1)+' · '+hm(b1-a1);}
+    else{if(past){cls='dn';st='';}else if(isT){st=nextSet?T('Later'):T('Next');nextSet=true;}else st=i?T('Then'):T('First');
+      sub=[ad.b.replace(/&amp;/g,'&'),(!a.timed&&!gm&&!a.seq&&i>0?T('from')+' '+fMin(a.start):'')].filter(Boolean).join(' · ');}
+    if(!gm&&first&&extra){sub+=(sub?' · ':'')+extra;}if(!gm)first=false;
+    if(a.with){const wc=D.crews.find(x=>x.id===a.with);if(wc){const A2=real(slotAsgs(a.with+'|'+k)).sort((x,y)=>x.start-y.start);const cur=open.length?{site:open[open.length-1].site}:curAsg(A2,k);ad.a=E(T('With')+' '+wc.name);const at=cur?scAddr(cur.site).a.replace(/&amp;/g,'&'):'';sub=cls==='now'?[T('now at')+' '+at,sub].filter(Boolean).join(' · '):at;}}
+    return {it,a,gm,ad,st,cls,sub,open};});
+  // a man who was sent and has not clocked in there yet is "Going" (not Next / Later)
+  if(sec&&isT){let gi=-1;info.forEach((x,i)=>{if(!x.cls&&!x.a.seq&&x.a.start<=nm)gi=i;});if(gi>=0&&!info.some(x=>x.cls==='now')){const x=info[gi];x.st=T('Going');x.cls='go';x.sub=P.ro?x.ad.b.replace(/&amp;/g,'&'):T('sent')+' '+fMin(x.a.start);let n=0;info.forEach(y=>{if(!y.cls){y.st=n++?T('Later'):T('Next');}});}}
+  const whenMid=()=>{const at=P.pmW==='at';const dflt=hh0(Math.min(Math.ceil((nm+30)/30)*30,23*60+30));return '<i class="br"></i><span class="'+(P.pmW==='now'?'on':'')+'" onclick="P23.pmW(\'now\')">'+E(T(isT?'Now':'From the morning'))+'</span>'+(isT?'<span class="'+(P.pmW==='later'?'on':'')+'" onclick="P23.pmW(\'later\')">'+E(T('Later'))+'</span>':'')+'<span class="'+(at?'on':'')+'" onclick="P23.pmW(\'at\',\''+dflt+'\')">'+E(T('At a time'))+'</span>'+(at?'<input type="time" value="'+E(P.pmT||dflt)+'" onchange="P23.pmTm(this.value)">':'');};
+  let rows=info.map((x,i)=>{const {it,a,gm,ad,st,cls,sub,open}=x;
+    let who='';if(gm&&!sec)who='<em>'+E(gm.map(fnm).join(', '))+'</em>';else if(sec&&!sec.hideNames)who=E(gm.map(fnm).join(', '));
+    const ref=gm?'g:'+a.site+':'+a.start:a.id;const key=c.id+'|'+k+'|'+ref;const op=ed&&P.jo===key;const can=ed&&cls!=='dn';const R=A+",'"+jsq(ref)+"'";
+    const pv=info[i-1];const canUp=!!pv&&!cls&&!pv.cls&&(!!sec||(!gm&&!pv.gm));
+    let o='';if(op&&P.pm){const at=P.pmW==='at';const dflt=hh0(Math.min(Math.ceil((nm+30)/30)*30,23*60+30));
+      // Baruch 12/1: when you pick only some men, say WHEN before it is saved — now (they get the message right away) or at a time
+      const mid=gm?'':whenMid();
+      o=chipRow(guys,'P23.pm('+E(JSON.stringify(guys.map(g=>g.id)))+')','P26.menFor('+R+',P23.pmSel(),P23.pmAt())','',mid);}
+    else if(op){o='<div class="p23jo" onclick="event.stopPropagation()">'+(isT&&cls!=='now'&&cls!=='go'?'<span onclick="P26.goNow('+R+')">'+JIC.go+E(T('Go now'))+'</span>':'')+(canUp?'<span aria-label="'+E(T('Move up'))+'" onclick="P26.up('+R+')">'+JIC.up+E(T('Up'))+'</span>':'')
+        +'<span onclick="P23.jt()">'+JIC.time+E(T('Time'))+'</span>'+(guys.length>1?'<span onclick="P23.pm('+E(JSON.stringify(gm?gm.map(g=>g.id):[]))+')">'+JIC.men+E(T('Men'))+'</span>':'')+'<span class="r" role="button" aria-label="'+E(T('Remove'))+'" onclick="P26.rm('+R+')">'+JIC.x+'</span></div>'
+        +(P.jt?'<div class="p23hp p23tp" onclick="event.stopPropagation()"><div><span>'+E(T('From'))+'</span><input type="time" value="'+(P.tF!=null?P.tF:(a.timed?hh0(a.start):''))+'" onchange="P23.tV(\'f\',this.value)"></div><div><span>'+E(T('Until'))+'</span><input type="time" value="'+(P.tU!=null?P.tU:(a.until&&a.end!=null?hh0(a.end):''))+'" onchange="P23.tV(\'u\',this.value)"></div></div><div class="p23jm" onclick="event.stopPropagation()"><em>'+E(T('Empty = by the order · till done'))+'</em><a onclick="P23.tGo('+E(JSON.stringify([c.id,k,ref]))+')">'+E(T('Done'))+'</a></div>'
+          :'<input class="p23nt" onclick="event.stopPropagation()" placeholder="'+E(T('Note for the men…'))+'" value="'+E(a.note||'')+'" maxlength="200" onchange="P26.setNote('+R+',this.value)">');}
+    return '<div class="p23jr '+cls+'"'+(can?' onclick="event.stopPropagation();P23.jo(\''+jsq(key)+'\')"':(P.ro?' onclick="openFolder(\''+jsq(a.site)+'\')"':''))+'><span class="a"><b>'+ad.a+'</b><i>'+who+(who&&sub?' · ':'')+E(sub)+'</i>'+(a.note?'<q>'+E(noteT(a))+'</q>':'')+'</span><span class="s">'+E(st)+(cls!=='dn'&&cls!=='now'&&a.timed?'<small class="at">'+E(T('at')+' '+fMin(a.start))+'</small>':'')+(cls!=='dn'&&a.until&&a.end!=null?'<small>'+E(T('till')+' '+fMin(a.end))+'</small>':'')+'</span></div>'+o;});
+  // Baruch 12/1: the list follows the day as it really goes — a job the men clocked in at that was never planned shows by
+  // itself (grey "not on the plan"), in the place where it happened
+  if(!sec&&(isT||past)&&!P.ro){try{const known=new Set(items.map(it=>it.a.site));guys.forEach(g=>real(loansFor(g.id,k)).forEach(a=>known.add(a.site)));
+    const U={};Pn.forEach(p=>{if(!p.site||known.has(p.site))return;(U[p.site]=U[p.site]||[]).push(p);});
+    const extra=Object.keys(U).map(site=>{const ps=U[site];const open=ps.filter(p=>!p.out);const ad=scAddr(site);const a1=Math.min(...ps.map(p=>p.in));let st,cls,sub;
+      if(open.length){st=T('Now');cls='now';sub=T('since')+' '+tm(a1);}else{st=T('Done');cls='dn';const b1=Math.max(...ps.map(p=>p.out));sub=tm(a1)+' – '+tm(b1)+' · '+hm(b1-a1);}
+      const who=ps.length&&new Set(ps.map(p=>p.who)).size<guys.length?[...new Set(ps.map(p=>p.who))].map(id=>{const g=guys.find(x=>x.id===id);return g?fnm(g):'';}).filter(Boolean).join(', ')+' · ':'';
+      return {t:a1,cls,h:'<div class="p23jr up '+cls+'"><span class="a"><b>'+ad.a+'</b><i>'+E(who+sub)+' · <em class="q">'+E(T('not on the plan'))+'</em></i></span><span class="s">'+E(st)+'</span></div>'};}).sort((x,y)=>x.t-y.t);
+    if(extra.length){let at=info.findIndex(x=>!x.cls||x.cls==='go');if(at<0)at=rows.length;const nowAt=info.findIndex(x=>x.cls==='now');const dn=extra.filter(x=>x.cls==='dn'),nw=extra.filter(x=>x.cls!=='dn');
+      rows.splice(at,0,...nw.map(x=>x.h));if(dn.length)rows.splice(nowAt>=0&&nowAt<at?nowAt:at,0,...dn.map(x=>x.h));}}catch(e){console.warn(e);}}
+  // Baruch 12/1: a NEW job is not saved the moment you pick it — it opens with the same choices as any job (go now, up, time,
+  // men, note); play with them, then Save sends it once
+  let drafting=false;
+  const secKey=sec?sec.men.map(g=>g.id).join(','):'';
+  if(ed&&P.draft&&P.draft.cid===c.id&&P.draft.k===k&&(P.draft.sec||'')===secKey){drafting=true;const d=P.draft;let mu=0;for(let i=info.length-1;i>=0&&!info[i].cls&&(sec||!info[i].gm);i--)mu++;d.maxUp=mu;const up=Math.min(d.up||0,mu);
+    const ad=scAddr(d.site);const sel=sec?[]:(d.mp?(P.pmSel||[]):(d.sel||[]));const part=sel.length>0&&sel.length<guys.length;const w=d.mp?P.pmW:d.w,t=d.mp?P.pmT:d.t;const tt=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?fMin((+m[1])*60+(+m[2])):'';};
+    const empty=!sec&&!info.length;const rp=empty?(d.rep||'day'):'day';const one=rp==='day';const sub=[ad.b.replace(/&amp;/g,'&'),rp==='week'?T('this week'):rp==='ong'?T('every workday'):'',part?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', '):'',part?(w==='at'?T('at')+' '+tt(t):w==='later'?T('Later'):T(isT?'Now':'From the morning')):(d.go?T('Go now'):'')].filter(Boolean).join(' · ');
+    const wc=d.with&&D.crews.find(x=>x.id===d.with);let h='<div class="p23jr nw"><span class="a"><b>'+(wc?E(T('With')+' '+wc.name):ad.a)+'</b><i>'+E((sec?sec.men.map(fnm).join(', ')+' · ':'')+(wc?ad.a.replace(/&amp;/g,'&')+' · ':'')+sub)+'</i>'+(d.note?'<q>'+E(d.note)+'</q>':'')+'</span><span class="s">'+E(T('New'))+(d.from?'<small class="at">'+E(T('at')+' '+tt(d.from))+'</small>':'')+(d.until?'<small>'+E(T('till')+' '+tt(d.until))+'</small>':'')+'</span></div>'
+      +'<div class="p23jo" onclick="event.stopPropagation()">'+(isT&&one&&!empty?'<span class="'+((part?w==='now':d.go)?'on':'')+'" onclick="P23.dT(\'go\')">'+JIC.go+E(T('Go now'))+'</span>':'')+(mu>up&&!d.with?'<span onclick="P23.dT(\'up\')">'+JIC.up+E(T('Up'))+'</span>':'')
+      +'<span class="'+(d.tp?'on':'')+'" onclick="P23.dT(\'tp\')">'+JIC.time+E(T('Time'))+'</span>'+(guys.length>1&&one&&!sec?'<span class="'+(d.mp?'on':'')+'" onclick="P23.dT(\'mp\')">'+JIC.men+E(T('Men'))+'</span>':'')+(empty?'<span class="'+(d.rp?'on':'')+'" onclick="P23.dT(\'rp\')">'+JIC.rep+E(T('Repeat'))+'</span>':'')+'<span class="r" role="button" aria-label="'+E(T('Remove'))+'" onclick="P23.dX()">'+JIC.x+'</span></div>';
+    if(d.tp)h+='<div class="p23hp p23tp" onclick="event.stopPropagation()"><div><span>'+E(T('From'))+'</span><input type="time" value="'+E(d.from||'')+'" onchange="P23.dV(\'from\',this.value)"></div><div><span>'+E(T('Until'))+'</span><input type="time" value="'+E(d.until||'')+'" onchange="P23.dV(\'until\',this.value)"></div></div>';
+    else if(d.mp)h+=chipRow(guys,'P23.pmNone()','P23.dT(\'mp\')','',whenMid());
+    else if(d.rp&&empty)h+='<div class="p23sg" onclick="event.stopPropagation()">'+[['day','This day'],['week','This week'],['ong','Every workday']].map(x=>'<span class="'+(rp===x[0]?'on':'')+'" onclick="P23.dR(\''+x[0]+'\')">'+E(T(x[1]))+'</span>').join('')+'</div>';
+    else h+='<input class="p23nt" onclick="event.stopPropagation()" placeholder="'+E(T('Note for the men…'))+'" value="'+E(d.note||'')+'" maxlength="200" onchange="P23.dV(\'note\',this.value)">';
+    h+='<div class="p23sv" onclick="event.stopPropagation()"><span>'+E(T('Not saved yet'))+'</span><a onclick="P23.dSave()">'+E(T('Save'))+'</a></div>';
+    rows.splice(rows.length-up,0,h);}
+  rows=rows.join('');
+  let add='';if(ed&&!drafting){const ak=c.id+'|'+k+(sec?'|'+sec.men.map(g=>g.id).join(','):'');if(P.add===ak)add='<div class="p23jq" onclick="event.stopPropagation()"><input id="p23aq" placeholder="'+E(T('Search a job…'))+'" autocomplete="off" oninput="P23.aq(this.value)" value="'+E(P.aqv||'')+'"><div id="p23al">'+addPicks(c.id,k,sec&&sec.men.map(g=>g.id).join(','))+'</div></div>';
+    else add='<div class="p23ja" onclick="event.stopPropagation();P23.add(\''+jsq(ak)+'\')"><u>＋</u> '+E(T('Add job'))+'</div>';}
+  return '<div class="p23jl">'+rows+add+'</div>';}
+function addPicks(cid,k,emp){const qv=String(P.aqv||'').trim().toLowerCase();let L;try{L=qv?P26.find(qv):P26.recent(cid,k);}catch(e){L=[];}
+  const have=new Set((emp?real(loansFor(emp.split(',')[0],k)):real(slotAsgs(cid+'|'+k))).map(a=>a.site));L=L.filter(s=>s&&(qv||!have.has(s.id))).slice(0,qv?8:5);
+  // Baruch 12/1: "With crew N" — a man works together with another crew for the day
+  let W='';if(!emp){try{const cc=D.crews.find(x=>x.id===cid);if(cc&&crewGuys(cc).length>1)W=D.crews.filter(x=>x.id!==cid).sort((a,b)=>(+crewNum(a)||0)-(+crewNum(b)||0)).map(x=>{const A=real(slotAsgs(x.id+'|'+k)).sort((a,b)=>a.start-b.start);const cur=curAsg(A,k);if(!cur)return '';const nm=T('With')+' '+x.name;if(qv&&nm.toLowerCase().indexOf(qv)<0)return '';
+      return '<div class="p23jp wc" onclick="event.stopPropagation();P23.dNew(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(cur.site)+'\',\'\',\''+jsq(x.id)+'\')"><b>'+E(nm)+'</b><span>'+scAddr(cur.site).a+'</span></div>';}).join('');}catch(e){}}
+  if(!L.length&&!W)return '<div class="p23jp none">'+E(T(qv?'No jobs found':'Type to search'))+'</div>';
+  return W+L.map(s=>{const p=String(s.name||'').split(',');return '<div class="p23jp" onclick="event.stopPropagation();'+(emp?'P23.dNew(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(s.id)+'\',\''+jsq(emp)+'\')':'P23.dNew(\''+jsq(cid)+'\',\''+k+'\',\''+jsq(s.id)+'\')')+'">'+E(p[0].trim())+'<span>'+E((p[1]||'').trim())+'</span></div>';}).join('');}
+// Baruch 11/18: on today, the crew's job is where they should be NOW — the latest booking that has started (a move later in the
+// day takes over the card); before the first start, the first one. Other days: the first booking, as before.
+// Baruch 12/1: the day's jobs as a list in order (1, 2, 3) — done / here now / next come from the men's own punches, with the
+// real times; the planned time shows small only for a job they have not reached yet
 function curAsg(asgs,k){if(!asgs.length)return null;if(k!==todayK())return asgs[0];const nm=nowMin();const st=asgs.filter(a=>a.start<=nm);return st.length?st[st.length-1]:asgs[0];}
 function preview(siteId){const s=D.sites.find(x=>x.id===siteId);if(!s)return '';const ph=sitePhotos(s).slice(0,5);const notes=(s.notes||[]).filter(n=>n&&(n.text||n.txt)).sort((a,b)=>(b.ts||0)-(a.ts||0));
   const files=(s.files||[]).filter(f=>f&&f.kind!=='img').length+((s.links||[]).length||0);const tasks=(D.jobs||[]).filter(j=>j&&j.site===s.id&&j.status!=='done'&&!j.deleted).length;
@@ -186,63 +275,72 @@ function preview(siteId){const s=D.sites.find(x=>x.id===siteId);if(!s)return '';
    +'<div class="mt">'+[files?files+' '+E(T(files===1?'file':'files')):'',tasks?tasks+' '+E(T(tasks===1?'open task':'open tasks')):''].filter(Boolean).join(' · ')+'</div>'
    +'<button type="button" class="go" onclick="event.stopPropagation();openFolder(\''+jsq(s.id)+'\')">'+E(T('Open full job'))+' ›</button></div>';}
 function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=new Date().toDateString();const ed=schedCanEdit()&&!past;const guys=crewGuys(c);
-  const asgs=real(slotAsgs(c.id+'|'+k)).sort((a,b)=>a.start-b.start);const a0=curAsg(asgs,k);const aPrev=a0&&asgs.indexOf(a0)>0?asgs[asgs.indexOf(a0)-1]:null;const app=appClockCrew(c);
+  const asgs=real(slotAsgs(c.id+'|'+k)).sort((a,b)=>a.start-b.start);let a0=curAsg(asgs,k);
+  // Baruch 12/1: with several jobs today, the card's title is the job the men are punched in at now (not the one the clock time says)
+  if(isT&&asgs.length>1){const ids=new Set(guys.map(g=>g.id));const op=(D.punches||[]).filter(p=>p&&!p.deleted&&!p.out&&ids.has(p.who)&&new Date(p.in).toDateString()===today).sort((x,y)=>y.in-x.in)[0];const hit=op&&asgs.find(x=>x.site===op.site);if(hit)a0=hit;}
+  const aPrev=a0&&asgs.indexOf(a0)>0?asgs[asgs.indexOf(a0)-1]:null;const app=appClockCrew(c);
   const st=guys.map(g=>scDayState(g,isT,today,k));const on=st.filter(x=>x.k==='in').length;
   const s0=a0&&D.sites.find(x=>x.id===a0.site);const ad=a0?scAddr(a0.site):{a:'',b:''};
   const days=a0?dayCount(c.id,k,a0.site):1;const ong=a0&&(a0.ongoing||!!ruleFor(c.id,k)&&!D.sched[c.id+'|'+k]);
-  let h='<div class="p23a"><span class="ad" onclick="event.stopPropagation();P23.pv(\''+jsq(c.id)+'\')">'+ad.a+'</span>'+(ong?'<span class="rp" title="'+E(T('Ongoing'))+'">'+IC.rep+'</span>':'')+(days>1?'<span class="p23tag">'+E(T('Day'))+' '+days+'</span>':'')+'</div>';
-  if(!a0)h='';   // Baruch 11/19: crew split by people (no job of its own) — each half is drawn below as its own full job
-  h+='<div class="p23t">'+ad.b+(aPrev?' · '+E(T('from'))+' '+E(fMin(a0.start)):'')+'</div>';
-  if(aPrev)h+='<div class="p23hr" style="opacity:.75">'+scAddr(aPrev.site).a+' · '+E(fMin(aPrev.start))+' – '+E(fMin(a0.start))+'</div>';   // Baruch 11/18: where they were before the move
-  if(asgs.length>1){h+=lineBar(asgs,k);}else if(a0)h+='<div class="p23hr">'+E(slotAsgLabel(a0,k))+'</div>';   // Baruch 11/18: the hours on every crew, under the town
-  if(a0&&a0.note)h+='<div class="p23hr">'+E(a0.note)+'</div>';
-  // the men (sent-elsewhere men go under their own little line)
-  const main=new Set(asgs.map(a=>a.site));const moved={};guys.forEach(g=>{real(loansFor(g.id,k)).filter(a=>!main.has(a.site)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(moved[gk]=moved[gk]||{a,men:[]}).men.push(g);});});
-  const movedIds=new Set();Object.values(moved).forEach(G=>G.men.forEach(g=>movedIds.add(g.id)));
+  let h='';   // Baruch 12/1: no big title — the card is the list of the day's jobs (the first job no longer shows twice)
+  // Baruch 12/1 (noon): the card DIVIDES by itself. A man sent to another job gets his own part of the card — his job(s), his
+  // circle, his hours — until he is done there (clocked in and out); then he is back with the crew and the card is one again.
+  const dayS0=new Date(k+'T12:00');dayS0.setHours(0,0,0,0);const cids=new Set(guys.map(g=>g.id));
+  const PT=(isT||past)?(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&cids.has(p.who)&&new Date(p.in).toDateString()===new Date(k+'T12:00').toDateString()):[];
+  const doneAt=(g,a)=>{if(past)return true;if(!isT)return false;if(a.with)return !!(a.until&&a.end!=null&&nowMin()>=a.end);const from=dayS0.getTime()+(a.start-30)*60000;const ps=PT.filter(p=>p.who===g.id&&p.site===a.site&&p.in>=from);if(a.until&&a.end!=null&&nowMin()>=a.end&&!ps.some(p=>!p.out))return true;return ps.length>0&&!ps.some(p=>!p.out);};
+  const LN={};guys.forEach(g=>{LN[g.id]=real(loansFor(g.id,k)).slice().sort((a,b)=>a.start-b.start);});
+  const away=g=>!past&&LN[g.id].some(a=>!doneAt(g,a));
+  const SM={};guys.filter(away).forEach(g=>{const sg=LN[g.id].map(a=>a.site+'@'+a.start).join(',');(SM[sg]=SM[sg]||{L:LN[g.id],men:[]}).men.push(g);});
+  const secs=Object.values(SM).sort((x,y)=>x.L[0].start-y.L[0].start);
+  const top=guys.filter(g=>!away(g));const topIds=new Set(top.map(g=>g.id));
+  // jobs of men who are back with the crew (or a past day) stay on the crew's list as a line with their names
+  const main=new Set(asgs.map(a=>a.site));const moved={};top.forEach(g=>{LN[g.id].filter(a=>!main.has(a.site)).forEach(a=>{const gk=a.site+'|'+a.start+'|'+(a.end==null?'':a.end);(moved[gk]=moved[gk]||{a,men:[]}).men.push(g);});});
+  // Baruch 12/1: a crew with no job is the same calm card — one grey line and Add job (no red button, no separate Book screen)
+  if(!asgs.length&&!past&&!(P.draft&&P.draft.cid===c.id&&P.draft.k===k&&!P.draft.sec))h+='<div class="p23jr dn nj"><span class="a"><b>'+E(T('No job yet'))+'</b><i>'+E(T('nothing booked for this day'))+'</i></span><span class="s rd">●</span></div>';
+  h+=jobList(c,asgs,k,ed,[ong?T('Ongoing'):'',days>1?T('Day')+' '+days:''].filter(Boolean).join(' · '),Object.values(moved));
   if(past){const hrs=guys.map(g=>({g,h:dayHours(g.id,k)})).filter(x=>x.h>0);const tot=hrs.reduce((s,x)=>s+x.h,0);
     h+='<div class="p23hrs">'+(hrs.length?hrs.map(x=>'<b>'+E(x.g.name.split(' ')[0])+(x.g.lead?' ★':'')+'</b> '+x.h.toFixed(1)+' h').join(' · '):E(T('No hours')))+'</div>';
     return {html:'<div class="p23c nolate" data-crew="'+E(c.id)+'"><div class="p23card">'+ringT(c,scRing(c,0,0,false))+'<div class="p23w">'+h+'</div><div class="p23r"><span class="p23in">'+(tot?tot.toFixed(1)+' h':'')+'</span></div></div></div>'};}
-  if(!a0){// Baruch 11/19: a crew split in halves — every half looks the same: address big, town, hours, its men. No arrows.
-    // Baruch 11/19 (evening): each man is shown at the job he is at NOW (his latest started booking); a man moved later in the
-    // day shows the move like a crew card does — "from 6:35 PM", the earlier job underneath, and the time bar. Halves = men
-    // with the same day; each half can be kept late on its own.
-    const byMan={};guys.forEach(g=>{const L=real(loansFor(g.id,k)).slice().sort((a,b)=>a.start-b.start);if(L.length)byMan[g.id]=L;});
-    const halves={};Object.keys(byMan).forEach(id=>{const L=byMan[id];const cur=curAsg(L,k);const key=L.map(a=>a.site+'@'+a.start+'-'+(a.end==null?'':a.end)).join(',');
-      (halves[key]=halves[key]||{L,cur,men:[]}).men.push(guys.find(g=>g.id===id));});
-    const lateAll=isT?lateIds(c.id):[];
-    Object.values(halves).sort((x,y)=>x.L[0].start-y.L[0].start||String(x.cur.site).localeCompare(String(y.cur.site))).forEach((G,gi)=>{
-      const cur=G.cur,ci=G.L.indexOf(cur),prev=ci>0?G.L[ci-1]:null;const ad2=scAddr(cur.site);const pk=c.id+'@'+cur.site;const ids=G.men.map(g=>g.id);
-      const lateH=ids.every(id=>lateAll.includes(id));
-      const canH=isT&&ed&&window.P9L;const hk=c.id+'#'+gi;   // Baruch 11/19: swipe a half to the left = Stay late for those men, like every crew card
-      h+='<div class="p23c p23sub'+(lateH?' home':'')+(canH?'':' nolate')+(gi?' p23half':'')+'" data-crew="'+E(hk)+'">'+(canH?'<div class="act" onclick="event.stopPropagation();P23.lateHalf('+E(JSON.stringify(ids))+','+(lateH?1:0)+')">'+(lateH?IC.home:IC.clock)+'<span>'+E(T(lateH?'Send home':'Stay late'))+'</span></div>':'')+'<div class="p23card p23subcard" data-crew="'+E(hk)+'"><div style="flex:1;min-width:0">'
-      +'<div class="p23a"><span class="ad" onclick="event.stopPropagation();P23.pv(\''+jsq(pk)+'\')">'+ad2.a+'</span></div><div class="p23t">'+ad2.b+(prev?' · '+E(T('from'))+' '+E(fMin(cur.start)):'')+'</div>'
-      +(prev?'<div class="p23hr" style="opacity:.75">'+scAddr(prev.site).a+' · '+E(fMin(prev.start))+' – '+E(fMin(cur.start))+'</div>':'')
-      +(G.L.length>1?lineBar(G.L,k):'<div class="p23hr">'+E(slotAsgLabel(cur,k))+'</div>')+(cur.note?'<div class="p23hr">'+E(cur.note)+'</div>':'')
-      +avs(G.men,k,isT,today,ed&&fine()&&wide())
-      +(P.pv===pk?preview(cur.site):'')+'</div></div></div>';});
-    const fr=guys.filter(g=>!movedIds.has(g.id));
-    if(fr.length){h+='<div'+(Object.keys(halves).length?' class="p23half"':'')+'><div class="p23a"><span class="ad" style="color:#d93025">'+E(T('No job yet'))+'</span></div>'+avs(fr,k,isT,today,ed&&fine()&&wide())
-      +(ed?'<button type="button" class="p23bk" onclick="event.stopPropagation();P21.book(\''+jsq(c.id)+'\',\''+k+'\')">'+E(T('+ Book a job'))+'</button>':'')+'</div>';}
-  }else{
-  {const fr=guys.filter(g=>!movedIds.has(g.id));if(fr.length)h+=avs(fr,k,isT,today,ed&&fine()&&wide());}
-  Object.values(moved).sort((x,y)=>x.a.start-y.a.start).forEach(G=>{h+='<div class="p21mv" onclick="event.stopPropagation();openLoan(\''+k+'\',\''+jsq(G.men[0].id)+'\')"><div class="sc-top"><span class="sc-addr">'+scAddr(G.a.site).a+'</span><span class="sc-time">'+E(slotAsgLabel(G.a,k))+'</span></div>'+(G.a.note?'<div class="sc-sub" style="margin:0 0 2px">'+E(G.a.note)+'</div>':'')+avs(G.men,k,isT,today,ed&&fine()&&wide())+'</div>';});
-  }
-  const late=isT?lateIds(c.id):[];if(late.length)h+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+(()=>{try{const t0=new Date().toDateString();const u=late.map(id=>{const L=(D.goHomeLog||[]).filter(x=>x&&x.who===id&&new Date(x.ts).toDateString()===t0).sort((a,b)=>b.ts-a.ts)[0];return L&&L.until!=null?+L.until:null;}).filter(x=>x!=null);return u.length?' · '+E(lang()==='es'?'hasta las':'till')+' '+E(fMin(Math.max(...u))):'';}catch(e){return '';}})()+(late.length<guys.length?' · '+late.map(id=>String(nameOf(id)).split(' ')[0]).join(', '):'')+'</div>';
+  const inTxt0=isT?(app?(nowMin()>=420&&nowMin()<=endOf(k)+120?on+'/'+guys.length+' '+(lang()==='es'?'adentro':'in'):''):'Fingercheck'):'';
+  const MH=(()=>{try{return P26.manHours(c.id,k);}catch(e){return {};}})();const CH=(()=>{try{return P26.crewHours(c.id,k);}catch(e){return {st:480,en:endOf(k)};}})();
+  const hh=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+  // the bottom line of a part: its men and its hours (tap the hours › to change them)
+  const footH=(men,hk,isSec)=>{let o='';const x=isSec&&men[0]&&MH[men[0].id]?MH[men[0].id]:CH;const dh=fMin(x.st)+' – '+fMin(x.en);
+    const gst=isSec?'':(()=>{try{return D.emps.filter(e=>e&&!e.inactive&&e.crew!==c.id&&real(loansFor(e.id,k)).some(a=>a.with===c.id&&!(a.until&&a.end!=null&&isT&&nowMin()>=a.end))).map(e=>{const hc=D.crews.find(x=>x.id===e.crew);return '<span class="sc-av p23av p23gs '+scDayState(e,isT,today,k).k+'" data-n="'+E(hc?crewNum(hc):'')+'" title="'+E(e.name)+'">'+scInit(e.name)+'</span>';}).join('');}catch(e){return '';}})();
+    o+='<div class="p23ft">'+avs(men,k,isT,today,ed&&fine()&&wide()).replace(/<\/div>$/,gst+'</div>')+(!isSec&&inTxt0&&inTxt0!=='Fingercheck'&&!wide()?'<em>'+E(inTxt0)+'</em>':'')+'<span'+(ed?' class="t" onclick="event.stopPropagation();P23.hr(\''+jsq(hk)+'\')"':'')+'>'+E(dh)+(ed?'<u>›</u>':'')+'</span></div>';
+    if(!isSec){const G={};men.forEach(g=>{const y=MH[g.id];if(y)(G[y.st+'-'+y.en]=G[y.st+'-'+y.en]||{y,men:[]}).men.push(g);});
+      Object.values(G).forEach(q=>{o+='<div class="p23f2">'+E(q.men.map(fnm).join(', '))+' <b>'+E(q.y.st===CH.st?(lang()==='es'?'hasta las':'till')+' '+fMin(q.y.en):fMin(q.y.st)+' – '+fMin(q.y.en))+'</b></div>';});}
+    if(ed&&P.hr===hk){o+='<div class="p23hp" onclick="event.stopPropagation()"><div><span>'+E(T('Start'))+'</span><input type="time" value="'+hh(P.hrS==null?x.st:P.hrS)+'" onchange="P23.hrV(\'s\',this.value)"></div><div><span>'+E(T('Go home'))+'</span><input type="time" value="'+hh(P.hrE==null?x.en:P.hrE)+'" onchange="P23.hrV(\'e\',this.value)"></div></div>'
+        +(!isSec&&men.length>1?chipRow(men,'P23.pmNone()','P23.hrGo()'):'<div class="p23jm" onclick="event.stopPropagation()"><a onclick="P23.hrGo()">'+E(T('Done'))+'</a></div>');}
+    return o;};
+  const fk=c.id+'|'+k;
+  if(top.length||asgs.length)h+=footH(top,fk+'|'+(secs.length?top.map(g=>g.id).join(','):''),false);
+  if(ed&&isT&&P.lt===c.id&&!secs.length)h+=chipRow(guys,'P23.pmNone()','P23.lateGo()',T('Stay late'));
+  const late=(isT?lateIds(c.id):[]).filter(id=>topIds.has(id));if(late.length)h+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+(()=>{try{const t0=new Date().toDateString();const u=late.map(id=>{const L=(D.goHomeLog||[]).filter(x=>x&&x.who===id&&new Date(x.ts).toDateString()===t0).sort((a,b)=>b.ts-a.ts)[0];return L&&L.until!=null?+L.until:null;}).filter(x=>x!=null);return u.length?' · '+E(lang()==='es'?'hasta las':'till')+' '+E(fMin(Math.max(...u))):'';}catch(e){return '';}})()+(late.length<top.length?' · '+late.map(id=>String(nameOf(id)).split(' ')[0]).join(', '):'')+'</div>';
   if(ed&&isT){const op=asgs.find(x=>x.open);const opL=guys.some(g=>real(loansFor(g.id,k)).some(x=>x.open));if(op||opL){const ret=op&&op.ret?(scAddr(op.ret).a||'').replace(/&amp;/g,'&').split(',')[0]:'';h+='<div class="p23dn" onclick="event.stopPropagation()"><div class="t">'+E(T('Open until done'))+'</div><div class="b"><button type="button" class="ok" onclick="event.stopPropagation();P26.finish(\''+jsq(c.id)+'\',\''+k+'\')">'+E(ret?T('Done, back to')+' '+ret:T('Done'))+'</button><button type="button" onclick="event.stopPropagation();P26.finish(\''+jsq(c.id)+'\',\''+k+'\',1)">'+E(T('Send somewhere else'))+'</button></div></div>';}}
   // warnings
   const w=[];try{if(crewHasConflict(c.id,k))w.push(...crewConflictMsgs(c.id,k));}catch(e){}
   if(app&&a0){asgs.forEach(a=>{const s=D.sites.find(x=>x.id===a.site);if(s&&(s.lat==null||s.lng==null))w.push(scAddr(a.site).a.replace(/&amp;/g,'&')+': '+T('No GPS fence — punch-in won\'t work'));});}
   guys.forEach(g=>{try{if(D.timeoff.find(r=>r.who===g.id&&r.status==='approved'&&r.from<=k&&r.to>=k))w.push(g.name.split(' ')[0]+' '+T('is off this day'));}catch(e){}});
   w.forEach(x=>{h+='<div class="p23warn">'+IC.warn+E(x)+'</div><br>';});if(w.length)h=h.replace(/<br>$/,'');
-  // details when the card is open (each man's status today)
   if(schExp.has(c.id)&&isT)h+='<div class="sc-more">'+guys.map((g,i)=>'<div class="sc-p"><span class="sc-av '+st[i].k+'">'+scInit(g.name)+'</span><span class="sc-pn">'+E(g.name)+(g.lead?' <em>'+E(T('Lead'))+'</em>':'')+'</span><span class="sc-ps '+st[i].k+'">'+E(st[i].txt)+'</span></div>').join('')+'</div>';
   if(P.pv===c.id&&a0)h+=preview(a0.site);
   const by=changedBy(c.id,k);if(by)h+='<div class="p23by">'+E(by)+'</div>';
-  const inTxt=isT?(app?(nowMin()>=420&&nowMin()<=endOf(k)+120?'<span class="p23in">'+on+'/'+guys.length+' '+E(lang()==='es'?'adentro':'in')+'</span>':''):'<span class="p23in fc">Fingercheck</span>'):'';
-  const right='<div class="p23r">'+inTxt+(ed?'<button type="button" class="p23more" aria-label="More" onclick="event.stopPropagation();P23.crewMenu(\''+jsq(c.id)+'\',\''+k+'\')">'+IC.more+'</button>':'')+'</div>';
-  const canLate=ed&&isT&&window.P9L&&!!a0;const home=late.length>0;   // a split crew (no job of its own): each half swipes on its own
-  const act=canLate?'<div class="act" onclick="event.stopPropagation();P23.late(\''+jsq(c.id)+'\')">'+(home?IC.home:IC.clock)+'<span>'+E(T(home?'Send home':'Stay late'))+'</span></div>':'';
-  return {html:'<div class="p23c'+(home?' home':'')+(canLate?'':' nolate')+'" data-crew="'+E(c.id)+'">'+act+'<div class="p23card" data-crew="'+E(c.id)+'" onclick="P23.tap(\''+jsq(c.id)+'\')">'+ringT(c,scRing(c,on,guys.length,isT&&app))+'<div class="p23w">'+h+'</div>'+right+'</div></div>'};}
+  const right=wide()?'<div class="p23r">'+(inTxt0?'<span class="p23in'+(inTxt0==='Fingercheck'?' fc':'')+'">'+E(inTxt0)+'</span>':'')+(ed?'<button type="button" class="p23more" aria-label="More" onclick="event.stopPropagation();P23.crewMenu(\''+jsq(c.id)+'\',\''+k+'\')">'+IC.more+'</button>':'')+'</div>':'';
+  const lateAll=isT?lateIds(c.id):[];
+  const canLate=ed&&isT&&window.P9L&&top.length>0&&(asgs.length>0||secs.length>0);const home=late.length>0;
+  const act=canLate?'<div class="act" onclick="event.stopPropagation();'+(secs.length?'P23.lateHalf('+E(JSON.stringify(top.map(g=>g.id)))+','+(home?1:0)+')':'P23.late(\''+jsq(c.id)+'\')')+'">'+(home?IC.home:IC.clock)+'<span>'+E(T(home?'Send home':'Stay late'))+'</span></div>':'';
+  const topC='<div class="p23c'+(home?' home':'')+(canLate?'':' nolate')+'" data-crew="'+E(c.id)+'">'+act+'<div class="p23card" data-crew="'+E(c.id)+'" onclick="P23.tap(\''+jsq(c.id)+'\')">'+(!asgs.length&&!secs.length?ringT(c,scRing(c,0,0,false).replace(/fill="var\(--sc-(fin|rgh)\)"/g,'fill="#d93025"')):ringT(c,scRing(c,on,guys.length,isT&&app)))+'<div class="p23w">'+h+'</div>'+right+'</div></div>';
+  if(!secs.length)return {html:topC};
+  // each part of a divided card swipes left on its own: Stay late for just those men
+  const subs=secs.map((S,gi)=>{const ids=S.men.map(g=>g.id);const csv=ids.join(',');const lateH=ids.every(id=>lateAll.includes(id));const canH=isT&&ed&&window.P9L;const hk=c.id+'#'+gi;
+    const pend=S.L.filter(a=>!doneAt(S.men[0],a));let hs=jobList(c,S.L,k,ed,'',null,{men:S.men});
+    if(pend.length===1&&!pend[0].with&&P.add!==fk+'|'+csv&&!(P.draft&&P.draft.sec===csv))hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):T('When done → back with the crew'))+'</div>';
+    hs+=footH(S.men,fk+'|'+csv+'|s',true);
+    if(lateH)hs+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+'</div>';
+    return '<div class="p23c p23sub p23prt'+(lateH?' home':'')+(canH?'':' nolate')+'" data-crew="'+E(hk)+'">'+(canH?'<div class="act" onclick="event.stopPropagation();P23.lateHalf('+E(JSON.stringify(ids))+','+(lateH?1:0)+')">'+(lateH?IC.home:IC.clock)+'<span>'+E(T(lateH?'Send home':'Stay late'))+'</span></div>':'')
+      +'<div class="p23card p23sc" data-crew="'+E(hk)+'"><div class="p23rt"></div><div class="p23w">'+hs+'</div></div></div>';}).join('');
+  return {html:'<div class="p23g">'+topC+subs+'</div>'};}
 function noneCard(c,k){const guys=crewGuys(c);const ed=schedCanEdit()&&k>=todayK();
   return '<div class="p23none" data-crew="'+E(c.id)+'">'+ringT(c,scRing(c,0,0,false).replace(/fill="var\(--sc-(fin|rgh)\)"/g,'fill="#d93025"'))+'<div class="p23w"><div class="ad">'+E(T('No job yet'))+'</div><div class="sc-avs" style="margin-top:6px">'+guys.map(g=>'<span class="sc-av" title="'+E(g.name)+'">'+scInit(g.name)+'</span>').join('')+'</div>'
     +(ed?'<button type="button" class="p23bk" onclick="P21.book(\''+jsq(c.id)+'\',\''+k+'\')">'+E(T('+ Book a job'))+'</button>':'')+'</div></div>';}
@@ -262,7 +360,7 @@ renderDayBoard=function(){const m=me();const el=document.getElementById('todayBo
     let sum=work.length+' '+T('of')+' '+crews.length+' '+T('crews booked');
     const appC=work.filter(appClockCrew);if(isT&&appC.length&&nowMin()>=420){appC.forEach(c=>{const g=crewGuys(c);const on=g.filter(x=>scDayState(x,true,new Date().toDateString(),k).k==='in').length;sum+=' · '+c.name+': '+on+' '+T('of')+' '+g.length+' '+(lang()==='es'?'adentro':'in');});}
     body='<p class="p23sum">'+E(sum)+(isOff(k)?' · '+E(offName(k)):'')+'</p>';
-    const cards=(k>=t0&&wd!==6?free.map(c=>noneCard(c,k)):[]).concat(work.map(c=>crewCard(c,k).html));
+    const cards=(k>=t0&&wd!==6?free.map(c=>crewCard(c,k).html):[]).concat(work.map(c=>crewCard(c,k).html));
     body+='<div class="p23list">'+cards.join('')+'</div>';
     if(k<t0&&free.length)body+='<p class="p23sum" style="margin-top:10px">'+E(T('Not booked'))+': '+free.map(c=>E(c.name)).join(', ')+'</p>';}
   el.innerHTML=timeOffQueue()+'<div class="sc p23">'+topBox(k)+body+'</div>';
@@ -320,14 +418,40 @@ window.P23={
   tap:cid=>{const c=document.querySelector('#todayBoard .p23card[data-crew="'+cid+'"]');if(c&&c.__noTap&&Date.now()-c.__noTap<400)return;if([...document.querySelectorAll('#todayBoard .p23subcard')].some(x=>x.__noTap&&Date.now()-x.__noTap<400))return;   // a half was just swiped
     if(P.swiped){P.swiped=null;renderSched();return;}scToggle(cid);},
   pv:cid=>{P.pv=P.pv===cid?null:cid;renderSched();},
+  jo:key=>{const v=P.jo===key?null:key;shut();P.jo=v;renderSched();},jt:()=>{P.jt=!P.jt;P.tF=null;P.tU=null;renderSched();},tV:(w,v)=>{if(w==='f')P.tF=v||'';else P.tU=v||'';},tGo:x=>{P26.setTimes(x[0],x[1],x[2],P.tF==null?undefined:P.tF,P.tU==null?undefined:P.tU);},
+  pm:sel=>{P.pm=true;P.jt=false;P.pmSel=(sel||[]).slice();renderSched();},pmT:(id,n)=>{if(P.pmSel.length===n)P.pmSel=[];const i=P.pmSel.indexOf(id);if(i<0)P.pmSel.push(id);else P.pmSel.splice(i,1);renderSched();},
+  openMen:key=>{shut();P.jo=key;P.pm=true;renderSched();},pmNone:()=>{P.pmSel=[];renderSched();},
+  dNew:(cid,k,site,sec,wth)=>{shut();P.draft={cid,k,site,sec:sec||'',with:wth||'',mp:!!wth,up:0,go:false,tp:false,from:'',until:'',note:'',sel:[],w:'now',t:null};if(!wth)P.draft.mp=false;else{P.pmSel=[];P.pmW='now';P.pmT=null;}renderSched();},
+  dT:w=>{const d=P.draft;if(!d)return;const keepMen=()=>{if(d.mp){d.sel=P.pmSel.slice();d.w=P.pmW;d.t=P.pmT;d.mp=false;P.pm=false;}};
+    if(w==='rp'){keepMen();d.rp=!d.rp;d.tp=false;}else if(w==='go'){const n=crewGuys(D.crews.find(x=>x.id===d.cid)||{id:d.cid}).length;const sel=d.mp?P.pmSel:d.sel;if(!d.sec&&sel.length>0&&sel.length<n){/* some men picked: Go now = the 'Now' of the when line; the choices stay where they are */if(d.mp)P.pmW='now';else d.w='now';}else{keepMen();d.go=!d.go;}}else if(w==='up'){keepMen();d.up=Math.min((d.up||0)+1,d.maxUp||0);}else if(w==='tp'){keepMen();d.tp=!d.tp;d.rp=false;}
+    else if(w==='mp'){if(d.mp)keepMen();else{P.pmSel=(d.sel||[]).slice();P.pmW=d.w||'now';P.pmT=d.t;d.mp=true;d.tp=false;d.rp=false;}}renderSched();},
+  dV:(f,v,draw)=>{if(P.draft){P.draft[f]=v||'';if(draw)renderSched();}},dX:()=>{P.draft=null;P.pmSel=[];renderSched();},dR:v=>{const d=P.draft;if(!d)return;d.rep=v;if(v!=='day'){d.sel=[];d.go=false;}renderSched();},
+  dSave:()=>{const d=P.draft;if(!d)return;if(d.mp){d.sel=P.pmSel.slice();d.w=P.pmW;d.t=P.pmT;}if(d.with){const c=D.crews.find(x=>x.id===d.cid);const n=crewGuys(c||{id:d.cid}).length;if(!d.sel.length||d.sel.length>=n){toast(T('Pick the men who go with that crew'));return;}}const el=document.querySelector('#todayBoard .p23nt');if(el&&!d.tp&&!d.mp)d.note=el.value||'';P.draft=null;P26.addDraft(d);},pmW:(w,d)=>{P.pmW=w;if(w==='at'&&!P.pmT)P.pmT=d;renderSched();},pmTm:v=>{P.pmT=v;},pmAt:()=>P.pmW==='at'?P.pmT:(P.pmW==='later'?'later':null),
+  man:key=>{const v=P.mn===key?null:key;shut();P.mn=v;renderSched();},
+  hr:fk=>{const v=P.hr===fk?null:fk;shut();P.hr=v;renderSched();},hrV:(w,v)=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');if(!m)return;const t=(+m[1])*60+(+m[2]);if(w==='s')P.hrS=t;else P.hrE=t;},
+  hrGo:()=>{if(!P.hr)return;const x=P.hr.split('|');const own=(x[2]||'').split(',').filter(Boolean);const c=D.crews.find(y=>y.id===x[0]);const n=crewGuys(c||{id:x[0]}).length;P26.setHours(x[0],x[1],P.hrS,P.hrE,x[3]==='s'&&own.length<n?own:P.pmSel.slice());},
+  lateGo:()=>{const cid=P.lt;if(!cid)return;const c=D.crews.find(x=>x.id===cid);const n=crewGuys(c||{id:cid}).length;const sel=P.pmSel.slice();shut();renderSched();if(!sel.length||sel.length===n)P21.late(cid);else P9L.lateIds(sel);setTimeout(renderSched,300);},pmSel:()=>P.pmSel.slice(),
+  add:ak=>{const v=P.add===ak?null:ak;shut();P.add=v;renderSched();setTimeout(()=>{const i=document.getElementById('p23aq');if(i)try{i.focus();}catch(e){}},50);},
+  aq:v=>{P.aqv=v;const b=document.getElementById('p23al');if(b&&P.add){const x=P.add.split('|');b.innerHTML=addPicks(x[0],x[1],x[2]);}},closeJob:()=>{shut();},
   today:()=>{P.stripX=null;boardDay=0;renderSched();},
   lateHalf:(ids,isLate)=>{P.swiped=null;if(isLate)P9L.home(null,ids);else P9L.lateIds(ids);setTimeout(renderSched,300);},
   // Baruch 11/22: one box, not two — Stay late opens "Till when?" right away; Send home opens its own "Send them home now?"
-  late:cid=>{const late=lateIds(cid).length>0;P.swiped=null;document.querySelectorAll('#todayBoard .p23card').forEach(o=>{o.style.transform='';});if(late)P9L.home(cid);else P21.late(cid);},
-  crewMenu:(cid,k)=>{const c=D.crews.find(x=>x.id===cid);const own=real(slotAsgs(cid+'|'+k));const halves=[...new Set(crewGuys(c||{id:cid}).flatMap(g=>real(loansFor(g.id,k)).map(a=>a.site)))];const rows=[{l:'↪ '+E(T('Send to another job')),on:"P21.send('"+jsq(cid)+"','"+k+"')"},{l:'✂ '+E(T('Split the crew')),on:"P21.split('"+jsq(cid)+"','"+k+"')"},
-      {l:E(T('Copy')),on:"P21.copy('"+jsq(cid)+"','"+k+"')"},{l:E(T('Change job')),on:(own.length?"editSlot('":"P21.split('")+jsq(cid)+"','"+k+"')"}];   // Baruch 11/19: a crew split by people changes its jobs man by man
+  late:cid=>{const late=lateIds(cid).length>0;P.swiped=null;document.querySelectorAll('#todayBoard .p23card').forEach(o=>{o.style.transform='';});if(late){P9L.home(cid);return;}const c=D.crews.find(x=>x.id===cid);if(crewGuys(c||{id:cid}).length>1){shut();P.lt=cid;renderSched();}else P21.late(cid);},
+  crewMenu:(cid,k)=>{const c=D.crews.find(x=>x.id===cid);const own=real(slotAsgs(cid+'|'+k));const halves=[...new Set(crewGuys(c||{id:cid}).flatMap(g=>real(loansFor(g.id,k)).map(a=>a.site)))];const rows=[
+      {l:E(T('Copy')),on:"P21.copy('"+jsq(cid)+"','"+k+"')"}];   // Baruch 12/1: "Change job" (the old editor) is gone — jobs are changed on the card   // Baruch 11/19: a crew split by people changes its jobs man by man
     if(k===todayK()&&window.P9L&&(fine()||wide())){const late=lateIds(cid).length>0;rows.push({l:'🕖 '+E(T(late?'Send home':'Stay late')),on:"P23.late('"+jsq(cid)+"')",red:!late});}
     sheet((c?c.name:'')+' · '+(own.length?scAddr(own[0].site).a:halves.map(x=>scAddr(x).a).join(' + ')).replace(/&amp;/g,'&'),rows);},
+  // Baruch 12/1: the man's own Schedule page — his day in order (his own jobs first, then the crew's), read only, notes in his language
+  myDay:(m,off)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);const k=dkey(d);const c=D.crews.find(x=>x.id===m.crew);
+    const head='<div class="p23md-h">'+E(T(off?'Tomorrow':'Today'))+' · '+E(d.toLocaleDateString(LOC(),{weekday:'short',month:'short',day:'numeric'}))+'</div>';
+    const none='<div class="card p23md" style="opacity:.65">'+head+'<span class="p23md-n">'+E(T('No job scheduled'))+'</span></div>';
+    if(!c)return none;const asgs=real(slotAsgs(c.id+'|'+k)).slice().sort((a,b)=>a.start-b.start);const own=real(loansFor(m.id,k)).slice().sort((a,b)=>a.start-b.start);
+    if(!asgs.length&&!own.length||isOff(k))return none;let h='';P.ro=true;try{
+    if(own.length){h+=jobList(c,own,k,false,'',null,{men:[m],hideNames:true});if(asgs.length)h+='<div class="p23md-l">'+E(T('Then with your crew'))+'</div>';}
+    if(asgs.length)h+=jobList(c,asgs,k,false,'',[]);}finally{P.ro=false;}
+    let hrs='';try{const x=P26.manHours(c.id,k)[m.id]||P26.crewHours(c.id,k);hrs=fMin(x.st)+' – '+fMin(x.en);}catch(e){}
+    const late=k===todayK()&&lateIds(c.id).includes(m.id);
+    return '<div class="card p23md">'+head+h+'<div class="p23md-f">'+E(hrs)+(late?' · <b>'+E(T('Staying late'))+'</b>':'')+'</div></div>';},
   dayMenu:k=>{const y=addD(k,-1);sheet(new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'long',month:'short',day:'numeric'}),[
       {l:E(T('Same as yesterday')),s:E(new Date(y+'T12:00').toLocaleDateString(LOC(),{weekday:'short',month:'short',day:'numeric'}))+' → '+E(new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'short',month:'short',day:'numeric'})),on:"EX_sameAsPrev('"+k+"')"},
       {l:E(T('Copy the whole day')),on:"EX_copyWholeDay('"+k+"')"}]);},

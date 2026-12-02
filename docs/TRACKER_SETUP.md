@@ -315,3 +315,14 @@ list" also checks GPS first: standing inside a job's fence → saved as that job
 changes what the Clock page shows when they open it. The heads-up ("punched in at X — scheduled for Y") goes to the site
 managers (or owner + managers when the job has none) and is skipped when X is anywhere on his schedule that day.
 The automatic clock is unchanged: app_here2 still gets sched=false for such a job → the sighting is only recorded.
+
+## Schedule card and the automatic clock (live vh144, 12/2)
+- The clock switches a man the moment his phone reports him at ANY job on his day's list (crew's list or his own). Order and
+  times on the card do not matter for the switch.
+- A man booked "With crew N" is on schedule at every job on crew N's list that day.
+- The morning "time to punch in" reminder names the first job of his day in order.
+- An empty own-booking record (he came back to his crew) is ignored: the crew's go-home time applies to him.
+- Schedule messages are per man, sent 40 quiet seconds after the last change, only 7:00 AM – 8:00 PM New York, never Saturday;
+  changes made at night are told once at 7:00 AM.
+  SQL: sql/man_hours_1201.sql, sql/sched_notify_1201.sql, sql/sched_clock_follow_1201.sql (staging 12/1, live 12/2 as one
+  migration; on live the sched_mark call in notify_assign is wrapped so a message problem never blocks a schedule save).

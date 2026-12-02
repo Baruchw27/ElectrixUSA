@@ -59,7 +59,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh143c1201';</script><script src="config.js"></script>
+<script>window.EX_VER='vh144c1201';</script><script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vh119c1122"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -1455,10 +1455,11 @@ function openJob(){
 function jobWord(){const sel=[...document.querySelectorAll('#jAssign input:checked')].map(i=>i.value);const allOffice=sel.length&&sel.every(id=>(D.emps.find(e=>e.id===id)||{}).role==='office');const task=allOffice||me().role==='office';
   document.getElementById('jobTitle').textContent=t(task?'New task':'New job');document.getElementById('jSiteLab').textContent=t(task?'Related to (optional)':'Job site');const sb=document.querySelector('#m-job button.btn:not(.sec2)');if(sb)sb.textContent=t(task?'Send task':'Send job');}
 let _autoMgr=null;function siteAuto(){const s=D.sites.find(x=>x.id===document.getElementById('jSite').value);if(_autoMgr){const b0=document.querySelector(`#jAssign input[value="${_autoMgr}"]`);if(b0&&b0.checked&&[...document.querySelectorAll('#jAssign input:checked')].length===1){b0.checked=false;try{jobWord();}catch(e){}}_autoMgr=null;}if(!s)return;const box=document.querySelector(`#jAssign input[value="${mgrIds(s)[0]||''}"]`);if(me().role==='owner'&&box&&![...document.querySelectorAll('#jAssign input:checked')].length){box.checked=true;_autoMgr=s.manager;}}
-function saveJob(){
+async function saveJob(){if(saveJob.busy)return;const d0=fmtClean(document.getElementById('jDesc').value);let tr='';if(d0){saveJob.busy=true;try{tr=await trReal(d0,lang());}finally{saveJob.busy=false;}}saveJob0(tr);}
+function saveJob0(_tr){
   const to=[...document.querySelectorAll('#jAssign input:checked')].map(i=>i.value),site=document.getElementById('jSite').value,desc=fmtClean(document.getElementById('jDesc').value),due=document.getElementById('jDue').value;
   if(!to.length){toast(t('Pick at least one person'));return;}if(recM){toast('🎙 '+t('Finish the recording first'));return;}if(!desc&&!jMedia.length){toast(t('Describe the job')+' — '+t('or send a voice note'));return;}
-  const mdesc=desc||(jMedia.some(x=>x.kind==='audio')?'🎙 '+t('Voice note'):'🎥 '+t('Video'));D.jobs.unshift({id:nid('j'),ts:Date.now(),to,from:me().id,...(window._bNewCol&&to.includes(me().id)?{['col_'+me().id]:window._bNewCol}:{}),site,desc:mdesc,descLang:lang(),descTr:desc?autoTranslate(desc,lang()):'',due,status:'open',photo:false,pri:document.getElementById('jPri').classList.contains('on'),media:jMedia.slice()});jMedia=[];
+  const mdesc=desc||(jMedia.some(x=>x.kind==='audio')?'🎙 '+t('Voice note'):'🎥 '+t('Video'));D.jobs.unshift({id:nid('j'),ts:Date.now(),to,from:me().id,...(window._bNewCol&&to.includes(me().id)?{['col_'+me().id]:window._bNewCol}:{}),site,desc:mdesc,descLang:lang(),descTr:desc?(_tr||autoTranslate(desc,lang())):'',due,status:'open',photo:false,pri:document.getElementById('jPri').classList.contains('on'),media:jMedia.slice()});jMedia=[];
   const nj=D.jobs[0];window._bNewCol=null;assignPush(nj.to.filter(x=>x!==me().id),()=>((nj.pri?'🔴 '+t('PRIORITY')+' — ':'')+t(nj.to.every(id=>(D.emps.find(e=>e.id===id)||{}).role==='office')?'New task from':'New job from')+' '+nameOf(me().id)+': '+(nj.site?siteName(nj.site)+' — ':'')+nj.desc.slice(0,60)),nj.pri?'pri':'info',{job:nj.id});
   save();hide('m-job');renderJobs();
   const wasPri=document.getElementById('jPri').classList.contains('on');toast((wasPri?'🔴 '+t('PRIORITY')+' — ':'✓ ')+t(to.every(id=>(D.emps.find(e=>e.id===id)||{}).role==='office')?'Task sent to':'Job sent to')+' '+to.map(nameOf).join(' + ')+'. '+t(wasPri?'They get a notification now and every hour until done.':'They get a notification now.'));
@@ -1675,7 +1676,7 @@ function openTaskEdit(id){const j=D.jobs.find(x=>x.id===id);const m=me();if(!can
     +'<label style="margin-top:10px;display:flex;align-items:center;gap:8px"><input type="checkbox" id="tePri" style="width:auto"'+(j.pri?' checked':'')+'> 🔴 '+t('Priority')+'</label>';
   ask('✏️ '+t('Edit task'),body,()=>{const k=D.jobs.find(x=>x.id===id);if(!k)return;const site=document.getElementById('teSite').value,desc=fmtClean(document.getElementById('teDesc').value),due=document.getElementById('teDue').value,pri=document.getElementById('tePri').checked;
     if(!desc&&!(k.media||[]).length){toast(t('Describe the job'));return;}
-    k.site=site;if(desc&&desc!==k.desc){k.desc=desc;k.descLang=lang();k.descTr=autoTranslate(desc,lang());}k.due=due;k.pri=pri;k.editedBy=me().id;k.editedAt=Date.now();
+    k.site=site;if(desc&&desc!==k.desc){k.desc=desc;k.descLang=lang();k.descTr=autoTranslate(desc,lang());trReal(desc,lang()).then(x=>{if(x&&k.desc===desc&&x!==k.descTr){k.descTr=x;save();}}).catch(()=>{});}k.due=due;k.pri=pri;k.editedBy=me().id;k.editedAt=Date.now();
     save();renderJobs();toast('✓ '+t('Task updated'),'green');if(jdOpen===id)openJobDetail(id);},t('Save'));
   setTimeout(()=>{const sb=document.getElementById('askOk');if(sb)sb.classList.add('teSave');},0);}
 function openJobDetail(id){const j=D.jobs.find(x=>x.id===id);if(!j)return;const m=me();markChatRead(j);markSeen([j.id]);const canMove=j.status!=='done'&&(m.role==='owner'||m.role==='manager'||m.all||j.from===m.id||has(j,m.id)||has(j,m.crew));
@@ -1796,6 +1797,7 @@ function editSlot(cid,k){if(!schedCanEdit())return;schedCrew=cid;openSlot(k);}
 function renderTodayBoard(){
   {const m0=me();if(m0.role!=='worker'){renderDayBoard();return;}}renderGoHomeIn('goHomeBox2');
   const m=me();const el=document.getElementById('todayBoard');
+  if(m.role==='worker'&&window.P23&&P23.myDay){try{el.innerHTML=[0,1].map(off=>P23.myDay(m,off)).join('');return;}catch(e){console.warn(e);}}
   if(m.role==='worker'){const days=[0,1].map(off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);const k=dkey(d);const sl=mySchedDay(m,k);return '<div class="card" style="padding:11px 13px;'+(sl?'':'opacity:.65')+'"><div style="font-size:11px;color:var(--g4);text-transform:uppercase">'+(off?t('Tomorrow'):t('Today'))+' · '+t(DN[d.getDay()])+' '+d.toLocaleDateString(LOC(),{month:'short',day:'numeric'})+'</div>'+(sl?'<b style="font-size:16px;color:var(--blue)">📍 '+esc(siteName(sl.site))+'</b><div style="font-size:13px;color:var(--g4)">'+esc(sl.time)+(sl.note?' · '+noteLines(sl.note):'')+'</div>':'<span style="color:var(--g3)">'+t('No job scheduled')+'</span>')+'</div>';}).join('');el.innerHTML=days;return;}
   const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+boardDay);const k=dkey(d);
   const isT=boardDay===0;
@@ -1880,7 +1882,12 @@ function fMin(x){if(x==null)return '';const h=Math.floor(x/60),mi=x%60,ap=h>=12?
 function min2hhmm(x){return x==null?'':String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');}
 function hhmm2min(v){if(!v)return null;const p=String(v).split(':').map(Number);return p[0]*60+(p[1]||0);}
 // raw day row -> one-off/legacy assignments (no rules)
-function rawDayAsgs(key){const r=D.sched[key];if(!r)return [];if(Array.isArray(r.assignments))return r.assignments.filter(a=>a&&a.site).map(a=>Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start==null?null:a.start,end:a.end==null?null:a.end,note:a.note||''},a.home?{home:true}:{},a.open?{open:true}:{},a.ret?{ret:a.ret}:{}));if(r.site)return [{id:'legacy',site:r.site,start:pMin(r.time),end:null,note:r.note||'',legacy:true}];return [];}
+// Baruch 12/1: a crew's jobs for the day are a list in order — a job always ends when the next one starts (a job saved with no
+// end, or an end after the next start, used to run over the rest of the day and raise a false conflict)
+function seqEnds(L){const S=(L||[]).slice().sort((a,b)=>(a.start==null?1e9:a.start)-(b.start==null?1e9:b.start));
+  for(let i=0;i<S.length-1;i++){const a=S[i],n=S[i+1];if(a.start!=null&&n.start!=null&&n.start>a.start&&n.site!==a.site&&(a.end==null||a.end>n.start))S[i]=Object.assign({},a,{end:n.start});}return S;}
+function rawDayAsgs(key){return seqEnds(rawDayAsgs0(key));}
+function rawDayAsgs0(key){const r=D.sched[key];if(!r)return [];if(Array.isArray(r.assignments))return r.assignments.filter(a=>a&&a.site).map(a=>Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start==null?null:a.start,end:a.end==null?null:a.end,note:a.note||''},a.home?{home:true}:{},a.open?{open:true}:{},a.ret?{ret:a.ret}:{},a.seq?{seq:true}:{},a.timed?{timed:true}:{},a.until?{until:true}:{},a.remind?{remind:true}:{},a.with?{with:a.with}:{},a.noteTr?{noteTr:a.noteTr,noteLang:a.noteLang||''}:{}));if(r.site)return [{id:'legacy',site:r.site,start:pMin(r.time),end:null,note:r.note||'',legacy:true}];return [];}
 // ── ongoing "until reassigned" rule: ONE per crew, key "ONG:<crewId>" ──
 function crewWorkday(crewId){const c=D.crews.find(x=>x.id===crewId);const d=c&&c.day;return {start:(d&&d.start!=null)?d.start:480,end:(d&&d.end!=null)?d.end:1110,workdays:(d&&d.workdays)||[1,2,3,4,5]};}
 function rulesForCrew(crewId){const pre='ONG:'+crewId+':';return Object.keys(D.sched).filter(k=>k.slice(0,pre.length)===pre).map(k=>Object.assign({ruleId:k.slice(pre.length)},D.sched[k])).filter(r=>r&&r.site);}
@@ -1897,8 +1904,8 @@ function effectiveAsgs(crewId,date){const key=crewId+'|'+date;const row=D.sched[
   let out=[];
   if(ruleActiveOn(rule,date)&&!((row&&row.cancel)||[]).includes('ONG')){const rep=((row&&row.replace)||{})['ONG'];
     out.push(rep?{id:'ong',site:rep.site,start:rep.start,end:rep.end,note:rep.note||'',exception:true}:{id:'ong',site:rule.site,start:rule.start,end:rule.end,note:rule.note||'',ongoing:true});}
-  if(row&&Array.isArray(row.assignments))row.assignments.filter(a=>a&&a.site).forEach(a=>out.push(Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start==null?null:a.start,end:a.end==null?null:a.end,note:a.note||'',oneoff:true},a.home?{home:true}:{})));
-  return out.sort((a,b)=>(a.start==null?1e9:a.start)-(b.start==null?1e9:b.start));}
+  if(row&&Array.isArray(row.assignments))row.assignments.filter(a=>a&&a.site).forEach(a=>out.push(Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start==null?null:a.start,end:a.end==null?null:a.end,note:a.note||'',oneoff:true},a.home?{home:true}:{},a.seq?{seq:true}:{},a.timed?{timed:true}:{},a.until?{until:true}:{},a.remind?{remind:true}:{},a.with?{with:a.with}:{},a.noteTr?{noteTr:a.noteTr,noteLang:a.noteLang||''}:{})));
+  return seqEnds(out);}
 // slotAsgs delegates crew|date keys to the composed view so every renderer/conflict check sees recurring days.
 function slotAsgs(key){const i=key.lastIndexOf('|');if(i>0){const crew=key.slice(0,i),date=key.slice(i+1);if(/^\d{4}-\d{2}-\d{2}$/.test(date)&&D.crews.some(c=>c.id===crew))return effectiveAsgs(crew,date);}return rawDayAsgs(key);}
 // O1: a crew's real job for a day — the one-day booking, else the ongoing job (read only; for screens and checks)
@@ -1913,11 +1920,11 @@ function schedDay(key){const r=D.sched[key];if(r&&!(r.cancel||r.replace||r.patch
     try{const i=key.lastIndexOf('|');const crew=key.slice(0,i),date=key.slice(i+1);if(!D.crews.some(c=>c.id===crew))return null;
       const ids=new Set(crewMembers(crew).map(e=>e.id));const L=loansForDay(date).filter(x=>ids.has(x.emp)).map(x=>x.a);if(!L.length)return null;
       const P=schedPick(L,key);const f=P.f;const sites=[...new Set(L.map(x=>x.site))];return {site:f.site,time:fMin(f.start),note:'',assignments:L,split:true,splitSites:sites,prev:null};}catch(e){return null;}}
-  const P=schedPick(a,key);const f=P.f;return {site:f.site,time:fMin(f.start),note:f.note||'',assignments:a,ongoing:!!f.ongoing,prev:P.prev};}
+  const P=schedPick(a,key);const f=P.f;return {site:f.site,time:fMin(f.start),note:noteT(f),assignments:a,ongoing:!!f.ongoing,prev:P.prev};}
 function slotHasAny(key){return slotAsgs(key).length>0;}
 // Baruch 11/18: ONE man's job for a day — his own move (booked with "Pick people") wins over his crew's job; today = where he should be now
 function mySchedDay(m,k){if(!m)return null;let L=[];try{L=empTimeline(m.id,k).filter(a=>a&&a.site);}catch(e){}
-  if(!L.length){const r=m.crew?schedDay(m.crew+'|'+k):null;return r&&!r.split?r:null;}const P=schedPick(L,'x|'+k);const f=P.f;return {site:f.site,time:fMin(f.start),note:f.note||'',prev:P.prev,loan:f.src==='loan'};}
+  if(!L.length){const r=m.crew?schedDay(m.crew+'|'+k):null;return r&&!r.split?r:null;}const P=schedPick(L,'x|'+k);const f=P.f;return {site:f.site,time:fMin(f.start),note:noteT(f),prev:P.prev,loan:f.src==='loan'};}
 // remaining minutes in a crew's configurable workday after its booked assignments for a date
 function remainingMin(crewId,date){const wd=crewWorkday(crewId);const a=slotAsgs(crewId+'|'+date).filter(x=>x.start!=null);let cov=0;if(a.length){const s=a.map(x=>[x.start,x.end==null?wd.end:x.end]).sort((p,q)=>p[0]-q[0]);let cs=s[0][0],ce=s[0][1];for(let i=1;i<s.length;i++){if(s[i][0]<=ce)ce=Math.max(ce,s[i][1]);else{cov+=ce-cs;cs=s[i][0];ce=s[i][1];}}cov+=ce-cs;}return Math.max(0,(wd.end-wd.start)-cov);}
 function slotAsgLabel(a,k){let e=a.end;if(e==null&&k&&a.start!=null)e=new Date(k+'T12:00').getDay()===5?795:1140;return fMin(a.start)+(e!=null&&e>a.start?'–'+fMin(e):'');}
@@ -1925,7 +1932,7 @@ function crewStatus(crewId,date){const a=slotAsgs(crewId+'|'+date);if(!a.length)
 const STATUS_LABEL={free:'Available',partial:'Partially booked',full:'Fully booked'};
 // ── temporary individual moves (loans). key = "L:<empId>|<date>" ──
 function loanKey(empId,date){return 'L:'+empId+'|'+date;}
-function loansForDay(date){const out=[];Object.keys(D.sched).forEach(key=>{if(key.slice(0,2)!=='L:')return;const rest=key.slice(2);const i=rest.lastIndexOf('|');if(i<0||rest.slice(i+1)!==date)return;const empId=rest.slice(0,i);const r=D.sched[key];((r&&r.assignments)||[]).forEach(a=>{if(a&&a.site)out.push({emp:empId,a:Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''},a.home?{home:true}:{},a.open?{open:true}:{},a.ret?{ret:a.ret}:{})});});});return out;}
+function loansForDay(date){const out=[];Object.keys(D.sched).forEach(key=>{if(key.slice(0,2)!=='L:')return;const rest=key.slice(2);const i=rest.lastIndexOf('|');if(i<0||rest.slice(i+1)!==date)return;const empId=rest.slice(0,i);const r=D.sched[key];((r&&r.assignments)||[]).forEach(a=>{if(a&&a.site)out.push({emp:empId,a:Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''},a.home?{home:true}:{},a.open?{open:true}:{},a.ret?{ret:a.ret}:{},a.seq?{seq:true}:{},a.timed?{timed:true}:{},a.until?{until:true}:{},a.remind?{remind:true}:{},a.with?{with:a.with}:{},a.noteTr?{noteTr:a.noteTr,noteLang:a.noteLang||''}:{},a.own?{own:true}:{})});});});return out;}
 function loansFor(empId,date){return loansForDay(date).filter(x=>x.emp===empId).map(x=>x.a);}
 // ── conflict detection (time overlaps) ──
 function asgOverlap(a,b){const ae=a.end==null?WDAY_END:a.end,be=b.end==null?WDAY_END:b.end;return a.start!=null&&b.start!=null&&a.start<be&&b.start<ae;}
@@ -2595,9 +2602,7 @@ function renderGoHomeIn(boxId){const m=me();const box=document.getElementById(bo
   const up=()=>{if(startX===null||fired)return;startX=null;if(cur>=max*0.85){fired=true;knob.style.left=(4+max)+'px';sl.classList.add('done');lbl.textContent='✓ '+t('Sent')+' — '+tg.map(id=>nameOf(id).split(' ')[0]).join(', ');try{navigator.vibrate&&navigator.vibrate(200);}catch(e){}tg.forEach(id=>goHome(id,true));toast('🏠 '+t('Go-home sent to')+' '+tg.length,'green');setTimeout(()=>{renderPunch();renderGoHome();},1500);}else{knob.style.transition='left .15s';cur=0;knob.style.left='4px';}};
   knob.addEventListener('touchstart',down,{passive:true});knob.addEventListener('mousedown',down);document.addEventListener('touchmove',move,{passive:false});document.addEventListener('mousemove',move);document.addEventListener('touchend',up);document.addEventListener('mouseup',up);}
 function goHome(who,quiet){buzz([40,40,80]);D.goHomeLog.push({who,by:me().id,ts:Date.now()});const p=D.punches.find(x=>x.who===who&&!x.out);if(!p){save();pushTo([who],()=>('🏠 '+t('Pack up — go home in 15 minutes. Punch out when you leave.')));return;}p.goHome=Date.now();save();if(!quiet)renderPunch();pushTo([who],()=>('🏠 '+t('Pack up — go home in 15 minutes. Punch out when you leave.')));if(false)notify('📢 '+nameOf(who)+': Pack up — go home in 15 minutes. Punch out when you leave.');
-  const nag=()=>{const q=D.punches.find(x=>x===p);if(!q||q.out)return;try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400]);}catch(e){}
-    notify('⚠ '+nameOf(who)+' — you were told to go home 15+ min ago and you\'re still punched in. Punch out now.');setTimeout(nag,60*1000);};
-  setTimeout(nag,15*60*1000);
+  // Baruch 11/29: the "you were told to go home" reminder belongs on the MAN's phone (not the phone that pressed Send home) and repeats every 15 minutes, not every minute — see ghNag below
 }
 function notify(msg){try{if('Notification'in window&&Notification.permission==='granted')new Notification('Electrix USA',{body:msg});}catch(e){}toast(msg,'red');}
 function simLeave(){onLeave();}
@@ -3383,6 +3388,12 @@ const ES={"Password needs at least 8 characters":"La contraseña necesita al men
 const GL=[["fix","arreglar"],["finish","terminar"],["install","instalar"],["connect","conectar"],["check","revisar"],["replace","cambiar"],["bring","traer"],["pull","jalar"],["wire","cablear"],["main panel","panel principal"],["panel","panel"],["lights","luces"],["light","luz"],["hallway","pasillo"],["kitchen","cocina"],["bathroom","baño"],["bedroom","cuarto"],["basement","sótano"],["outlet","enchufe"],["outlets","enchufes"],["switch","interruptor"],["breaker","breaker"],["downstairs","abajo"],["upstairs","arriba"],["tomorrow","mañana"],["today","hoy"],["morning","por la mañana"],["and","y"],["the","el"],["in","en"],["on","en"],["at","en"],["all","todos"],["new","nuevo"],["old","viejo"],["inspection","inspección"],["material","material"],["pick up","recoger"],["call","llamar"],["before","antes"],["after","después"]];
 function autoTranslate(text,from){let out=text;const pairs=from==='es'?GL.map(([e,s])=>[s,e]):GL;pairs.sort((a,b)=>b[0].length-a[0].length).forEach(([a,b])=>{out=out.replace(new RegExp('\\b'+a.replace(/[.*+?^$()|[\]\\]/g,'\\$&')+'\\b','gi'),m=>m[0]===m[0].toUpperCase()?b.charAt(0).toUpperCase()+b.slice(1):b);});return out;}
 function jobText(j){if(!j.descLang||j.descLang===lang())return j.desc;return j.descTr||j.desc;}
+// Baruch 12/1: whatever is written in English reaches the men in Spanish (and the other way). A real translation through the
+// app's own AI; if that is not reachable in a few seconds, the old word list is used so nothing waits.
+async function trReal(text,from){const fb=autoTranslate(text,from);try{if(!text||!String(text).trim()||!(window.claude&&window.claude.use))return fb;const ai=await window.claude.use('sample');if(!ai)return fb;
+  const to=from==='es'?'English':'Spanish';const p='Translate this short instruction for an electrical crew into '+to+(to==='Spanish'?' (Latin American, plain words, the way a foreman talks)':'')+'. Keep addresses, names, numbers and measurements exactly as they are. Reply with the translation only, no quotes.\n\n'+text;
+  const r=await Promise.race([ai(p,{modelTier:'quick'}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('slow')),4500))]);const out=String((r&&r.text)||'').trim();return out&&out.length<String(text).length*4+60?out:fb;}catch(e){return fb;}}
+function noteT(a){if(!a)return '';return a.noteLang&&a.noteLang!==lang()&&a.noteTr?a.noteTr:(a.note||'');}
 function lang(){if(window.__LANG)return window.__LANG;const m=me();return (m&&m.lang)||'en';}
 // build a text as it reads for someone else (their language, their date format)
 function inLang(l,fn){const o=window.__LANG;window.__LANG=l||'en';try{return String(fn());}finally{window.__LANG=o;}}
@@ -5571,6 +5582,8 @@ function curPage(){const p=document.querySelector('.pg.on');return p?p.id.slice(
 function renderPage(n){if(!PAGE_R[n])return;_dirty.delete(n);try{PAGE_R[n]();}catch(e){console.warn('render '+n,e);}}
 function renderAll(){try{setTimeout(markGot,0);}catch(e){}try{document.activeElement&&document.activeElement.tagName!=='BODY'&&document.activeElement.id!=='dashSiteSearch'&&document.activeElement.id!=='attSearch'&&document.activeElement.blur();}catch(e){}applyLang();renderBell();applyTabs();renderRoleSel();renderMyList();try{renderTravel();}catch(e){}renderMsgBadge();
   const cur=curPage();Object.keys(PAGE_R).forEach(n=>{if(n!==cur)_dirty.add(n);});if(cur==='home'||cur==='msg'||PAGE_R[cur])renderPage(cur);}
+ES['You were told to go home 15+ min ago and you\'re still punched in. Punch out now.']='Le dijeron que se fuera a casa hace más de 15 min y sigue con el reloj puesto. Marque salida ahora.';
+setInterval(()=>{try{const m=me();if(!m||!m.id)return;const p=D.punches.find(x=>x.who===m.id&&!x.out&&x.goHome);if(!p)return;const now=Date.now();if(now-p.goHome<15*60*1000||now-p.goHome>4*3600*1000)return;if(now-(window._ghNag||0)<15*60*1000)return;window._ghNag=now;try{navigator.vibrate&&navigator.vibrate([400,200,400]);}catch(e){}notify('⚠ '+t('You were told to go home 15+ min ago and you\'re still punched in. Punch out now.'));}catch(e){window.EXreport&&window.EXreport(e,'ghnag')}},60*1000);
 setInterval(()=>{const m=me();const mine=D.jobs.filter(j=>j.pri&&j.status!=='done'&&(has(j,m.id)||has(j,m.crew)));if(mine.length)notify('🔴 '+t('PRIORITY')+' ('+mine.length+'): '+mine.map(j=>jobText(j).slice(0,40)).join(' · ')+' — '+t('please complete'));},60*60*1000);
 async function exOfferFaceId(){try{if(localStorage.getItem('ex_faceid_asked')||EX_lockOn()||!(await EX_lockAvailable()))return;localStorage.setItem('ex_faceid_asked','1');}catch(e){return;}
   askConfirm(t('Use Face ID to open the app? You will be asked every time you open it.'),async()=>{const ok=await EX_lockEnroll();toast(ok?'🔒 '+t('Face ID is on'):t('Face ID could not be set up on this phone.'));},t('Yes, use Face ID'));}
@@ -5787,7 +5800,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vh49c1111"></script><script src="p4.js?vh49c1111"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vh125c1122"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vh57c1112"></script><script src="p11.js?vh49c1111"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vh63c1112"></script><script src="p14.js?vh135c1124"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vh124c1122"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vh139c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vh139c1129"></script><script src="p24.js?vh143c1201"></script><script src="p26.js?vh139c1129"></script><script src="p27.js?vh131c1123"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
+<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vh49c1111"></script><script src="p4.js?vh49c1111"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vh144c1201"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh144c1201"></script><script src="p10.js?vh57c1112"></script><script src="p11.js?vh49c1111"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vh63c1112"></script><script src="p14.js?vh135c1124"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vh124c1122"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vh144c1201"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vh144c1201"></script><script src="p24.js?vh144c1201"></script><script src="p26.js?vh144c1201"></script><script src="p27.js?vh131c1123"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
@@ -5805,6 +5818,7 @@ function ptOwners(){const m=me();return m&&ptAvail()?[m.id]:[];}
 let PT_PEOPLE=null,PT_PEOPLE_T=0;
 function ptPeople(){const m=me();if(!m||m.role!=='owner')return [];if((!PT_PEOPLE||Date.now()-PT_PEOPLE_T>600000)&&window.EX_sb&&navigator.onLine&&!ptPeople.busy){ptPeople.busy=true;window.EX_sb.rpc('trello_people').then(r=>{PT_PEOPLE=((r&&r.data)||[]).map(x=>x.emp).filter(Boolean);PT_PEOPLE_T=Date.now();}).catch(()=>{}).finally(()=>{ptPeople.busy=false;});}return PT_PEOPLE||[];}
 function ptGet(id){return (D.ptask||[]).find(x=>x&&x.id===id);}
+function ptLastSync(o){const a=ptGet('ptsync_'+o),b=ptGet('ptmeta_'+o);return Math.max(+(a&&a.syncedAt)||0,+(b&&b.syncedAt)||0);}
 function ptYmd(d){const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');}
 // billing cards and the Stock list (quotes for stock) are every-day work, not priority
 function ptEvery(x,cfg){return (cfg&&x.board===cfg.main&&/^\s*stock\s*$/i.test(x.listName||''))||(x.labels||[]).some(l=>/bill/i.test(l))||/\bbilling\b/i.test(x.t||'')||(/bill/i.test(x.boardName||'')&&!ptIsMirror(x));}
@@ -5867,7 +5881,7 @@ function renderPT(){const m=me();const own=ptOwners();if(!ptWho||!own.includes(p
   const chipsW=own.length>1||ptWho!==m.id?own.map(o=>'<div class="chip '+(o===ptWho?'on':'')+'" onclick="ptWho=\''+jsq(o)+'\';ptEdit=null;ptAdding=false;ptDayOpen=null;renderTrello()">'+esc(o===m.id?t('Mine'):nameOf(o).split(' ')[0])+'</div>').join(''):'';
   const chipsV=cfg?'<div class="chip '+(ptView==='job'?'on':'')+'" id="ptVJob" onclick="ptView=\'job\';renderTrello()">🗂 '+t('By job')+'</div><div class="chip '+(ptView==='day'?'on':'')+'" id="ptVDay" onclick="ptView=\'day\';renderTrello()">📅 '+t('By day')+'</div>':'';
   document.getElementById('ptChips').innerHTML=chipsW+chipsV;
-  let h=(ptRO()?'<div class="note ptro" style="margin-bottom:8px;border-color:var(--blue-mid)">👁 '+esc(t('Looking at')+' '+nameOf(ptWho).split(' ')[0]+"'s Trello — "+t('read-only, nothing can be changed'))+'</div>':'')+'<div class="note" style="margin-bottom:8px">📋 '+(mine?t('Your own Trello — only you see this.'):esc(nameOf(ptWho))+': '+t('their own Trello — only they and the owner see this.'))+' '+t('Last synced')+' '+(meta.syncedAt?when(meta.syncedAt):'—')+(mine?' <button class="bs" id="ptSyncBtn" onclick="ptSync(true)">↻ '+t('Sync now')+'</button>':'')+'</div>';
+  let h=(ptRO()?'<div class="note ptro" style="margin-bottom:8px;border-color:var(--blue-mid)">👁 '+esc(t('Looking at')+' '+nameOf(ptWho).split(' ')[0]+"'s Trello — "+t('read-only, nothing can be changed'))+'</div>':'')+'<div class="note" style="margin-bottom:8px">📋 '+(mine?t('Your own Trello — only you see this.'):esc(nameOf(ptWho))+': '+t('their own Trello — only they and the owner see this.'))+' '+t('Last synced')+' '+(ptLastSync(ptWho)?when(ptLastSync(ptWho)):'—')+(mine?' <button class="bs" id="ptSyncBtn" onclick="ptSync(true)">↻ '+t('Sync now')+'</button>':'')+'</div>';
   const boards=cfg?allB.filter(b=>b.id===cfg.main):allB;
   if(mine&&boards.some(b=>(b.lists||[]).length)){h+='<button class="btn" id="ptAddBtn" style="margin-bottom:8px" onclick="ptAdding=!ptAdding;renderTrello()">+ '+t('Add to my Trello')+'</button>';
     if(ptAdding)h+='<div class="card" style="padding:10px 12px;margin-bottom:10px"><select id="ptList" style="margin-bottom:6px">'+boards.map(b=>'<optgroup label="'+esc(b.name)+'">'+(b.lists||[]).map(l=>'<option value="'+esc(b.id+'|'+l.id)+'"'+(ptAddList===b.id+'|'+l.id?' selected':'')+'>'+esc(l.name)+'</option>').join('')+'</optgroup>').join('')+'</select><input id="ptNewT" placeholder="'+t('Task')+'" style="margin-bottom:6px"><textarea id="ptNewD" rows="3" placeholder="'+t('Notes (optional)')+'"></textarea><button class="btn" style="margin-top:6px" onclick="ptAdd()">'+t('Add')+'</button></div>';}

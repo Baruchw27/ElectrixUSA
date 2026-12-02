@@ -150,7 +150,10 @@ html[data-theme=dark] .p9fh .dir{background:#fff;color:#000}
 const st=document.createElement('style');st.id='p9field';st.textContent=fcss;document.body.appendChild(st);
 const day0=off=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);return d;};
 // their "calendar": today + tomorrow — job, hours, meetings, tasks (no inspections, no week view)
-function myDays(m){const el=document.getElementById('todayBoard');if(!el)return;const fmt=at=>new Date(at).toLocaleTimeString(LOC(),{hour:'numeric',minute:'2-digit'});
+function myDays(m){const el=document.getElementById('todayBoard');if(!el)return;
+  // Baruch 12/1: the man sees his day as the same list the office sees — in order, notes in his language, no made-up times
+  if(window.P23&&P23.myDay){try{el.innerHTML=[0,1].map(off=>P23.myDay(m,off)).join('');return;}catch(e){console.warn(e);}}
+  const fmt=at=>new Date(at).toLocaleTimeString(LOC(),{hour:'numeric',minute:'2-digit'});
   el.innerHTML=[0,1].map(off=>{const d=day0(off);const k=dkey(d);const sl=typeof mySchedDay==='function'?mySchedDay(m,k):(m.crew?schedDay(m.crew+'|'+k):null);const s=sl&&(D.sites||[]).find(x=>x.id===sl.site);const c=(D.crews||[]).find(x=>x.id===m.crew);
     let meets=[];try{meets=(D.meets||[]).filter(x=>inMeet(x,m.id)&&new Date(x.at).toDateString()===d.toDateString()).sort((a,b)=>a.at-b.at);}catch(e){}
     let tasks=[];try{const end=d.getTime()+86400000;tasks=visibleJobs().filter(j=>j.status!=='done').filter(j=>{const due=gpDue(j);return due!==null&&(off===0?due<end:(due>=d.getTime()&&due<end));});}catch(e){}
