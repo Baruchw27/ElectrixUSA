@@ -631,6 +631,8 @@ const handle = async (req: Request): Promise<Response> => {
       for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
     const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
     const codeOfSite: Record<string, string> = {};
+    // a job's own Fingercheck code (data.fcCode, same in both companies) wins over a code guessed from old time cards
+    for (const s of srows || []) if (s.data?.fcCode) codeOfSite[s.id] = String(s.data.fcCode);
     for (const c of cos) for (const x of rows[c]) if (x.JobPunch) { const sid = siteOfDesc(x.JobDescriptionPunch || ""); if (sid && !codeOfSite[sid]) codeOfSite[sid] = String(x.JobPunch); }
     for (const p of P) if (p.site && p.fcJobCode && !codeOfSite[p.site]) codeOfSite[p.site] = String(p.fcJobCode);
     const nyIso = (ms: number) => { const f = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms));
@@ -735,6 +737,7 @@ const handle = async (req: Request): Promise<Response> => {
       for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
     const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
     const byIn: Record<string, any> = {}; const codeOfSite: Record<string, string> = {};
+    for (const s of srows || []) if (s.data?.fcCode) codeOfSite[s.id] = String(s.data.fcCode);
     for (const c of cos) for (const x of rows[c]) { if (x.InPunchID) byIn[String(x.InPunchID)] = { ...x, _co: c };
       if (x.JobPunch) { const sid = siteOfDesc(x.JobDescriptionPunch || ""); if (sid && !codeOfSite[sid]) codeOfSite[sid] = String(x.JobPunch); } }
     for (const p of P) if (p.site && p.fcJobCode && !codeOfSite[p.site]) codeOfSite[p.site] = String(p.fcJobCode);
