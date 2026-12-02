@@ -265,6 +265,10 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
   // first report (no 5 minutes, no second report). Only a job we did not send him to still needs the proof.
   let schedSet: Set<string> | null = null, switched = false;
   const onSched = async (sid: string) => { if (!open) return false; if (!schedSet) schedSet = await schedSites(adm, emp, user, dkey(at)); return schedSet.has(sid); };
+  // Baruch 12/2 (Melvin, 7 Hastings): a job on his schedule today always counts for the tracker, even when the job is marked
+  // done (or lost) — the men go back for touch-ups and inspections. Only jobs NOT on his schedule are skipped when finished.
+  let useJob = (J: any, _id: string) => inApp(J);
+  if (msg._type === "location" && msg.lat != null) { try { schedSet = await schedSites(adm, emp, user, dkey(at)); const ss0 = schedSet; useJob = (J: any, id: string) => inApp(J) || (!!J && ss0.has(id)); } catch (_) { /* falls back to open jobs only */ } }
   const switchNow = async (sid: string, lat: number | null, lng: number | null) => {
     await adm.rpc("ot_pend", { p_who: user, p_site: "*", p_at: null, p_lat: null, p_lng: null });
     const r = await arrived(adm, user, sid, at, lat, lng, now); return r ? r + " (on his schedule)" : "";
@@ -317,7 +321,7 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
     const atOpen = !!(S && S.lat != null && distM(+msg.lat, +msg.lon, +S.lat, +S.lng) <= S.rad + slack);
     if (!atOpen) {
       let best: string | null = null, bestD = Infinity;
-      for (const id in site) { const J = site[id]; if (J.lat == null || J.lng == null || !inApp(J)) continue;
+      for (const id in site) { const J = site[id]; if (J.lat == null || J.lng == null || !useJob(J, id)) continue;
         const dm = distM(+msg.lat, +msg.lon, +J.lat, +J.lng); if (dm <= radM(J) + slack && dm < bestD) { best = id; bestD = dm; } }
       if (best && open && open.d.site !== best && Number(open.d.in) < at && await onSched(best)) {
         // Baruch 11/18 (7): a job on his schedule today → switch on this first report
@@ -360,7 +364,7 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
     try {
       const la = +msg.lat, lo = +msg.lon; const P = open ? placeOf(open.d, site) : null;
       let nb: string | null = null, nd = Infinity;
-      for (const id in site) { const J = site[id]; if (J.lat == null || J.lng == null || !inApp(J)) continue; const dm = distM(la, lo, +J.lat, +J.lng); if (dm < nd) { nd = dm; nb = id; } }
+      for (const id in site) { const J = site[id]; if (J.lat == null || J.lng == null || !useJob(J, id)) continue; const dm = distM(la, lo, +J.lat, +J.lng); if (dm < nd) { nd = dm; nb = id; } }
       await adm.rpc("ot_read", { p_who: user, p_at: at, p_acc: Number.isFinite(Number(msg.acc)) ? Math.round(Number(msg.acc)) : null,
         p_open: open ? (open.d.site || "nj_" + open.id) : null, p_open_m: P && P.lat != null ? Math.round(distM(la, lo, +P.lat, +P.lng)) : null, p_open_fence: P ? Math.round(P.rad) : null,
         p_near: nb, p_near_m: nb ? Math.round(nd) : null, p_note: (note || (kind ? kind : "no change")).slice(0, 200) });
@@ -372,12 +376,13 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
   if (open && open.d.site) want.push(open.d.site);
   // today's schedule — the day booking, the crew's ongoing job and jobs he alone was sent to (Baruch 11/18)
   const ss = schedSet as Set<string> | null;
-  for (const sid of (ss && dkey(at) === dkey(now) ? ss : await schedSites(adm, emp, user, dkey(now)))) want.push(sid);
+  const schedNow = new Set<string>();
+  for (const sid of (ss && dkey(at) === dkey(now) ? ss : await schedSites(adm, emp, user, dkey(now)))) { want.push(sid); schedNow.add(sid); }
   const { data: rec } = await adm.from("records").select("data").eq("coll", "punches").eq("deleted", false).eq("data->>who", user).gte("data->>in", String(now - 21 * 86400000));
   for (const r of (rec || []).sort((a: any, b: any) => Number(b.data?.in) - Number(a.data?.in))) if (r.data?.site) want.push(r.data.site);
   // the job he is clocked in at is always watched, even when it is marked done (Baruch 11/12: 11 Canterbury was skipped)
   const onNow = open && open.d.site ? open.d.site : null;
-  const wl = [...new Set(want)].filter((id) => site[id] && site[id].lat != null && site[id].lng != null && (id === onNow || inApp(site[id]))).slice(0, 20);
+  const wl = [...new Set(want)].filter((id) => site[id] && site[id].lat != null && site[id].lng != null && (id === onNow || schedNow.has(id) || inApp(site[id]))).slice(0, 20);
   const wps: any[] = [];
   if (open && !open.d.site && open.d.newJob && open.d.newJob.lat != null)
     wps.push({ _type: "waypoint", desc: String(open.d.newJob.text || "New job").replace(/#/g, "").slice(0, 40) + " #nj_" + open.id, lat: +open.d.newJob.lat, lon: +open.d.newJob.lng, rad: 150,

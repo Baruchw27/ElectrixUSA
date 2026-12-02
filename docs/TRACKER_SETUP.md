@@ -328,3 +328,7 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
   migration; on live the sched_mark call in notify_assign is wrapped so a message problem never blocks a schedule save).
 - 12/2 (live vh146): a man's own job can be "After a job" (assignment.after = the crew job's site). His page is one list in
   the order he does it; messages say "After <job> you go to …". SQL: sql/sched_after_1202.sql (staging and live 12/2).
+- 12/2 5:15 PM (owntracks v26, Melvin at 7 Hastings): a job on the man's schedule TODAY always counts for the tracker, even
+  when the job is marked done (or lost). Before, the "skip finished jobs" check ran before the schedule check, so a scheduled
+  finished job was never seen: no switch, and his clock closed. Finished jobs NOT on his schedule are still skipped. His
+  phone also watches scheduled finished jobs. (A man with no open clock still goes through the 5-minute rule → ot_switch.)
