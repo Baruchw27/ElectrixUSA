@@ -113,7 +113,9 @@ const handle = async (req: Request): Promise<Response> => {
   const action = a.action || "status";
   // Baruch 12/2: the server may also run "hours" (read-only: the week's Fingercheck time cards next to the app's hours) so the
   // weekly payroll check can be done without anyone signed in. It still can never write anything to Fingercheck.
-  if (server && action !== "auto" && action !== "import" && action !== "hours") return json({ error: "the server may only bring hours in" }, 403);
+  // Baruch 12/2: and it may send hours (push / redo) so payroll goes in without anyone pressing a button — still only while the
+  // fc_write switch is on.
+  if (server && !["auto", "import", "hours", "push", "redo"].includes(action)) return json({ error: "the server may not do that" }, 403);
   if (server && action === "import") { a.write = "true"; a.only = undefined; }
   const co = COS.includes(a.co as any) ? a.co : "inc";
   const has = (c: string) => !!(KEY && secretOf(c));
@@ -345,7 +347,7 @@ const handle = async (req: Request): Promise<Response> => {
         for (const r of ex || []) keep[r.id] = r.data || {};
         const ins = punches.slice(i, i + 300).map((p) => p.fcInId).filter(Boolean);
         if (ins.length) { const { data: mine } = await adm.from("records").select("id,data").eq("coll", "punches").in("data->>fcInId", ins);
-          for (const r of mine || []) if (!String(r.id).startsWith("fc_")) skipIds.add("fc_" + String(r.data?.fcInId || "").replace(/[^A-Za-z0-9_.:|@-]/g, "")); }
+          for (const r of mine || []) { const k = "fc_" + String(r.data?.fcInId || "").replace(/[^A-Za-z0-9_.:|@-]/g, ""); if (String(r.id) !== k) skipIds.add(k); } }   // 12/2: also a history punch re-sent under a new Fingercheck id
       }
       const opens = punches.filter((p) => p.fcOpen);
       if (opens.length) { const lo = Math.min(...opens.map((p) => p.in)) - 1200000, hi = Math.max(...opens.map((p) => p.in)) + 1200000;
@@ -410,7 +412,24 @@ const handle = async (req: Request): Promise<Response> => {
     }
     return json(summary);
   }
+  // Baruch 12/2: the punch-in sent to Fingercheck is the time the app PAYS from — 8:00, or the booked start when the man's day was
+  // booked to start earlier (same rule as the app's Time cards) — so Fingercheck's hours are exactly the app's hours
+  const bookedMin: Record<string, number | null> = {};
+  async function loadBooked(PP: any[]) {
+    const need = new Set<string>(); for (const p of PP) if (p && p.src !== "fingercheck" && p.in) need.add(p.who + "|" + dkey(Number(p.in)));
+    const crewOf: Record<string, string> = {}; for (const e of emps || []) crewOf[e.id] = e.data?.crew || "";
+    const ids: string[] = []; for (const k of need) { const [w, d] = k.split("|"); if (crewOf[w]) ids.push(crewOf[w] + "|" + d); ids.push("L:" + w + "|" + d); }
+    const byId: Record<string, any> = {};
+    for (let i = 0; i < ids.length; i += 200) { const { data } = await adm.from("records").select("id,data").eq("coll", "sched").eq("deleted", false).in("id", ids.slice(i, i + 200)); for (const r of data || []) byId[r.id] = r.data; }
+    for (const k of need) { const [w, d] = k.split("|"); let m: number | null = null;
+      for (const id of [(crewOf[w] || "-") + "|" + d, "L:" + w + "|" + d]) { const A = byId[id] && Array.isArray(byId[id].assignments) ? byId[id].assignments : [];
+        for (const x of A) { const st = Number(x && x.start); if (x && x.site && Number.isFinite(st) && (m === null || st < m)) m = st; } }
+      bookedMin[k] = m; }
+  }
+  const payIn = (p: any) => { if (!p || p.src === "fingercheck") return Number(p.in); const d = dkey(Number(p.in)); let from = PAY_FROM_H * 60; const b = bookedMin[p.who + "|" + d];
+    if (b != null && b < from) from = b; return Math.max(Number(p.in), nyAt(d, Math.floor(from / 60), from % 60)); };
   if (action === "push") return await push();
+  if (action === "redo") return await redoDays();
   if (action === "travel") return await travelPush();
   return json({ error: "unknown action" }, 400);
 
@@ -575,6 +594,103 @@ const handle = async (req: Request): Promise<Response> => {
   }
 
   // ───────── push: hours fixed in the app → Fingercheck (preview unless send=true and the server switch is on) ─────────
+  // ───────── redo: a man's whole day put into Fingercheck again exactly as the app has it (Baruch 12/2) ─────────
+  // {redo:[{who, day}], send}. Every Fingercheck punch of that man on that day is taken out, then the app's punches go in one
+  // after the other in time order, each punch-in at the time the app pays from. Then Fingercheck is read back and the day's
+  // hours are compared with the app's; the app's punches are linked to the new Fingercheck punches and marked sent.
+  async function redoDays() {
+    const send = String(a.send) === "true";
+    const list = (Array.isArray(a.redo) ? a.redo : []).map((x: any) => ({ who: String(x && x.who || ""), day: String(x && x.day || "") }))
+      .filter((x: any) => x.who && /^\d{4}-\d{2}-\d{2}$/.test(x.day)).slice(0, 40);
+    if (!list.length) return json({ error: "nothing to redo" }, 400);
+    const { data: cfg } = await adm.from("server_config").select("v").eq("k", "fc_write").maybeSingle(); const writeOn = cfg?.v === "on";
+    if (send && !writeOn) return json({ error: "Sending to Fingercheck is switched off", writeOn }, 403);
+    const { data: rr } = await adm.from("records").select("id,data").eq("coll", "rates").eq("deleted", false);
+    const numOf: Record<string, { fc: string; co: string }> = {};
+    for (const r of rr || []) if (r.data?.fc) numOf[r.id] = { fc: String(r.data.fc), co: COS.includes(r.data.co) ? r.data.co : "inc" };
+    const nameOf: Record<string, string> = {}; for (const e of emps || []) nameOf[e.id] = e.data?.name || e.id;
+    const days = list.map((x: any) => x.day).sort(); const first = days[0], last = days[days.length - 1];
+    if (Date.parse(last) - Date.parse(first) > 30 * 86400000) return json({ error: "one month at a time" }, 400);
+    const lo = nyMidnight(first), hi = nyMidnight(dayAfter(last));
+    const { data: prow } = await adm.from("records").select("id,data").eq("coll", "punches").eq("deleted", false).gte("data->>in", String(lo)).lt("data->>in", String(hi));
+    const want = new Set(list.map((x: any) => x.who + "|" + x.day));
+    const P = (prow || []).map((r: any) => ({ ...(r.data || {}), id: r.id, in: Number(r.data?.in), out: r.data?.out ? Number(r.data.out) : null }))
+      .filter((p: any) => want.has(p.who + "|" + dkey(p.in)));
+    await loadBooked(P);
+    const cos = [...new Set(list.map((x: any) => (numOf[x.who] || { co: "inc" }).co))] as string[];
+    const from = dkey(Date.parse(first + "T12:00:00Z") - 30 * 86400000);
+    const rows: Record<string, any[]> = {};
+    for (const c of cos) { if (!has(c)) return json({ error: "Fingercheck keys are not saved for " + CO_NAME[c] }, 400);
+      const r = await fc(c, `v1/Reports/GetAllTimeCardsForDateRange?startDate=${from}&endDate=${dayAfter(last)}`);
+      if (r.status !== 200) return json({ error: "Fingercheck time cards answered " + r.status }, 502); rows[c] = asList(r.body); }
+    const at = (t: string) => { const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(t || ""); return m ? nyAt(m[1], +m[2], +m[3]) : null; };
+    const { data: srows } = await adm.from("records").select("id,data").eq("coll", "sites").eq("deleted", false);
+    const skey = (t: string) => { const w = String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" ").filter((x) => !["n", "s", "e", "w", "north", "south", "east", "west"].includes(x)); return w.length >= 2 && /^\d+$/.test(w[0]) ? w[0] + " " + w[1] : ""; };
+    const sites: Record<string, string[]> = {}; const alias: Record<string, string> = {}; const sname: Record<string, string> = {};
+    for (const s of srows || []) { sname[s.id] = s.data?.name || ""; const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id);
+      for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
+    const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
+    const codeOfSite: Record<string, string> = {};
+    for (const c of cos) for (const x of rows[c]) if (x.JobPunch) { const sid = siteOfDesc(x.JobDescriptionPunch || ""); if (sid && !codeOfSite[sid]) codeOfSite[sid] = String(x.JobPunch); }
+    for (const p of P) if (p.site && p.fcJobCode && !codeOfSite[p.site]) codeOfSite[p.site] = String(p.fcJobCode);
+    const nyIso = (ms: number) => { const f = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(ms));
+      const g = (k: string) => (f.find((x) => x.type === k) || { value: "00" }).value; const hh = g("hour") === "24" ? "00" : g("hour");
+      const local = Date.UTC(+g("year"), +g("month") - 1, +g("day"), +hh, +g("minute"), +g("second")); const off = Math.round((local - ms) / 60000);
+      const sg = off < 0 ? "-" : "+"; const ao = Math.abs(off); return `${g("year")}-${g("month")}-${g("day")}T${hh}:${g("minute")}:00${sg}${String(Math.floor(ao / 60)).padStart(2, "0")}:${String(ao % 60).padStart(2, "0")}`; };
+    const items: any[] = [];
+    for (const x of list) {
+      const n = numOf[x.who]; const it: any = { who: x.who, name: nameOf[x.who] || x.who, day: x.day, ops: [] as any[], problem: null as string | null, after: [] as any[] };
+      items.push(it); if (!n) { it.problem = "no Fingercheck number for this person"; continue; } it.co = n.co;
+      const base = (type: number, t: number, job: string | null, pid: string | null) => ({ EmployeeNumber: n.fc, PunchType: type, TimePunch: nyIso(t), Job: job, PunchID: pid, Note: "Fixed in Electrix app" });
+      const mineFc = (rows[n.co] || []).filter((r: any) => String(r.EmployeeNumber) === n.fc && at(r.TimeIn) != null && dkey(at(r.TimeIn)!) === x.day);
+      const mineApp = P.filter((p: any) => p.who === x.who && payCounts(p) && p.out).sort((p: any, q: any) => p.in - q.in);
+      if (mineApp.some((p: any) => !p.out)) { it.problem = "a punch of this day has no punch-out in the app"; continue; }
+      it.before = mineFc.map((r: any) => ({ in: at(r.TimeIn), out: at(r.TimeOut), job: r.JobDescriptionPunch || null }));
+      it.after = mineApp.map((p: any) => ({ id: p.id, in: payIn(p), out: p.out, job: sname[p.site] || null }));
+      for (const r of mineFc) { const j = r.JobPunch ? String(r.JobPunch) : null;
+        if (r.OutPunchID && at(r.TimeOut) != null) it.ops.push({ kind: "delete", what: "out", body: base(1, at(r.TimeOut)!, j, String(r.OutPunchID)) });
+        if (r.InPunchID) it.ops.push({ kind: "delete", what: "in", body: base(0, at(r.TimeIn)!, j, String(r.InPunchID)) }); }
+      for (const p of mineApp) { const job = p.site ? (codeOfSite[p.site] || null) : null; const pin = payIn(p);
+        it.ops.push({ kind: "add", what: "in", body: base(0, pin, job, null) });
+        it.ops.push({ kind: "add", what: "out", body: dkey(p.out) !== dkey(p.in) ? { ...base(1, p.out, job, null), ISExplicit: true } : base(1, p.out, job, null) }); }
+      it.appHours = Math.round(it.after.reduce((q: number, y: any) => q + Math.max(0, y.out - y.in) / 3600000, 0) * 100) / 100;
+      it.fcHoursBefore = Math.round(mineFc.reduce((q: number, r: any) => q + Number(r.Hours || 0), 0) * 100) / 100;
+    }
+    if (!send) return json({ preview: true, writeOn, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
+    const res: any[] = [];
+    for (const it of items) { let err: string | null = it.problem; let n0 = 0;
+      if (!err) for (const o of it.ops) {
+        const path = o.kind === "add" ? "v1/Punch/AddPunch" : o.kind === "edit" ? "v1/Punch/EditPunch" : "v1/Punch/DeletePunch";
+        const r = await fcWrite(it.co, o.kind === "delete" ? "DELETE" : "POST", path, o.body); n0++;
+        if (!r.ok) { err = "step " + n0 + " (" + o.kind + " " + o.what + ") — Fingercheck answered " + r.status + (typeof r.body === "string" ? ": " + r.body.slice(0, 120) : ""); break; } }
+      res.push({ who: it.who, name: it.name, day: it.day, ok: !err, err, appHours: it.appHours }); }
+    // read Fingercheck back: the day's hours must equal the app's, with no open punch-in
+    for (const c of cos) {
+      let L: any[] = [];
+      for (let t = 0; t < 3; t++) { await new Promise((z) => setTimeout(z, t ? 5000 : 3000));
+        const r = await fc(c, `v1/Reports/GetAllTimeCardsForDateRange?startDate=${first}&endDate=${dayAfter(last)}`); if (r.status === 200) { L = asList(r.body);
+          const allOk = items.filter((i) => i.co === c && !i.problem).every((it) => { const n = numOf[it.who]; const got = L.filter((x: any) => String(x.EmployeeNumber) === n.fc && at(x.TimeIn) != null && dkey(at(x.TimeIn)!) === it.day);
+            return !got.some((x: any) => !x.TimeOut) && Math.abs(got.reduce((q: number, x: any) => q + Number(x.Hours || 0), 0) - it.appHours) <= 0.02; });
+          if (allOk) break; } }
+      for (const it of items.filter((i) => i.co === c)) { const r0 = res.find((r) => r.who === it.who && r.day === it.day); const n = numOf[it.who]; if (!r0 || !n) continue;
+        const got = L.filter((x: any) => String(x.EmployeeNumber) === n.fc && at(x.TimeIn) != null && dkey(at(x.TimeIn)!) === it.day);
+        const fcH = Math.round(got.reduce((q: number, x: any) => q + Number(x.Hours || 0), 0) * 100) / 100; const open = got.filter((x: any) => !x.TimeOut).length;
+        r0.fcHours = fcH; r0.open = open;
+        if (open || Math.abs(fcH - it.appHours) > 0.02) { r0.ok = false; r0.err = (r0.err ? r0.err + " · " : "") + "Fingercheck " + fcH.toFixed(2) + " h, the app " + it.appHours.toFixed(2) + " h" + (open ? ", " + open + " punch-in with no punch-out" : ""); }
+        // link each app punch to its new Fingercheck punch (so the hourly import never brings a second copy) and mark it
+        for (const y of it.after) { const m = got.find((x: any) => Math.abs((at(x.TimeIn) || 0) - y.in) < 60000);
+          const { data: cur } = await adm.from("records").select("data").eq("coll", "punches").eq("id", y.id).maybeSingle(); if (!cur) continue;
+          const fcSync = r0.ok ? { state: "sent", at: Date.now(), by: me.id, redo: true } : { state: "problem", at: Date.now(), by: me.id, err: r0.err };
+          await adm.from("records").update({ data: { ...(cur.data || {}), ...(m ? { fcInId: m.InPunchID || undefined, fcOutId: m.OutPunchID || undefined, fcNum: n.fc, fcCo: c } : {}), fcSync },
+            updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", y.id); }
+        // punches of that day the app does not pay (taken out / refused) have nothing in Fingercheck now — they count as sent
+        if (r0.ok) for (const p of P.filter((p: any) => p.who === it.who && !payCounts(p) && p.fcSync && p.fcSync.state !== "sent")) {
+          const { data: cur } = await adm.from("records").select("data").eq("coll", "punches").eq("id", p.id).maybeSingle(); if (!cur) continue;
+          await adm.from("records").update({ data: { ...(cur.data || {}), fcSync: { state: "sent", at: Date.now(), by: me.id, redo: true, note: "not paid in the app — nothing in Fingercheck" } },
+            updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", p.id); } }
+    }
+    return json({ sent: true, results: res });
+  }
   async function push() {
     const send = String(a.send) === "true";
     const ids: string[] = Array.isArray(a.ids) ? a.ids.slice(0, 150).map(String) : [];
@@ -588,6 +704,10 @@ const handle = async (req: Request): Promise<Response> => {
     for (const r of rr || []) if (r.data?.fc) numOf[r.id] = { fc: String(r.data.fc), co: COS.includes(r.data.co) ? r.data.co : "inc" };
     const nameOf: Record<string, string> = {}; for (const e of emps || []) nameOf[e.id] = e.data?.name || e.id;
     const P = (prow || []).map((r: any) => ({ ...(r.data || {}), id: r.id }));
+    // Baruch 12/2: one man's punches go in time order — a punch that starts the minute the one before ends went in backwards
+    // (Fingercheck pairs punches in the order they arrive)
+    P.sort((x: any, y: any) => String(x.who).localeCompare(String(y.who)) || (Number(x.in) - Number(y.in)));
+    await loadBooked(P);
     for (const p of P) if (!numOf[p.who] && p.fcNum) numOf[p.who] = { fc: String(p.fcNum), co: COS.includes(p.fcCo) ? p.fcCo : "inc" };
     // fresh Fingercheck time cards for the days involved (and the 30 days before, to know each job's Fingercheck code)
     const days = P.flatMap((p: any) => [p.in, p.edits && p.edits[0] && p.edits[0].from && p.edits[0].from.in].filter(Boolean)).map((t: number) => dkey(t)).sort();
@@ -618,6 +738,7 @@ const handle = async (req: Request): Promise<Response> => {
     const items: any[] = [];
     for (const p of P) {
       const it: any = { id: p.id, who: p.who, name: nameOf[p.who] || p.who, day: dkey(p.in), ops: [] as any[], problem: null as string | null };
+      const pin = p.voided ? p.in : payIn(p);
       items.push(it);
       if (p.fcSync && (p.fcSync.state === "problem" || p.fcSync.state === "error") && p.fcSync.err) it.lastErr = String(p.fcSync.err).slice(0, 300);
       const n = numOf[p.who]; if (!n) { it.problem = "no Fingercheck number for this person"; continue; }
@@ -628,17 +749,17 @@ const handle = async (req: Request): Promise<Response> => {
         if (L2.length === 1) { row = L2[0]; adopt = true; it.adopt = true; it.note = "Fingercheck already has this punch-in with no punch-out — only the punch-out is sent"; } }
       const job = p.site ? (codeOfSite[p.site] || null) : null;
       it.before = row ? { in: at(row.TimeIn), out: at(row.TimeOut), job: row.JobDescriptionPunch || null } : null;
-      it.after = p.voided ? null : { in: p.in, out: p.out || null, job: sname[p.site] || null };
+      it.after = p.voided ? null : { in: pin, out: p.out || null, job: sname[p.site] || null };
       if (fcIn && !row) { if (p.voided) { it.done = "already gone in Fingercheck"; continue; } it.problem = "this punch is not in Fingercheck anymore — it was changed or removed there"; continue; }
       if (row && row.EmployeeNumber != null && String(row.EmployeeNumber) !== n.fc) { it.problem = "the person was changed — fix this one in Fingercheck"; continue; }
       if (row && !adopt) { const orig = p.edits && p.edits[0] && p.edits[0].from; const fin = at(row.TimeIn), fout = at(row.TimeOut);
         const same = (x: number | null, y: number | null) => (x == null && y == null) || (x != null && y != null && Math.abs(x - y) < 60000);
-        if (orig && !(same(fin, orig.in) && same(fout, orig.out ?? null)) && !(same(fin, p.in) && same(fout, p.out || null)))
+        if (orig && !(same(fin, orig.in) && same(fout, orig.out ?? null)) && !(same(fin, p.in) && same(fout, p.out || null)) && !(same(fin, pin) && same(fout, p.out || null)))
           { it.problem = "it was also changed in Fingercheck meanwhile — fix this one in Fingercheck"; continue; } }
       if (p.site && !job && !p.voided && !adopt) it.note = "this job has no Fingercheck job code yet — sent without a job";
       // Baruch 11/10: before sending, look for OTHER Fingercheck punches of this person inside these hours (or a stray
       // punch-in right at the punch-out, which is how Fingercheck files a bad overnight punch-out) — stop and say so
-      if (!p.voided) { const lo = p.in, hi = p.out || p.in; const mine = new Set(P.map((q: any) => String(q.fcInId || (q.src === "fingercheck" ? String(q.id).replace(/^fc_/, "") : ""))).filter(Boolean));
+      if (!p.voided) { const lo = pin, hi = p.out || pin; const mine = new Set(P.map((q: any) => String(q.fcInId || (q.src === "fingercheck" ? String(q.id).replace(/^fc_/, "") : ""))).filter(Boolean));
         const clash = (rows[n.co] || []).find((x: any) => { if (String(x.EmployeeNumber) !== n.fc || (row && x.InPunchID === row.InPunchID) || mine.has(String(x.InPunchID))) return false;
           const xi = at(x.TimeIn), xo = at(x.TimeOut); if (xi == null) return false;
           if (xo == null) return (xi > lo + 60000 && xi < hi - 60000) || (p.out != null && Math.abs(xi - p.out) <= 1200000) || Math.abs(xi - p.in) <= 1200000;
@@ -647,14 +768,15 @@ const handle = async (req: Request): Promise<Response> => {
           it.problem = "Fingercheck has another punch for this person at " + hm(at(clash.TimeIn)!) + (clash.TimeOut ? "–" + hm(at(clash.TimeOut)!) : " (no punch-out)") + " — remove or fix that one in Fingercheck first";
           it.clash = { in: at(clash.TimeIn), out: at(clash.TimeOut) }; continue; } }
       const overnightOut = !!p.out && dkey(p.out) !== dkey(p.in);
+      if (p.voided && !row) { it.done = "not in Fingercheck — nothing to take out"; continue; }
       if (p.voided) { if (row) { it.ops.push({ kind: "delete", what: "in", body: base(0, at(row.TimeIn)!, row.JobPunch || null, String(row.InPunchID)) });
           if (row.OutPunchID) it.ops.push({ kind: "delete", what: "out", body: base(1, at(row.TimeOut)!, row.JobPunch || null, String(row.OutPunchID)) }); }
         continue; }
-      if (!row) { it.ops.push({ kind: "add", what: "in", body: base(0, p.in, job, null) }); if (p.out) it.ops.push({ kind: "add", what: "out", body: dkey(p.out) !== dkey(p.in) ? { ...base(1, p.out, job, null), ISExplicit: true } : base(1, p.out, job, null) }); continue; }
+      if (!row) { it.ops.push({ kind: "add", what: "in", body: base(0, pin, job, null) }); if (p.out) it.ops.push({ kind: "add", what: "out", body: dkey(p.out) !== dkey(p.in) ? { ...base(1, p.out, job, null), ISExplicit: true } : base(1, p.out, job, null) }); continue; }
       const jobNow = job || (row.JobPunch ? String(row.JobPunch) : null); const jobChanged = !!job && String(row.JobPunch || "") !== job;
       const fin = at(row.TimeIn), fout = at(row.TimeOut);
       // (an adopted open punch keeps Fingercheck's own punch-in unless it is more than 5 minutes off)
-      if (jobChanged || fin == null || Math.abs(fin - p.in) >= (adopt ? 300000 : 60000)) it.ops.push({ kind: "edit", what: "in", body: base(0, p.in, jobNow, String(row.InPunchID)) });
+      if (jobChanged || fin == null || Math.abs(fin - pin) >= (adopt ? 300000 : 60000)) it.ops.push({ kind: "edit", what: "in", body: base(0, pin, jobNow, String(row.InPunchID)) });
       if (p.out) { if (row.OutPunchID) { if (jobChanged || fout == null || Math.abs(fout - p.out) >= 60000) {
             // an edit never moves a punch to another day in Fingercheck, so an after-midnight punch-out is taken out and put in fresh
             if (overnightOut || (fout != null && dkey(fout) !== dkey(p.out))) { it.ops.push({ kind: "delete", what: "out", body: base(1, fout ?? p.out, row.JobPunch ? String(row.JobPunch) : null, String(row.OutPunchID)) });
@@ -686,7 +808,7 @@ const handle = async (req: Request): Promise<Response> => {
       const ds = added.filter((x) => x.co === c).map((x) => x.day).sort();
       const r = await fc(c, `v1/Reports/GetAllTimeCardsForDateRange?startDate=${ds[0]}&endDate=${dayAfter(ds[ds.length - 1])}`); const L = asList(r.body);
       for (const it of added.filter((x) => x.co === c)) { const p = P.find((x: any) => x.id === it.id); const n = numOf[p.who];
-        const m = L.find((x: any) => String(x.EmployeeNumber) === n.fc && Math.abs((at(x.TimeIn) || 0) - p.in) < (it.adopt ? 1200000 : 60000));
+        const m = L.find((x: any) => String(x.EmployeeNumber) === n.fc && Math.abs((at(x.TimeIn) || 0) - payIn(p)) < (it.adopt ? 1200000 : 60000));
         if (m) { const { data: cur } = await adm.from("records").select("data").eq("coll", "punches").eq("id", it.id).maybeSingle();
           const keepIn = it.adopt && at(m.TimeIn) ? { in: at(m.TimeIn) } : {};
           await adm.from("records").update({ data: { ...(cur?.data || {}), ...keepIn, fcInId: m.InPunchID || undefined, fcOutId: m.OutPunchID || undefined, fcNum: n.fc, fcCo: c }, updated_at: new Date().toISOString(), updated_by: "fingercheck-send" }).eq("coll", "punches").eq("id", it.id); } }
@@ -704,15 +826,16 @@ const handle = async (req: Request): Promise<Response> => {
         const L = asList(r.body); const next: any[] = [];
         for (const it of left) { const p = P.find((x: any) => x.id === it.id); const n = numOf[p.who];
           const { data: cur } = await adm.from("records").select("data").eq("coll", "punches").eq("id", it.id).maybeSingle(); const q = { ...p, ...(cur?.data || {}) };
-          const m = L.filter((x: any) => String(x.EmployeeNumber) === n.fc && Math.abs((at(x.TimeIn) || 0) - q.in) < 60000);
+          const qi = q.voided ? q.in : payIn(q);
+          const m = L.filter((x: any) => String(x.EmployeeNumber) === n.fc && Math.abs((at(x.TimeIn) || 0) - qi) < 60000);
           let why: string | null = null;
           if (q.voided) { if (m.length) why = "it is still in Fingercheck"; }
           else if (!m.length) why = "Fingercheck doesn't show this punch-in";
           else { const x = m[0]; const fout = at(x.TimeOut); const wd = String(x.DateWorked || "").slice(0, 10);
-            if (wd && wd !== dkey(q.in)) why = "Fingercheck put it on " + wd + " instead of " + dkey(q.in);
+            if (wd && wd !== dkey(qi)) why = "Fingercheck put it on " + wd + " instead of " + dkey(q.in);
             else if (q.out && (fout == null || Math.abs(fout - q.out) >= 60000)) why = "the punch-out in Fingercheck is " + (fout ? String(x.TimeOut).slice(0, 16).replace("T", " ") : "missing");
             else if (!q.out && fout != null) why = "Fingercheck has a punch-out the app doesn't";
-            else if (q.out && Math.abs(Number(x.Hours || 0) - (q.out - q.in) / 3600000) > 0.05) why = "Fingercheck counts " + Number(x.Hours || 0).toFixed(2) + " h, the app " + ((q.out - q.in) / 3600000).toFixed(2) + " h";
+            else if (q.out && Math.abs(Number(x.Hours || 0) - (q.out - qi) / 3600000) > 0.05) why = "Fingercheck counts " + Number(x.Hours || 0).toFixed(2) + " h, the app " + ((q.out - qi) / 3600000).toFixed(2) + " h";
             if (!why && m.length > 1) why = "Fingercheck has this punch twice"; }
           if (why) next.push({ it, why }); }
         left = next.map((z) => z.it); if (!left.length || tries >= 3) for (const z of next) bad.push(z);
