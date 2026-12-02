@@ -111,7 +111,9 @@ const handle = async (req: Request): Promise<Response> => {
   };
   let a: Record<string, any> = {}; try { a = await req.json(); } catch (_) { /* empty */ }
   const action = a.action || "status";
-  if (server && action !== "auto" && action !== "import") return json({ error: "the server may only bring hours in" }, 403);
+  // Baruch 12/2: the server may also run "hours" (read-only: the week's Fingercheck time cards next to the app's hours) so the
+  // weekly payroll check can be done without anyone signed in. It still can never write anything to Fingercheck.
+  if (server && action !== "auto" && action !== "import" && action !== "hours") return json({ error: "the server may only bring hours in" }, 403);
   if (server && action === "import") { a.write = "true"; a.only = undefined; }
   const co = COS.includes(a.co as any) ? a.co : "inc";
   const has = (c: string) => !!(KEY && secretOf(c));
@@ -480,7 +482,9 @@ const handle = async (req: Request): Promise<Response> => {
         const d = await fc(it.co, "v1/Employees/GetEmployeeDeductionsByEmployeeNumber/" + encodeURIComponent(numOf[it.who].fc));
         const L = asList(d.body); it.profile = L.filter((x: any) => String(x.DeductionType || "").trim() === "TR").map((x: any) => ({ id: x.EmployeeDeductionID, amt: x.Amount, start: String(x.StartDate || "").slice(0, 10), end: String(x.EndDate || "").slice(0, 10), ref: x.PayeeReferenceNumber || "" }));
         if (d.status !== 200) it.problem = it.problem || "could not read his Fingercheck deductions (" + d.status + ")";
-        else if (it.lines.length && it.profile.length) it.problem = it.problem || (it.profile.some((x: any) => x.ref === ref) ? "already on his profile for this week" : "he already has a Travel line on his profile — check it in Fingercheck first");
+        // Baruch 11/24: a Travel line for an EARLIER paycheck (end date before this week's check date) was already processed —
+        // it does not come into this payroll, so it does not block the new line
+        else if (it.lines.length && it.profile.some((x: any) => x.ref === ref || !payroll[it.co] || !x.end || x.end >= payroll[it.co].checkDate)) it.problem = it.problem || (it.profile.some((x: any) => x.ref === ref) ? "already on his profile for this week" : "he already has a Travel line on his profile — check it in Fingercheck first");
       }
       if (a.remove === true) return await trRemove(items as any[], numOf, ref, writeOn);
       for (const c in payroll) if (payroll[c]) payroll[c].dates = datesOf(c);
@@ -514,8 +518,17 @@ const handle = async (req: Request): Promise<Response> => {
     const res: any[] = [];
     for (const c of [...new Set(go.map((it) => it.co))] as string[]) {
       const pr = payroll[c]; const mine = go.filter((it) => it.co === c);
-      const body = mine.flatMap((it) => it.lines.map((l: any) => ({ EmployeeNumber: numOf[it.who].fc, PayNumber: 1, PayCode: "TR", RecordType: "D", Amount: -l.amt, Job: l.code,
-        DateWorked: l.days[l.days.length - 1], StubMessage: "Travel " + (l.job || "") + " (Electrix app)" })));
+      // Baruch 11/18: Fingercheck refuses a check with the same deduction twice ("has the same deduction reported more than once
+      // on one check") — so ONE TR line per man for the week (all his jobs together). The split by job stays in the app.
+      // The line carries the job with the most travel; the stub message names every job.
+      const body = mine.map((it) => {
+        const tot = Math.round(it.lines.reduce((q: number, l: any) => q + l.amt, 0) * 100) / 100;
+        const top = [...it.lines].sort((x: any, y: any) => y.amt - x.amt)[0];
+        const last = it.lines.flatMap((l: any) => l.days).sort().pop();
+        const names = it.lines.map((l: any) => l.job || "").filter(Boolean).join(", ");
+        return { EmployeeNumber: numOf[it.who].fc, PayNumber: 1, PayCode: "TR", RecordType: "D", Amount: -tot, Job: top.code,
+          DateWorked: last, StubMessage: ("Travel " + names).slice(0, 180) + " (Electrix app)" };
+      });
       const r = await fcWrite(c, "POST", `v1/payroll/InsertPayroll?checkDate=${pr.checkDate}&runNumber=${pr.run}`, body);
       for (const it of mine) {
         res.push({ who: it.who, name: it.name, ok: r.ok, total: it.total, checkDate: pr.checkDate, err: r.ok ? null : "Fingercheck answered " + r.status + (typeof r.body === "string" ? ": " + r.body.slice(0, 160) : "") });

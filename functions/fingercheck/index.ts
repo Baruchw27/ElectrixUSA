@@ -111,7 +111,9 @@ const handle = async (req: Request): Promise<Response> => {
   };
   let a: Record<string, any> = {}; try { a = await req.json(); } catch (_) { /* empty */ }
   const action = a.action || "status";
-  if (server && action !== "auto" && action !== "import") return json({ error: "the server may only bring hours in" }, 403);
+  // Baruch 12/2: the server may also run "hours" (read-only: the week's Fingercheck time cards next to the app's hours) so the
+  // weekly payroll check can be done without anyone signed in. It still can never write anything to Fingercheck.
+  if (server && action !== "auto" && action !== "import" && action !== "hours") return json({ error: "the server may only bring hours in" }, 403);
   if (server && action === "import") { a.write = "true"; a.only = undefined; }
   const co = COS.includes(a.co as any) ? a.co : "inc";
   const has = (c: string) => !!(KEY && secretOf(c));
