@@ -268,7 +268,8 @@ P13.pickStage=()=>{const s=site();if(s)try{pickStage(s.id);}catch(e){}};
 P13.stage=k=>{const s=site();if(s)try{quickStage(s.id,k);}catch(e){}};
 P13.task=id=>{try{openJobDetail(id);}catch(e){}};
 P13.done=id=>{const j=(D.jobs||[]).find(x=>x.id===id);if(!j)return;if(j.status==='done'){try{openJobDetail(id);}catch(e){}return;}try{markDone(id);}catch(e){}setTimeout(refresh,250);};
-P13.addTask=()=>{const s=site();if(!s)return;try{openJob();setTimeout(()=>{const x=$('jSite');if(x)x.value=s.id;},60);}catch(e){}};
+// Baruch 12/2: '+ Add task' on the job page did nothing — the task form opened BEHIND the job page (same layer, earlier in the page). It is moved to the front first.
+P13.addTask=()=>{const s=site();if(!s)return;try{const mj=$('m-job');if(mj&&mj.parentNode)mj.parentNode.appendChild(mj);openJob();setTimeout(()=>{const x=$('jSite');if(x){x.value=s.id;try{x.onchange&&x.onchange();}catch(e){}}},60);}catch(e){}};
 P13.openFile=id=>{try{const s=site();const f=s&&(s.files||[]).find(x=>x.id===id);   // PDFs: the in-app reader (Baruch 11/4)
   if(f&&isTrelloFile(f)){openTrello(f,s.id);return;}
   if(f&&!f.d&&!f.url){toast('⚠ '+T('This file did not finish uploading — please add it again'));return;}
