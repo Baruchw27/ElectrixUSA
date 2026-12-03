@@ -435,7 +435,11 @@ function stopAt(cid,k,keepDay,only){const r=ruleOn(cid,k);if(!r)return;const nm=
 // Baruch 12/3: a man's job can be switched in place between "stays at that job" and "follows crew N all day" (no delete + add)
 async function setWith(cid,k,ref,crewId){if(!schedCanEdit())return;const g=gFind(cid,k,ref);if(!g)return;const fn=a=>{const o=Object.assign({},a);if(crewId)o.with=crewId;else delete o.with;return o;};
   await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,fn));try{renderSched();}catch(e){}}
-window.P26={setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
+// Baruch 12/3: "From the morning" on a man's job that was booked for later — same job, same men, only the when changes
+async function setMorning(cid,k,ref){if(!schedCanEdit())return;const g=gFind(cid,k,ref);if(!g)return;const st0=(()=>{try{return crewHours(cid,k).st;}catch(e){return DAY_START;}})();
+  const fn=a=>{const o=Object.assign({},a,{start:st0});delete o.seq;delete o.after;delete o.timed;delete o.remind;return o;};
+  await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,fn));try{renderSched();}catch(e){}}
+window.P26={setMorning:(c,k,i)=>setMorning(c,k,i),setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
   edit:(cid,k)=>{ED={cid,k};renderSched();setTimeout(()=>{const c=document.querySelector('#todayBoard .p23card[data-crew="'+cid+'"]');if(c)try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},50);},
   done:()=>{ED=null;renderSched();},
   editJob:i=>{const {cid,k}=ED;openSheet({mode:'job',cid,k,i,one:crewDay(cid,k).length<=1});},
