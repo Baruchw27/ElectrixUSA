@@ -59,9 +59,9 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh158c1203';</script><script src="config.js"></script>
+<script>window.EX_VER='vh159c1203';</script><script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
-<script src="sync.js?vh157c1203"></script>
+<script src="sync.js?vh159c1203"></script>
 <script src="extras.js?vh59c1112"></script>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Electrix">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
@@ -1226,7 +1226,9 @@ const KEY='electrix_v29';
 const dkey=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
 let D;
 function defaults(){return {"emps":[{"id":"u1","name":"","role":"owner","crew":null,"phone":""}],"crews":[],"sites":[],"jobs":[],"mats":[],"meets":[],"groups":[],"stock":[{"id":"s_1","name":"12/2 Romex 250ft","unit":"box","qty":14,"min":6},{"id":"s_2","name":"14/2 Romex 250ft","unit":"box","qty":9,"min":6},{"id":"s_3","name":"4\" slim light (round)","unit":"pc","qty":38,"min":20},{"id":"s_4","name":"20A GFI","unit":"pc","qty":11,"min":10},{"id":"s_5","name":"Duplex receptacle","unit":"pc","qty":120,"min":50},{"id":"s_6","name":"Single pole switch","unit":"pc","qty":64,"min":30},{"id":"s_7","name":"3-way switch","unit":"pc","qty":18,"min":12},{"id":"s_8","name":"200A panel","unit":"pc","qty":1,"min":1},{"id":"s_9","name":"20A breaker (dual function)","unit":"pc","qty":22,"min":20},{"id":"s_10","name":"3/4\" EMT 10ft","unit":"stick","qty":40,"min":20},{"id":"s_11","name":"Smoke detector (wired)","unit":"pc","qty":7,"min":8}],"stockLog":[],"ests":[],"tickets":[],"tools":[],"sched":{},"punches":[],"demo":false,"role":"u1","nextId":100};}
-function load(){try{D=JSON.parse(localStorage.getItem(KEY))||defaults();}catch(e){D=defaults();}}
+function load(){try{D=JSON.parse(localStorage.getItem(KEY))||defaults();}catch(e){D=defaults();}
+  /* the full copy is only in IndexedDB (too big for localStorage): hold every save until it is read back, so this stand-in can't overwrite it */
+  try{window.EX_copyWait=!localStorage.getItem(KEY)&&!!localStorage.getItem('ex_copyAt_idb');}catch(e){}}
 function siteKey(n){const m=/^\s*(\d+)\s*(.*)$/.exec(n||'');return m?[m[2].toLowerCase(),+m[1]]:[(n||'').toLowerCase(),0];}
 function cmpSite(a,b){const ka=siteKey(a),kb=siteKey(b);return ka[0].localeCompare(kb[0])||ka[1]-kb[1];}
 function _stRank(s){const i=['active','roughdone','ready','inspection','upcoming','priced','done'].indexOf(s.stage||'active');return i<0?0:i;}
@@ -1237,8 +1239,8 @@ function pruneOld(){const now=Date.now(),day=864e5;const old=(t,d)=>(+t||0)>0&&(
   const rules={punches:p=>old(p.out||p.in,120),inbox:x=>old(x.ts,45),jobs:j=>j.status==='done'&&old(j.doneAt||j.ts,90),exps:x=>old(x.ts,200)&&!(x.src==='personal'&&!x.paid),travel:x=>old(new Date((x.date||'')+'T12:00').getTime(),120),stockLog:x=>old(x.ts,120),goHomeLog:x=>old(x.ts,60)};
   let n=0;for(const k in rules){if(!Array.isArray(D[k]))continue;const keep=[],drop=[];D[k].forEach(x=>(x&&rules[k](x)&&(!window.EX_canForget||EX_canForget(k,x))?drop:keep).push(x));if(drop.length){D[k]=keep;n+=drop.length;try{if(window.EX_forget)EX_forget(k,drop.map(x=>x.id).filter(Boolean));}catch(e){}}}
   return n;}
-function save(){if(!save._p||Date.now()-save._p>3600000){save._p=Date.now();try{if(pruneOld()&&window.EX_forget){}}catch(e){}}sortSites();let _st=false;try{localStorage.setItem(KEY,JSON.stringify(D));_st=true;}catch(e){try{if(pruneOld()){localStorage.setItem(KEY,JSON.stringify(D));_st=true;}}catch(e3){}if(!_st){const old=Date.now()-14*86400000;/* B2: leave old photos out of the PHONE copy only — never change the job itself (that would remove them for everyone) */
-  try{const lite=Object.assign({},D,{jobs:D.jobs.map(j=>(j.status==='done'&&j.doneAt&&j.doneAt<old&&j.photos&&j.photos.length>1)?Object.assign({},j,{photos:j.photos.slice(-1)}):j)});localStorage.setItem(KEY,JSON.stringify(lite));_st=true;}catch(e2){}}}window.EX_localStored=_st;/* always hand the change to the sync layer — even when the phone copy could not be written (it used to return early here and the change never reached the server) */try{if(window.EX_afterSave)window.EX_afterSave();}catch(e){console.warn(e);}}
+function save(){if(window.EX_copyWait)return;if(!save._p||Date.now()-save._p>3600000){save._p=Date.now();try{if(pruneOld()&&window.EX_forget){}}catch(e){}}sortSites();let _st=false;let _js='';try{_js=JSON.stringify(D);try{if(window.EX_copyPut)EX_copyPut(_js);}catch(e){}localStorage.setItem(KEY,_js);_st=true;try{localStorage.setItem('ex_copyAt_ls',String(Date.now()));}catch(e){}}catch(e){try{if(pruneOld()){localStorage.setItem(KEY,JSON.stringify(D));_st=true;}}catch(e3){}if(!_st){const old=Date.now()-14*86400000;/* B2: leave old photos out of the PHONE copy only — never change the job itself (that would remove them for everyone) */
+  try{const lite=Object.assign({},D,{jobs:D.jobs.map(j=>(j.status==='done'&&j.doneAt&&j.doneAt<old&&j.photos&&j.photos.length>1)?Object.assign({},j,{photos:j.photos.slice(-1)}):j)});localStorage.setItem(KEY,JSON.stringify(lite));_st=true;}catch(e2){}}}if(!_st){try{localStorage.removeItem(KEY);localStorage.removeItem('ex_copyAt_ls');}catch(e){}}window.EX_localStored=_st||!!window.indexedDB;/* always hand the change to the sync layer — even when the phone copy could not be written (it used to return early here and the change never reached the server) */try{if(window.EX_afterSave)window.EX_afterSave();}catch(e){console.warn(e);}}
 function nid(p){D.nextId=(D.nextId||1)+1;return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 load();
 try{D.crews.forEach(c=>{if(!c.managers)c.managers=c.manager?[c.manager]:[];delete c.manager;if(!c.type)c.type='rough';});
@@ -5631,7 +5633,7 @@ async function exOfflineGuard(){if(!window.EX_REAL||exGuardBusy)return;
 try{document.addEventListener('visibilitychange',()=>{if(!document.hidden)exOfflineGuard();});
     window.addEventListener('online',()=>{try{if(window.EX_catchUp)EX_catchUp();}catch(e){}setTimeout(exOfflineGuard,4000);});
     setInterval(exOfflineGuard,10*60000);}catch(e){}
-async function exBootstrap(){if(!window.EX_REAL){document.documentElement.classList.remove('exreal');return;}document.documentElement.classList.add('exreal');D.demo=false;
+async function exBootstrap(){try{if(window.EX_copyLoad&&await EX_copyLoad()){try{sortSites();}catch(e){}}}catch(e){}window.EX_copyWait=false;if(!window.EX_REAL){document.documentElement.classList.remove('exreal');return;}document.documentElement.classList.add('exreal');D.demo=false;
   // open right away from the copy on this phone; the server catches up in the background (never a frozen "Loading…")
   const ce=window.EX_cachedEmail&&EX_cachedEmail();const lu=ce&&(D.emps||[]).length>1?D.emps.find(e=>!e.inactive&&EX_emailFor(e)===ce):null;
   let ls=0;try{ls=+(localStorage.getItem('ex_lastseen')||0)||0;}catch(e){}
@@ -5667,7 +5669,7 @@ function exPickFile(){return new Promise(res=>{const i=document.createElement('i
 async function exTeamSetup(){const list=D.emps.filter(e=>!e.inactive&&e.role!=='owner');askConfirm(t('Create sign-ins for')+' '+list.length+' '+t('people now? Each gets a password you can read to them.'),async()=>{exOverlay(t('Creating sign-ins…'));const out=[];for(const e of list){const pw=exGenPw();const r=await EX_createUser(e,pw);out.push(e.name+': '+(r.ok?pw:'⚠ '+r.err));}exOverlay(null);
     const txt=out.join('\n');const n={id:nid('k'),owner:me().id,by:me().id,title:t('Team passwords'),body:txt,type:'note',ts:Date.now(),edited:Date.now(),pinned:true};(D.keep=D.keep||[]).push(n);save();
     askConfirm(t('Done. The passwords are saved in a private note for you.')+'\n\n'+txt,()=>{},t('OK'));},t('Create sign-ins'));}
-function resetAll(){askConfirm(t('Reset all demo data?'),()=>{localStorage.removeItem(KEY);location.reload();},t('Reset demo data'));}
+function resetAll(){askConfirm(t('Reset all demo data?'),()=>{localStorage.removeItem(KEY);try{if(window.EX_copyDel)EX_copyDel();}catch(e){}setTimeout(()=>location.reload(),300);},t('Reset demo data'));}
 if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js').catch(()=>{});}
 renderAll();(function(){const m=me();if(m.role==='owner'||m.all)goTab('home');})();navReset();checkInviteLink();window.addEventListener('hashchange',checkInviteLink);
 const LOGIN_ON=true;

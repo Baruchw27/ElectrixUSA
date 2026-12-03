@@ -364,7 +364,28 @@ function liveRecord(coll,id){const v=D[coll];if(Array.isArray(v))return v.find(x
 function stripEmp(x){const r=Object.assign({},x);EMP_STRIP.forEach(f=>delete r[f]);r.authEmail=emailFor(x);return r;}
 // B1: rows the server handed back from an action (e.g. send_task) — take them as the truth, nothing to send
 window.EX_adopt=function(rows){try{adopt(rows);localSave();bump();}catch(e){log(e);}};
-function localSave(){let ok=false;try{localStorage.setItem(KEY,JSON.stringify(D));ok=true;}catch(e){}if(Object.keys(queue).length&&st.qStored===false)saveQ();return ok;}
+/* 12/3: the phone's copy of everything (~8 MB for the office) is past the ~5 MB localStorage limit, so it was never saved:
+   every open began with an old or empty copy (nobody on the jobs) until the download finished. The copy now also goes to
+   IndexedDB, which has room, and the app opens from whichever copy is newer. */
+let copyBusy=false,copyNext=null;
+function copyPut(str){copyNext={v:str,at:Date.now()};if(copyBusy)return;copyBusy=true;
+  (async()=>{try{while(copyNext){const rec=copyNext;copyNext=null;const r=await idbOp('readwrite',o=>o.put(rec,'copy:'+mainKey()));
+      if(r){try{localStorage.setItem('ex_copyAt_idb',String(rec.at));}catch(e){}}}}finally{copyBusy=false;}})();}
+window.EX_copyPut=copyPut;
+function copyDel(){copyNext=null;try{localStorage.removeItem('ex_copyAt_idb');localStorage.removeItem('ex_copyAt_ls');}catch(e){}return idbOp('readwrite',o=>{o.delete('copy:'+mainKey());return null;});}
+window.EX_copyDel=copyDel;
+// at start: if IndexedDB holds a newer copy than localStorage, open from it
+window.EX_copyLoad=async function(){try{return await copyLoad1();}finally{window.EX_copyWait=false;}};
+async function copyLoad1(){try{const lsAt=+(localStorage.getItem('ex_copyAt_ls')||0)||0;
+    const rec=await Promise.race([idbOp('readonly',o=>o.get('copy:'+mainKey())),new Promise(r=>setTimeout(()=>r(null),2500))]);
+    if(!rec||typeof rec.v!=='string'||!(rec.at>lsAt))return false;const d=JSON.parse(rec.v);if(!d||!Array.isArray(d.emps))return false;
+    D=d;
+    // the "copy matches the server up to…" mark must not be newer than this copy, or the quick start would skip changes
+    try{const sv=JSON.parse(localStorage.getItem('ex_srvseen')||'null');if(sv&&sv.t>rec.at+60000)localStorage.removeItem('ex_srvseen');}catch(e){}
+    log('opened from IndexedDB copy',Math.round(rec.v.length/1024)+' KB');return true;}catch(e){log('copy load',e);return false;}}
+function localSave(){if(window.EX_copyWait)return false;let ok=false;const str=JSON.stringify(D);try{localStorage.setItem(KEY,str);ok=true;localStorage.setItem('ex_copyAt_ls',String(Date.now()));}catch(e){}
+  if(!ok){try{localStorage.removeItem(KEY);localStorage.removeItem('ex_copyAt_ls');}catch(e){}}
+  copyPut(str);if(Object.keys(queue).length&&st.qStored===false)saveQ();return ok||!!window.indexedDB;}
 // quick start (11/6): remember up to when this phone's copy matches the server, so the next start downloads only what changed
 let fullAt=0;
 function seenWho(){try{return String(cachedEmail()||'').toLowerCase();}catch(e){return '';}}
@@ -402,7 +423,7 @@ async function pullAll(){const rows=[];const PAGE=1000;
 async function turnedOff(){let member=true;try{const r=await withTO(sb.rpc('is_member'),6000,'access check');if(r&&!r.error&&r.data===false){const t=await withTO(sb.rpc('no_team_yet'),6000,'team check');member=!!(t&&t.data===true);}}catch(e){return false;}
   if(member)return false;
   // disabled/removed employee: force-clear this phone's data, lock, verifier and offline queues even if a logout would abort
-  try{const K=(typeof KEY!=='undefined'?KEY:'electrix_v29');['ex_queue','ex_faceid','ex_pwv','electrix_bio',K,K+'__stockq'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('ex_off','1');}catch(e){}
+  try{const K=(typeof KEY!=='undefined'?KEY:'electrix_v29');['ex_queue','ex_faceid','ex_pwv','electrix_bio',K,K+'__stockq'].forEach(k=>localStorage.removeItem(k));try{copyDel();}catch(e){}localStorage.setItem('ex_off','1');}catch(e){}
   try{await durDel(['ex_queue',mainKey()+'__stockq']);}catch(e){}
   queue={};try{await window.EX_logout();}catch(e){}try{location.reload();}catch(e){}return true;}
 window.EX_turnedOff=turnedOff;
@@ -656,7 +677,7 @@ window.EX_logout=async function(){
   try{await bgForget();}catch(e){}   // Baruch 11/20: this phone's punch key stops working
   try{if(sb)await withTO(sb.auth.signOut(),3000,'sign-out');}catch(e){}
   try{const K=(typeof KEY!=='undefined'?KEY:'electrix_v29');
-      ['ex_auth','ex_uid','ex_queue','electrix_bio','ex_faceid_asked','ex_faceid','ex_pwv',K,K+'__stockq'].forEach(k=>localStorage.removeItem(k));}catch(e){}
+      ['ex_auth','ex_uid','ex_queue','electrix_bio','ex_faceid_asked','ex_faceid','ex_pwv',K,K+'__stockq'].forEach(k=>localStorage.removeItem(k));try{copyDel();}catch(e){}}catch(e){}
   try{await durDel(['ex_queue',mainKey()+'__stockq']);}catch(e){}
   queue={};ready=false;localReady=false;
   if(secured||stockSecured){try{if(typeof toast==='function')toast(typeof t==='function'?t('Some changes will finish saving next time you sign in.'):'Some changes will finish saving next time you sign in.');}catch(e){}}
@@ -689,7 +710,7 @@ window.EX_boot=async function(){if(!REAL)return {real:false};
       await stashLiveFor(prev);   // preserve the previous employee's unsent work (encrypted, keyed to them) BEFORE wiping live data
       const K=(typeof KEY!=='undefined'?KEY:'electrix_v29');
       // wipe everything the next employee must NOT see — but KEEP ex_qenc__prev / ex_sqenc__prev (prev's encrypted stash)
-      ['ex_queue','electrix_bio','ex_faceid_asked','ex_faceid','ex_pwv',K,K+'__stockq'].forEach(k=>localStorage.removeItem(k));queue={};
+      ['ex_queue','electrix_bio','ex_faceid_asked','ex_faceid','ex_pwv',K,K+'__stockq'].forEach(k=>localStorage.removeItem(k));try{copyDel();}catch(e){}queue={};
       try{await durDel(['ex_queue',K+'__stockq']);}catch(e){}
     }localStorage.setItem('ex_uid',uid);}}catch(e){}
   // an auto-resumed session (same uid) recovers its own encrypted stash; a legacy plaintext stash is discarded, never loaded
