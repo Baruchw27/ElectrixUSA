@@ -332,3 +332,12 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
   when the job is marked done (or lost). Before, the "skip finished jobs" check ran before the schedule check, so a scheduled
   finished job was never seen: no switch, and his clock closed. Finished jobs NOT on his schedule are still skipped. His
   phone also watches scheduled finished jobs. (A man with no open clock still goes through the 5-minute rule → ot_switch.)
+
+## Still on site after hours (STAGING vs250, 12/2 night — not live yet; sql/late_ask_1202.sql, staging/p28.js)
+- 45 min after a man's day end (7:45 PM; Friday 2:00 PM; "Go home at" + 45) and still on the clock at a job → one message +
+  popup to Baruch, Shia, Yossi (server_config late_ask_to, default ["u1","o1","u2"]). First answer counts for all.
+- "Staying late" = a normal Stay late (goHomeLog kind 'late'). "Not approved" (goHomeLog kind 'deny') or no answer 90 min
+  after the day end → clock closes at day end + 30 (7:30 PM; Friday 1:45 PM), or when he left if earlier
+  (autoClosed.how 'notApproved'). While the question is open the normal 1-hour close-out waits (private.late_ask_hold).
+- A clock the day-end close-out closed ('seen' / 'end' / 'notApproved') starts again from the phone once the man is kept late
+  (back_on_job / app_switch; before, only a clock closed because he LEFT could start again — crew 5, 12/2).

@@ -59,7 +59,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs249c1202';</script><script src="config.js"></script>
+<script>window.EX_VER='vs250c1202';</script><script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vh119c1122"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -3726,7 +3726,7 @@ function lunchInfo(p){const tot=lunchMs(p);if(!tot)return {lunch:0,paid:0,unpaid
 const PAY_FROM_H=8;function payStart(p){if(p&&p.src==='fingercheck')return p.in;   // history from Fingercheck: paid as Fingercheck counted it
   // Baruch 11/19: a day booked to start before 8:00 (e.g. crew 5 at 6:30) is paid from the booked start
   let from=PAY_FROM_H*60;try{const k=dkey(p.in);const ck=p.who+'|'+k;const c=payStart._c||(payStart._c={});const hit=c[ck];let b;
-    if(hit&&Date.now()-hit.t<30000)b=hit.b;else{const L=empTimeline(p.who,k).filter(a=>a&&a.site&&a.start!=null);b=L.length?Math.min(...L.map(a=>+a.start)):null;c[ck]={b,t:Date.now()};}
+    if(hit&&Date.now()-hit.t<30000)b=hit.b;else{/* Baruch 12/2 (Fernando: crew booked 6:45, own job at 12:24 → was paid from 8:00): the crew's booked start counts even when his own job hides the crew job on his timeline — same rule as the server (payIn) */const _e=D.emps.find(x=>x.id===p.who);const L=empTimeline(p.who,k).concat(_e&&_e.crew?slotAsgs(_e.crew+'|'+k):[]).filter(a=>a&&a.site&&a.start!=null);b=L.length?Math.min(...L.map(a=>+a.start)):null;c[ck]={b,t:Date.now()};}
     if(b!=null&&b<from)from=b;}catch(e){}
   const d=new Date(p.in);d.setHours(0,from,0,0);return Math.max(p.in,d.getTime());}
 function punchDur(p){if(p&&p.src==='fingercheck'&&p.out)return Math.max(0,(p.out-p.in)/3600000);   // Fingercheck history has no breaks: quick path
@@ -5802,7 +5802,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vh49c1111"></script><script src="p4.js?vh49c1111"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs249c1202"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vh57c1112"></script><script src="p11.js?vs248c1202"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vh63c1112"></script><script src="p14.js?vh135c1124"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs248c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs215c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs248c1202"></script><script src="p24.js?vs218c1201"></script><script src="p26.js?vs248c1202"></script><script src="p27.js?vh131c1123"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
+<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vh49c1111"></script><script src="p4.js?vh49c1111"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs250c1202"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vh57c1112"></script><script src="p11.js?vs248c1202"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vh63c1112"></script><script src="p14.js?vh135c1124"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs248c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs215c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs248c1202"></script><script src="p24.js?vs218c1201"></script><script src="p26.js?vs248c1202"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs250c1202"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
