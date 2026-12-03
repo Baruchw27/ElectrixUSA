@@ -3,15 +3,15 @@
    Baruch, Shia and Yossi one message with link.lateAsk {day, ts, men, close}. This file shows them the question as a popup:
      "Staying late"  → a normal Stay late for those men (goHomeLog kind 'late') — clocks keep running
      "Not approved"  → goHomeLog kind 'deny' — the server closes their clocks at 7:30 PM (Friday 1:45 PM)
-   The first answer counts for everyone; no answer by 8:30 PM (Friday 2:45 PM) = not approved. */
+   The first answer counts for everyone. Nobody answers → the clocks stay open; Payroll is told when each man is out. */
 (function(){
   const T=s=>{try{return t(s);}catch(e){return s;}};
-  try{if(typeof ES==='object')Object.assign(ES,{"Still on site":"Siguen en el trabajo","Staying late — keep the clocks running":"Se quedan tarde — los relojes siguen","Not approved — close at":"No aprobado — cerrar a las","Later":"Después","These men are still on the clock after the day ended. Are they staying late?":"Estos hombres siguen marcando después de terminar el día. ¿Se quedan tarde?","Staying late — clocks keep running":"Se quedan tarde — los relojes siguen","Not approved — clocks close at":"No aprobado — los relojes se cierran a las","No answer by 45 minutes from the message: not approved.":"Sin respuesta en 45 minutos desde el mensaje: no aprobado."});}catch(e){}
+  try{if(typeof ES==='object')Object.assign(ES,{"Still on site":"Siguen en el trabajo","Staying late — keep the clocks running":"Se quedan tarde — los relojes siguen","Not approved — close at":"No aprobado — cerrar a las","Later":"Después","These men are still on the clock after the day ended. Are they staying late?":"Estos hombres siguen marcando después de terminar el día. ¿Se quedan tarde?","Staying late — clocks keep running":"Se quedan tarde — los relojes siguen","Not approved — clocks close at":"No aprobado — los relojes se cierran a las","No answer: the clocks stay open, and the office is told when each man leaves.":"Sin respuesta: los relojes quedan abiertos y se avisa a la oficina cuando cada uno sale."});}catch(e){}
   let snooze=0;
   const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   function openAsk(){
     try{const m=me&&me();if(!m||!window.D)return null;const today=dayKey(Date.now());
-      const its=(D.inbox||[]).filter(x=>x&&x.to===m.id&&x.link&&x.link.lateAsk&&x.link.lateAsk.day===today&&Date.now()-x.link.lateAsk.ts<50*60000).sort((a,b)=>b.ts-a.ts);
+      const its=(D.inbox||[]).filter(x=>x&&x.to===m.id&&x.link&&x.link.lateAsk&&x.link.lateAsk.day===today).sort((a,b)=>b.ts-a.ts);
       for(const it of its){const A=it.link.lateAsk;
         const left=(A.men||[]).filter(id=>!(D.goHomeLog||[]).some(g=>g&&g.who===id&&g.ts>A.ts)&&(D.punches||[]).some(p=>p.who===id&&!p.out&&!p.voided));
         if(left.length)return {it,A,left};}
@@ -31,7 +31,7 @@
     const body='<div style="color:var(--g5);font-size:13px;margin-bottom:8px">'+esc(T('These men are still on the clock after the day ended. Are they staying late?'))+'</div>'+q.left.map(row).join('')
       +'<button class="btn" style="margin-top:12px" onclick="p28Ans(true)">'+esc(T('Staying late — keep the clocks running'))+'</button>'
       +'<button class="btn sec2" style="margin-top:8px" onclick="p28Ans(false)">'+esc(T('Not approved — close at'))+' '+esc(q.A.close)+'</button>'
-      +'<div style="color:var(--g5);font-size:12px;margin-top:8px">'+esc(T('No answer by 45 minutes from the message: not approved.'))+'</div>';
+      +'<div style="color:var(--g5);font-size:12px;margin-top:8px">'+esc(T('No answer: the clocks stay open, and the office is told when each man leaves.'))+'</div>';
     ask('🕒 '+T('Still on site'),body,()=>{snooze=Date.now()+5*60000;},T('Later'));
   }catch(e){}}
   try{setInterval(tick,4000);}catch(e){}

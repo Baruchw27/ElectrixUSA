@@ -2,8 +2,9 @@
 --  • 45 min after a man's day end (7:45 PM; Friday 2:00 PM; or his "Go home at" + 45) and he is still on the clock at a job →
 --    ONE message + popup to Baruch, Shia and Yossi (server_config late_ask_to): "Staying late?"
 --  • Approved (a normal Stay late, goHomeLog kind 'late') → clocks keep running, as with Stay late.
---  • Not approved (goHomeLog kind 'deny') or no answer 90 min after the day end → clock closes at day end + 30 min
---    (7:30 PM; Friday 1:45 PM), or when he left if that was earlier. Until then the normal 1-hour close-out waits.
+--  • Not approved (goHomeLog kind 'deny') → clock closes at day end + 30 min (7:30 PM; Friday 1:45 PM), or when he left if earlier.
+--  • Nobody answered → the clock stays open (the 1-hour close-out waits, the tracker keeps working); when he is out,
+--    Payroll (clock_check_to) is told it is a late punch-out. Next day → the normal close-out applies again.
 --  • A clock the day-end close-out already closed ('seen' / 'end' / 'notApproved') starts again from the phone once the
 --    man is kept late (before, only a clock closed because he LEFT could start again).
 create or replace function private.late_ask_hold(p_who text, p_day text) returns boolean
@@ -38,8 +39,8 @@ begin
       gk := (select coalesce(g.data->>'kind','home') from records g where g.coll = 'goHomeLog' and not g.deleted and g.data->>'who' = e.id
                and public._num(g.data->>'ts') > public._num(a->>'ts') order by public._num(g.data->>'ts') desc limit 1);
       if gk = 'late' then res := 'approved';
-      elsif gk = 'deny' or (gk is null and hm >= aend + 90) then
-        res := case when gk = 'deny' then 'denied' else 'noanswer' end;
+      elsif gk = 'deny' then
+        res := 'denied';
         if hasp then
           pin := public._num(p.data->>'in'); aw := public._num(p.data->>'away');
           cl := (extract(epoch from ((d::date + make_interval(mins => aend + 30))::timestamp at time zone 'America/New_York'))*1000)::bigint;
@@ -50,9 +51,27 @@ begin
           closehm := to_char(to_timestamp(cl/1000.0) at time zone 'America/New_York','FMHH12:MI AM');
           perform private.notify_now(e.id, '🕒 Staying late was not approved — your clock was closed at ' || closehm || '. Tell the office if that is wrong.',
             '🕒 Quedarse tarde no fue aprobado — su reloj se cerró a las ' || closehm || '. Avise a la oficina si está mal.', 'warn', jsonb_build_object('tab','punch'), null);
-          closed := closed + 1;
+          closed := closed + 1; closehm := null;
         end if;
       elsif gk is not null then res := 'home';
+      elsif not hasp then
+        -- Baruch 12/2 night: nobody answered → the clock was left open; now he is out → tell Payroll it is a late punch-out
+        res := 'left';
+        select r.data into p from records r where r.coll = 'punches' and not r.deleted and r.data->>'who' = e.id and r.data->>'voided' is null
+            and jsonb_typeof(r.data->'out') = 'number'
+            and to_char(to_timestamp(public._num(r.data->>'in')/1000.0) at time zone 'America/New_York','YYYY-MM-DD') = d
+          order by public._num(r.data->>'out') desc limit 1;
+        if found then
+          closehm := to_char(to_timestamp(public._num(p.data->>'out')/1000.0) at time zone 'America/New_York','FMHH12:MI AM');
+          sn := split_part(coalesce((select data->>'name' from records where coll = 'sites' and id = p.data->>'site'), p.data->'newJob'->>'text', 'a job'), ',', 1);
+          for x in select jsonb_array_elements_text(coalesce((select v::jsonb from server_config where k = 'clock_check_to'), '["o1"]'::jsonb)) loop
+            perform private.notify_now(x,
+              '🕒 Late punch-out: ' || coalesce(e.data->>'name', e.id) || ' was on the clock until ' || closehm || ' (' || sn || '). Nobody approved staying late — please check his hours.',
+              '🕒 Salida tarde: ' || coalesce(e.data->>'name', e.id) || ' estuvo marcando hasta las ' || closehm || ' (' || sn || '). Nadie aprobó quedarse tarde — revise sus horas.',
+              'warn', jsonb_build_object('tab','hours'), null);
+          end loop;
+          closehm := null;
+        end if;
       else res := null; end if;
       if res is not null then asks := jsonb_set(asks, array[e.id, 'done'], to_jsonb(res)); end if;
       continue;

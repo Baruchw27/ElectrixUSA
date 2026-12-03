@@ -336,8 +336,11 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
 ## Still on site after hours (STAGING vs250, 12/2 night — not live yet; sql/late_ask_1202.sql, staging/p28.js)
 - 45 min after a man's day end (7:45 PM; Friday 2:00 PM; "Go home at" + 45) and still on the clock at a job → one message +
   popup to Baruch, Shia, Yossi (server_config late_ask_to, default ["u1","o1","u2"]). First answer counts for all.
-- "Staying late" = a normal Stay late (goHomeLog kind 'late'). "Not approved" (goHomeLog kind 'deny') or no answer 90 min
-  after the day end → clock closes at day end + 30 (7:30 PM; Friday 1:45 PM), or when he left if earlier
-  (autoClosed.how 'notApproved'). While the question is open the normal 1-hour close-out waits (private.late_ask_hold).
+- "Staying late" = a normal Stay late (goHomeLog kind 'late'). "Not approved" (goHomeLog kind 'deny') → clock closes at day
+  end + 30 (7:30 PM; Friday 1:45 PM), or when he left if earlier (autoClosed.how 'notApproved').
+- Nobody answers (Baruch 12/2 10:51 PM: "just leave it open"): the clock stays open — the 1-hour close-out waits
+  (private.late_ask_hold) and the tracker keeps working for him that day (owntracks workWindow reads server_config late_ask).
+  When he is out, Payroll (clock_check_to) gets "Late punch-out: … nobody approved staying late". Next day the normal
+  close-out applies again (a phone that never reported him leaving → closed at last seen).
 - A clock the day-end close-out closed ('seen' / 'end' / 'notApproved') starts again from the phone once the man is kept late
   (back_on_job / app_switch; before, only a clock closed because he LEFT could start again — crew 5, 12/2).
