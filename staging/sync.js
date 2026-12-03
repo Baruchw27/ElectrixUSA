@@ -468,10 +468,24 @@ function subscribe(){const ch=sb.channel('records-'+Date.now().toString(36)+Math
     liveAt[r.coll+'\u0001'+r.id]=Date.now();
     if(queue[r.coll+'\u0001'+r.id])return;                         // we have a newer local change in flight
     if(!r.deleted&&snap[key]&&snap[key][r.id]===j)return;          // already have it
+    // Baruch 12/3 11:42 AM ("it keeps jumping back", Shauly can't add a job / put up a document): the automatic time clock
+    // writes each man's "last seen" every 5 minutes — ~160 times an hour with 14 men — and every one redrew the whole app on
+    // every phone, closing the keyboard and open choices. A change that is ONLY that "last seen" now updates quietly; the
+    // live views pick it up on their own next draw (at most once a minute, see bump).
+    let quiet=false;if(!r.deleted&&r.coll==='punches'&&snap[key]&&snap[key][r.id]){try{const a=JSON.parse(snap[key][r.id]),b=JSON.parse(j);delete a.seen;delete b.seen;quiet=canon(a)===canon(b);}catch(e){}}
     if(r.deleted&&!(snap[key]&&r.id in snap[key]))return;
     applyRows([r],{replace:false});if(r.deleted){if(snap[key])delete snap[key][r.id];}else{(snap[key]=snap[key]||{})[r.id]=j;}
-    saveSoon();bump();}).subscribe(s=>{log('realtime',s);if(chan===ch){st.live=s==='SUBSCRIBED';paint();}ch._ok=s==='SUBSCRIBED';});}
-function bump(){clearTimeout(renderT);renderT=setTimeout(()=>{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.value){renderT=setTimeout(bump,1500);return;}try{renderAll();}catch(e){log(e);}try{if(typeof renderBell==='function')renderBell();}catch(e){}},250);}
+    saveSoon();if(quiet)bumpLive();else bump();}).subscribe(s=>{log('realtime',s);if(chan===ch){st.live=s==='SUBSCRIBED';paint();}ch._ok=s==='SUBSCRIBED';});}
+// Baruch 12/3: a redraw waits while the person is busy — typing (even in an empty box), a dialog or sheet open, a schedule card
+// open for editing, a file being picked, or a tap/scroll in the last 4 seconds — and runs once they stop.
+let lastUse=0;try{['pointerdown','touchstart','keydown','scroll','wheel'].forEach(ev=>document.addEventListener(ev,()=>{lastUse=Date.now();},{capture:true,passive:true}));}catch(e){}
+let picking=0;try{document.addEventListener('click',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='file')picking=Date.now();},true);window.addEventListener('focus',()=>{if(picking)setTimeout(()=>{picking=0;},3000);});}catch(e){}
+function busy(){try{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file')return true;if(a&&a.isContentEditable)return true;
+  if(picking&&Date.now()-picking<120000)return true;if(Date.now()-lastUse<4000)return true;
+  if(Date.now()-lastUse<90000&&document.querySelector('.ov:not(.hid),.sheet.on,.p23jo,#p23al,.p23jr.nw'))return true;}catch(e){}return false;}   // an open panel holds the redraw while it is being used (90 s)
+let liveT=null,liveAt0=0;function bumpLive(){if(liveT)return;const w=Math.max(0,60000-(Date.now()-liveAt0));liveT=setTimeout(()=>{liveT=null;if(busy()){bumpLive();return;}liveAt0=Date.now();try{renderAll();}catch(e){log(e);}},w);}
+window.EX_busy=()=>busy();window.EX_bump=()=>bump();window.EX_bumpLive=()=>bumpLive();
+function bump(){clearTimeout(renderT);renderT=setTimeout(()=>{if(busy()){renderT=setTimeout(bump,1500);return;}liveAt0=Date.now();try{renderAll();}catch(e){log(e);}try{if(typeof renderBell==='function')renderBell();}catch(e){}},250);}
 
 // ---------- status pill ----------
 function paint(){let el=document.getElementById('exSync');if(!el){el=document.createElement('div');el.id='exSync';el.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom));z-index:900;font-size:12px;padding:5px 11px;border-radius:99px;background:#1F1E2A;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);display:none;pointer-events:none';document.body.appendChild(el);}
