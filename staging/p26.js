@@ -10,7 +10,7 @@
    "Every workday" = Monday–Friday. Undo for 10 seconds works as before. */
 (function(){
 if(typeof D==='undefined'||!window.P23||!window.P21||window.P26)return;
-const L26={'Add a job':'Agregar un trabajo','It goes on the list after the last job — no time to pick':'Va en la lista después del último trabajo — sin escoger hora','That is already the last job on the list':'Ese ya es el último trabajo de la lista','Edit':'Editar','Add another job':'Agregar otro trabajo','Copy':'Copiar','Done':'Listo','This day':'Este día','This week':'Esta semana','Every workday':'Cada día de trabajo',
+const L26={'Add a job':'Agregar un trabajo','It goes on the list after the last job — no time to pick':'Va en la lista después del último trabajo — sin escoger hora','That is already the last job on the list':'Ese ya es el último trabajo de la lista','Edit':'Editar','Add another job':'Agregar otro trabajo','Copy':'Copiar','Done':'Listo','This day':'Este día','This week':'Esta semana','Every workday':'Cada día de trabajo','Today stays. From tomorrow on, this crew has no job of its own':'Hoy queda. Desde mañana esta cuadrilla no tiene trabajo propio',
  'Search jobs…':'Buscar trabajos…',"This crew's recent jobs":'Trabajos recientes de esta cuadrilla','Active jobs':'Trabajos activos','No jobs found':'No se encontraron trabajos',
  'Start':'Empieza','Until must be later than the start':'Hasta debe ser después del inicio','Go home at':'Se van a casa a las','Save':'Guardar','Cancel':'Cancelar','Who goes there?':'¿Quién va allí?','Pick at least one man':'Elija por lo menos un hombre',
  'Back to his crew':'Volver con su cuadrilla','All day':'Todo el día','From now':'Desde ahora','From a time':'Desde una hora','Move':'Mover','Take this job off?':'¿Quitar este trabajo?',
@@ -423,7 +423,16 @@ P23.crewMenu=(cid,k)=>{const own=real(slotAsgs(cid+'|'+k));const rows=[].concat(
   ask(crewName(cid)+(own.length?' · '+scAddr(own[0].site).a.replace(/&amp;/g,'&'):''),'<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">'+rows.map(r=>'<button class="btn sec2" type="button" style="text-align:left" onclick="hide(\'m-ask\');'+r.on+'">'+r.l+(r.s?'<div style="font-size:12px;font-weight:400;color:var(--g4)">'+r.s+'</div>':'')+'</button>').join('')+'</div>',null);
   const ok=document.getElementById('askOk');if(ok&&ok.parentNode)ok.parentNode.style.display='none';};
 
-window.P26={setAfter,
+// Baruch 12/3: "Repeat" is back on a booked job (the only job of the crew that day): this day / this week / every workday,
+// and an ongoing job can be stopped from the card ("Stop after today" on today, "Stop from this day" on a later day).
+async function repeatJob(cid,k,ref,how){if(!schedCanEdit())return;const L=real(slotAsgs(cid+'|'+k)).sort((a,b)=>a.start-b.start);const a=L.find(x=>x.id===ref)||L[0];if(!a)return;
+  const isOng=!!ruleOn(cid,k)&&!D.sched[cid+'|'+k];if(how==='day'){if(isOng)return stopAt(cid,k,0,a);return;}
+  if(how==='ong'&&isOng)return;const keep=S;S={cid,k,how,st:a.start,en:a.end==null?null:a.end,note:a.note||''};try{await saveBook(a.site);}finally{S=keep;}try{renderSched();}catch(e){}}
+function stopAt(cid,k,keepDay,only){const r=ruleOn(cid,k);if(!r)return;const nm=(siteName(r.site)||'').split(',')[0];const to=keepDay?k:addD(k,-1);
+  askConfirm(T('Stop')+' '+nm+' '+T('every workday')+'? '+(keepDay?T('Today stays. From tomorrow on, this crew has no job of its own'):T('From')+' '+fmtDay(k)+' '+T('on, this crew has no job of its own'))+'.',async()=>{const ck='ONG:'+cid+':'+r.ruleId;const key=cid+'|'+k;const keys=[ck];if(only)keys.push(key);
+    await put(keys,()=>{if((r.from||'')>to)delete D.sched[ck];else D.sched[ck]=Object.assign({},D.sched[ck],{to,rev:(r.rev||0)+1,by:me().id,at:Date.now()});
+      if(only)D.sched[key]=dayRow(key,[{site:only.site,start:only.start,end:only.end==null?endOf(k):only.end,note:only.note||''}],k);},T('Saved'));try{renderSched();}catch(e){}},T('Stop it'));}
+window.P26={repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
   edit:(cid,k)=>{ED={cid,k};renderSched();setTimeout(()=>{const c=document.querySelector('#todayBoard .p23card[data-crew="'+cid+'"]');if(c)try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},50);},
   done:()=>{ED=null;renderSched();},
   editJob:i=>{const {cid,k}=ED;openSheet({mode:'job',cid,k,i,one:crewDay(cid,k).length<=1});},
