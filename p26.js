@@ -31,7 +31,7 @@ const fmtDay=k=>new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'short',m
 const real=L=>(L||[]).filter(a=>a&&a.site&&a.start!=null);
 const men=cid=>(D.emps||[]).filter(e=>e.crew===cid&&!e.inactive&&e.active!==false);
 const crewName=cid=>{const c=D.crews.find(x=>x.id===cid);return c?c.name:nameOf(cid);};
-const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;if(a.after)o.after=a.after;if(a.timed)o.timed=true;if(a.own)o.own=true;if(a.until&&o.end!=null)o.until=true;if(a.with)o.with=a.with;if(a.noteTr&&o.note){o.noteTr=a.noteTr;o.noteLang=a.noteLang||'';}return o;};
+const clean=a=>{const o={id:a.id&&a.id!=='ong'?a.id:newAsgId(),site:a.site,start:a.start,end:a.end==null?null:a.end,note:a.note||''};if(a.remind)o.remind=true;if(a.stay===true||a.stay===false)o.stay=a.stay;if(a.home)o.home=true;if(a.open)o.open=true;if(a.ret)o.ret=a.ret;if(a.seq)o.seq=true;if(a.after)o.after=a.after;if(a.timed)o.timed=true;if(a.own)o.own=true;if(a.until&&o.end!=null)o.until=true;if(a.with)o.with=a.with;if(a.noteTr&&o.note){o.noteTr=a.noteTr;o.noteLang=a.noteLang||'';}return o;};
 // one clean day: in time order, each job ends where the next starts, only the last can be "go home", the same job back to back = one
 function tidy(L,k){let W0=real(L).map(a=>Object.assign({},a)).sort((a,b)=>a.start-b.start);
   // first: the same job twice at overlapping times = one job (8–7 and 8–5 → 8–7)
@@ -439,7 +439,10 @@ async function setWith(cid,k,ref,crewId){if(!schedCanEdit())return;const g=gFind
 async function setMorning(cid,k,ref){if(!schedCanEdit())return;const g=gFind(cid,k,ref);if(!g)return;const st0=(()=>{try{return crewHours(cid,k).st;}catch(e){return DAY_START;}})();
   const fn=a=>{const o=Object.assign({},a,{start:st0});delete o.seq;delete o.after;delete o.timed;delete o.remind;return o;};
   await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,fn));try{renderSched();}catch(e){}}
-window.P26={setMorning:(c,k,i)=>setMorning(c,k,i),setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
+// Baruch 12/3: on a man's own job — "All day here" (stay:true) or "Back to the crew when done" (stay:false); his Home, his schedule page and the card follow it
+async function setStay(cid,k,ref,v){if(!schedCanEdit())return;const g=gFind(cid,k,ref);if(!g)return;const fn=a=>Object.assign({},a,{stay:!!v});
+  await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,fn));try{renderSched();}catch(e){}}
+window.P26={setStay:(c,k,i,v)=>setStay(c,k,i,v),setMorning:(c,k,i)=>setMorning(c,k,i),setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
   edit:(cid,k)=>{ED={cid,k};renderSched();setTimeout(()=>{const c=document.querySelector('#todayBoard .p23card[data-crew="'+cid+'"]');if(c)try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},50);},
   done:()=>{ED=null;renderSched();},
   editJob:i=>{const {cid,k}=ED;openSheet({mode:'job',cid,k,i,one:crewDay(cid,k).length<=1});},
