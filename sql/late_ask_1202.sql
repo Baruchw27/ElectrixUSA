@@ -9,7 +9,7 @@
 --    man is kept late (before, only a clock closed because he LEFT could start again).
 create or replace function private.late_ask_hold(p_who text, p_day text) returns boolean
 language sql stable security definer set search_path = public as $f$
-  select coalesce((select (v::jsonb->>'day') = p_day and (v::jsonb->'asks') ? p_who and not ((v::jsonb->'asks'->p_who) ? 'done')
+  select p_day = to_char(now() at time zone 'America/New_York','YYYY-MM-DD') and coalesce((select (v::jsonb->>'day') = p_day and (v::jsonb->'asks') ? p_who and not ((v::jsonb->'asks'->p_who) ? 'done')
                    from server_config where k = 'late_ask'), false) $f$;
 
 create or replace function private.late_ask_tick(p_now timestamptz default now()) returns jsonb

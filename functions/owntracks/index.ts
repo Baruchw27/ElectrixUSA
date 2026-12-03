@@ -222,6 +222,10 @@ async function workWindow(adm: any, emp: any, user: string, now: number): Promis
   const { data: gl } = await adm.from("records").select("data").eq("coll", "goHomeLog").eq("deleted", false).eq("data->>who", user);
   const today = (gl || []).map((r: any) => r.data || {}).filter((x: any) => Number(x.ts) > 0 && dkey(Number(x.ts)) === day).sort((a: any, b: any) => Number(a.ts) - Number(b.ts));
   const lateAt = today.filter((x: any) => x.kind === "late").map((x: any) => Number(x.ts)).pop();
+  // Baruch 12/2 night: "still on site — staying late?" was asked and nobody answered → his clock is left open, so the tracker
+  // keeps working for him the rest of that day (it has to see him leave). private.late_ask_tick keeps the list.
+  if (!lateAt) { try { const { data: la } = await adm.from("server_config").select("v").eq("k", "late_ask").maybeSingle(); const st = la?.v ? JSON.parse(la.v) : null;
+      const a = st && st.day === day && st.asks ? st.asks[user] : null; if (a && !a.done) return true; } catch (_) { /* no list → normal hours */ } }
   if (!lateAt) return false;
   const homeAt = today.filter((x: any) => x.kind !== "late" && Number(x.ts) > lateAt).map((x: any) => Number(x.ts))[0];
   return homeAt ? now < homeAt + 3600000 : true;

@@ -333,7 +333,7 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
   finished job was never seen: no switch, and his clock closed. Finished jobs NOT on his schedule are still skipped. His
   phone also watches scheduled finished jobs. (A man with no open clock still goes through the 5-minute rule → ot_switch.)
 
-## Still on site after hours (STAGING vs250, 12/2 night — not live yet; sql/late_ask_1202.sql, staging/p28.js)
+## Still on site after hours (live 12/2 11:05 PM: app vh154 p28.js, owntracks v27, sql/late_ask_1202.sql)
 - 45 min after a man's day end (7:45 PM; Friday 2:00 PM; "Go home at" + 45) and still on the clock at a job → one message +
   popup to Baruch, Shia, Yossi (server_config late_ask_to, default ["u1","o1","u2"]). First answer counts for all.
 - "Staying late" = a normal Stay late (goHomeLog kind 'late'). "Not approved" (goHomeLog kind 'deny') → clock closes at day
