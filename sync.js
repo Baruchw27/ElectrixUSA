@@ -390,11 +390,13 @@ async function pullAll(){const rows=[];const PAGE=1000;
   const t0=Date.now();const since=new Date(t0-HIST_DAYS*864e5).toISOString();
   // pages are read in a fixed order (coll, id); without an order a row changed mid-download could be missed or doubled
   async function pages(mk){let from=0;while(true){const r=await withTO(mk().order('coll').order('id').range(from,from+PAGE-1),20000,'download');if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<PAGE)break;from+=PAGE;}}
-  await pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').not('coll','in','('+HIST_COLLS.join(',')+')'));
   const lim=Date.now()-HIST_MS,limD=new Date(lim).toISOString().slice(0,10);
-  await pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').gt('updated_at',since).gte('data->>in',String(lim-2*864e5)));
-  await pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','travel').gt('updated_at',since).gte('data->>date',limD));
-  await pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').in('coll',HIST_COLLS.filter(k=>k!=='punches'&&k!=='travel')).gt('updated_at',since));
+  // Baruch 12/3 (app slow to open): the four parts download side by side instead of one after another
+  await Promise.all([
+    pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').not('coll','in','('+HIST_COLLS.join(',')+')')),
+    pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').gt('updated_at',since).gte('data->>in',String(lim-2*864e5))),
+    pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','travel').gt('updated_at',since).gte('data->>date',limD)),
+    pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').in('coll',HIST_COLLS.filter(k=>k!=='punches'&&k!=='travel')).gt('updated_at',since))]);
   lastPull=srvTime(rows,t0);fullAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
 // signed in but the server no longer lets this person in (turned off by the office): wipe this phone's copy and go to sign-in
 async function turnedOff(){let member=true;try{const r=await withTO(sb.rpc('is_member'),6000,'access check');if(r&&!r.error&&r.data===false){const t=await withTO(sb.rpc('no_team_yet'),6000,'team check');member=!!(t&&t.data===true);}}catch(e){return false;}
@@ -438,10 +440,18 @@ function listKeepNewer(old,inc){if(!old||typeof old!=='object'||!inc||typeof inc
 // full download in the background (quick start runs it twice a day)
 let refreshing=false;
 async function refreshAll(){if(refreshing||!REAL||!ready||!st.online)return;refreshing=true;
-  try{if(await turnedOff())return;const rows=await pullAll();if(rows.length){applyRows(rows,{replace:true});applyPendingQueue();takeSnap();seenSave(localSave());bump();}
-    try{if(typeof applyTabs==='function')applyTabs();if(typeof renderAll==='function')renderAll();}catch(e){}}
+  try{if(await turnedOff())return;const rows=await pullAll();
+    // Baruch 12/3 ("it bounces" after opening): the twice-a-day full check redrew the whole app even when nothing had
+    // changed. Now it only applies and redraws when the server's copy really differs, and the redraw waits until the
+    // person is not in the middle of something (bump).
+    if(rows.length&&fullDiffers(rows)){applyRows(rows,{replace:true});applyPendingQueue();takeSnap();seenSave(localSave());bump();}
+    else seenSave(localSave());}
   catch(e){log('refresh',e);}finally{refreshing=false;}}
 window.EX_refreshAll=refreshAll;
+function fullDiffers(rows){try{const got={};for(const r of rows){const k=r.coll;if(r.deleted){if(snap[k]&&r.id in snap[k])return true;continue;}
+    (got[k]=got[k]||new Set()).add(r.id);if(!snap[k]||snap[k][r.id]!==snapJ(k,r.data))return true;}
+  for(const k of Object.keys(snap)){if(k==='_'||HIST_COLLS.includes(k))continue;const g=got[k];for(const id of Object.keys(snap[k]||{}))if(!g||!g.has(id))return true;}
+  return false;}catch(e){return true;}}
 function applyRows(rows,{replace}){applying=true;try{
   if(replace){colls().forEach(k=>{if(k==='_')return;D[k]=Array.isArray(D[k])?[]:{};});}
   // Baruch 11/9: Reports 'all time' brought in ~11,000 old punches and froze the phone — looking each one up in a long list
