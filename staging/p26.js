@@ -432,7 +432,10 @@ function stopAt(cid,k,keepDay,only){const r=ruleOn(cid,k);if(!r)return;const nm=
   askConfirm(T('Stop')+' '+nm+' '+T('every workday')+'? '+(keepDay?T('Today stays. From tomorrow on, this crew has no job of its own'):T('From')+' '+fmtDay(k)+' '+T('on, this crew has no job of its own'))+'.',async()=>{const ck='ONG:'+cid+':'+r.ruleId;const key=cid+'|'+k;const keys=[ck];if(only)keys.push(key);
     await put(keys,()=>{if((r.from||'')>to)delete D.sched[ck];else D.sched[ck]=Object.assign({},D.sched[ck],{to,rev:(r.rev||0)+1,by:me().id,at:Date.now()});
       if(only)D.sched[key]=dayRow(key,[{site:only.site,start:only.start,end:only.end==null?endOf(k):only.end,note:only.note||''}],k);},T('Saved'));try{renderSched();}catch(e){}},T('Stop it'));}
-window.P26={repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
+// Baruch 12/3: a man's job can be switched in place between "stays at that job" and "follows crew N all day" (no delete + add)
+async function setWith(cid,k,ref,crewId){if(!schedCanEdit())return;const g=gFind(cid,k,ref);if(!g)return;const fn=a=>{const o=Object.assign({},a);if(crewId)o.with=crewId;else delete o.with;return o;};
+  await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,fn));try{renderSched();}catch(e){}}
+window.P26={setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
   edit:(cid,k)=>{ED={cid,k};renderSched();setTimeout(()=>{const c=document.querySelector('#todayBoard .p23card[data-crew="'+cid+'"]');if(c)try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},50);},
   done:()=>{ED=null;renderSched();},
   editJob:i=>{const {cid,k}=ED;openSheet({mode:'job',cid,k,i,one:crewDay(cid,k).length<=1});},
