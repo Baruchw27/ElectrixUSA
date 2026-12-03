@@ -197,6 +197,11 @@ const JI=(d)=>'<svg viewBox="0 0 16 16" width="13" height="13" fill="none" strok
 const JIC={aft:JI('<path d="M3.5 3v5.5h8.5M9 5.2 12.3 8.5 9 11.8"/>'),rep:JI('<path d="M12.6 8a4.6 4.6 0 1 1-1.5-3.4"/><path d="M11.6 2.4v2.6H9"/>'),go:JI('<path d="M2.5 8h10M9 4.2 12.8 8 9 11.8"/>'),up:JI('<path d="M8 13.5v-10M4.2 7 8 3.2 11.8 7"/>'),time:JI('<circle cx="8" cy="8" r="5.6"/><path d="M8 4.9V8l2.1 1.4"/>'),men:JI('<circle cx="8" cy="5.4" r="2.5"/><path d="M3.2 13.4c.5-2.6 2.4-4 4.8-4s4.3 1.4 4.8 4"/>'),x:JI('<path d="M4 4l8 8M12 4l-8 8"/>')};
 // Baruch 12/2: one man's day as ONE list in the order he does it — the crew's jobs, with his own jobs put where they belong:
 // a job "after <crew job>" right after it, a job at a time by its time, a job with no time right after his previous own job
+// Baruch 12/3 9:23 AM (Luis at 110 E Willow all day, his Home said "Then: 9 Summit"): a man's own job that starts with the day, has no
+// "Until" and is the last thing on his list IS his day — he does not go back to his crew, so the crew's jobs are not on his list.
+// A job that starts later (John at 1 PM) or has an Until still ends with "back with the crew".
+function allDayOwn(cid,own,k){try{if(!own||!own.length)return false;const L=own.slice().sort((a,b)=>a.start-b.start);const a=L[L.length-1];const st0=P26.crewHours(cid,k).st;
+  return !a.seq&&!a.after&&!a.until&&!a.with&&!a.home&&L[0].start<=st0&&(L.length===1||L.slice(0,-1).every(x=>x.end!=null));}catch(e){return false;}}
 function dayMerge(asgs,own){const M=asgs.map(a=>Object.assign({},a));let last=-1;own.forEach(o=>{const x=Object.assign({},o,{_own:true});let at=-1;
     const ai=o.after?M.findIndex(a=>!a._own&&a.site===o.after):-1;
     if(ai>=0){at=ai+1;while(at<M.length&&M[at]._own)at++;}else if(o.seq&&last>=0)at=last+1;else{at=0;M.forEach((a,i)=>{if(a.start<o.start||(a.start===o.start&&a._own))at=i+1;});}
@@ -216,7 +221,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const t0=todayK(),isT=k===t0,past=k<t
       sub=a.after&&!P.ro?T('after')+' '+scAddr(a.after).a.replace(/&amp;/g,'&'):[ad.b.replace(/&amp;/g,'&'),(!a.timed&&!gm&&!a.seq&&i>0?T('from')+' '+fMin(a.start):'')].filter(Boolean).join(' · ');}
     if(!gm&&first&&extra){sub+=(sub?' · ':'')+extra;}if(!gm)first=false;
     // Baruch 12/3: a man put on a job STAYS at that job; when another crew is booked there too the row says so by itself
-    if(gm&&!a.with&&!cls&&!P.ro){try{const oc=D.crews.filter(x=>x.id!==c.id&&real(slotAsgs(x.id+'|'+k)).some(y=>y.site===a.site));if(oc.length)sub+=(sub?' · ':'')+oc.map(x=>x.name).join(', ')+' '+T(oc.length>1?'are there too':'is there too');}catch(e){}}
+    if(gm&&!a.with&&cls!=='done'){try{const oc=D.crews.filter(x=>x.id!==c.id&&real(slotAsgs(x.id+'|'+k)).some(y=>y.site===a.site));if(oc.length)sub+=(sub?' · ':'')+oc.map(x=>x.name).join(', ')+' '+T(oc.length>1?'are there too':'is there too');}catch(e){}}
     if(a.with){const wc=D.crews.find(x=>x.id===a.with);if(wc){const A2=real(slotAsgs(a.with+'|'+k)).sort((x,y)=>x.start-y.start);const cur=open.length?{site:open[open.length-1].site}:curAsg(A2,k);ad.a=E(T('With')+' '+wc.name);const at=cur?scAddr(cur.site).a.replace(/&amp;/g,'&'):'';sub=cls==='now'?[T('now at')+' '+at,sub].filter(Boolean).join(' · '):at;}}
     return {it,a,gm,ad,st,cls,sub,open};});
   // a man who was sent and has not clocked in there yet is "Going" (not Next / Later)
@@ -236,7 +241,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const t0=todayK(),isT=k===t0,past=k<t
         +(canRep&&P.rp2?'<div class="p23sg" onclick="event.stopPropagation()">'+[['day','This day'],['week','This week'],['ong','Every workday']].map(x=>'<span class="'+((isOng?'ong':'day')===x[0]?'on':'')+'" onclick="P26.repeat('+R+',\''+x[0]+'\')">'+E(T(x[1]))+'</span>').join('')+'</div>'+(isOng&&!(ruleFor(c.id,k)||{}).to?'<div onclick="event.stopPropagation();P26.stopAt('+A+','+(isT?1:0)+')" style="padding:9px 0 2px;font-size:13px;font-weight:500;color:#d93025;cursor:pointer">'+E(T(isT?'Stop after today':'Stop from this day'))+'</div>':''):'')
         +(P.jt?'<div class="p23hp p23tp" onclick="event.stopPropagation()"><div><span>'+E(T('From'))+'</span><input type="time" value="'+(P.tF!=null?P.tF:(a.timed?hh0(a.start):''))+'" onchange="P23.tV(\'f\',this.value)"></div><div><span>'+E(T('Until'))+'</span><input type="time" value="'+(P.tU!=null?P.tU:(a.until&&a.end!=null?hh0(a.end):''))+'" onchange="P23.tV(\'u\',this.value)"></div></div>'+(gm?'<div class="p23jm" onclick="event.stopPropagation()"><em>'+E(T('After'))+'</em>'+real(slotAsgs(c.id+'|'+k)).filter(x=>!x.with&&x.site!==a.site).sort((x,y)=>x.start-y.start).map(x=>'<span class="aj'+(a.after===x.site?' on':'')+'" onclick="P26.setAfter('+R+',\''+(a.after===x.site?'':jsq(x.site))+'\')">'+scAddr(x.site).a+'</span>').join('')+'</div>':'')+'<div class="p23jm" onclick="event.stopPropagation()"><em>'+E(T('Empty = by the order · till done'))+'</em><a onclick="P23.tGo('+E(JSON.stringify([c.id,k,ref]))+')">'+E(T('Done'))+'</a></div>'
           :'<input class="p23nt" onclick="event.stopPropagation()" placeholder="'+E(T('Note for the men…'))+'" value="'+E(a.note||'')+'" maxlength="200" onchange="P26.setNote('+R+',this.value)">');}
-    return '<div class="p23jr '+cls+'"'+(can?' onclick="event.stopPropagation();P23.jo(\''+jsq(key)+'\')"':(P.ro?' onclick="openFolder(\''+jsq(a.site)+'\')"':''))+'><span class="a"><b>'+ad.a+'</b><i>'+who+(who&&sub?' · ':'')+E(sub)+'</i>'+(sec&&sec.one&&a._own?'<i class="oy">'+E(T('only you'))+'</i>':'')+(a.note?'<q>'+E(noteT(a))+'</q>':'')+'</span><span class="s">'+E(st)+(cls!=='dn'&&cls!=='now'&&a.timed?'<small class="at">'+E(T('at')+' '+fMin(a.start))+'</small>':'')+(cls!=='dn'&&a.until&&a.end!=null?'<small>'+E(T('till')+' '+fMin(a.end))+'</small>':'')+'</span></div>'+o;});
+    return '<div class="p23jr '+cls+'"'+(can?' onclick="event.stopPropagation();P23.jo(\''+jsq(key)+'\')"':(P.ro?' onclick="openFolder(\''+jsq(a.site)+'\')"':''))+'><span class="a"><b>'+ad.a+'</b><i>'+who+(who&&sub?' · ':'')+E(sub)+'</i>'+(sec&&sec.one&&a._own&&!/there too|también está|también están/.test(sub)?'<i class="oy">'+E(T('only you'))+'</i>':'')+(a.note?'<q>'+E(noteT(a))+'</q>':'')+'</span><span class="s">'+E(st)+(cls!=='dn'&&cls!=='now'&&a.timed?'<small class="at">'+E(T('at')+' '+fMin(a.start))+'</small>':'')+(cls!=='dn'&&a.until&&a.end!=null?'<small>'+E(T('till')+' '+fMin(a.end))+'</small>':'')+'</span></div>'+o;});
   // Baruch 12/1: the list follows the day as it really goes — a job the men clocked in at that was never planned shows by
   // itself (grey "not on the plan"), in the place where it happened
   if(!sec&&(isT||past)&&!P.ro){try{const known=new Set(items.map(it=>it.a.site));guys.forEach(g=>real(loansFor(g.id,k)).forEach(a=>known.add(a.site)));
@@ -357,7 +362,7 @@ function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=
   // each part of a divided card swipes left on its own: Stay late for just those men
   const subs=secs.map((S,gi)=>{const ids=S.men.map(g=>g.id);const csv=ids.join(',');const lateH=ids.every(id=>lateAll.includes(id));const canH=isT&&ed&&window.P9L;const hk=c.id+'#'+gi;
     const pend=S.L.filter(a=>!doneAt(S.men[0],a));let hs=jobList(c,S.L,k,ed,'',null,{men:S.men});
-    if(pend.length===1&&!pend[0].with&&P.add!==fk+'|'+csv&&!(P.draft&&P.draft.sec===csv))hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):(()=>{const bj=asgs.length?scAddr((curAsg(asgs,k)||asgs[asgs.length-1]).site).a.replace(/&amp;/g,'&'):'';return bj?T('When done → back to')+' '+bj:T('When done → back with the crew');})())+'</div>';
+    if(pend.length===1&&!pend[0].with&&!allDayOwn(c.id,S.L,k)&&P.add!==fk+'|'+csv&&!(P.draft&&P.draft.sec===csv))hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):(()=>{const bj=asgs.length?scAddr((curAsg(asgs,k)||asgs[asgs.length-1]).site).a.replace(/&amp;/g,'&'):'';return bj?T('When done → back to')+' '+bj:T('When done → back with the crew');})())+'</div>';
     hs+=footH(S.men,fk+'|'+csv+'|s',true);
     if(lateH)hs+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+'</div>';
     return '<div class="p23c p23sub p23prt'+(lateH?' home':'')+(canH?'':' nolate')+'" data-crew="'+E(hk)+'">'+(canH?'<div class="act" onclick="event.stopPropagation();P23.lateHalf('+E(JSON.stringify(ids))+','+(lateH?1:0)+')">'+(lateH?IC.home:IC.clock)+'<span>'+E(T(lateH?'Send home':'Stay late'))+'</span></div>':'')
@@ -465,14 +470,14 @@ window.P23={
     if(k===todayK()&&window.P9L&&(fine()||wide())){const late=lateIds(cid).length>0;rows.push({l:'🕖 '+E(T(late?'Send home':'Stay late')),on:"P23.late('"+jsq(cid)+"')",red:!late});}
     sheet((c?c.name:'')+' · '+(own.length?scAddr(own[0].site).a:halves.map(x=>scAddr(x).a).join(' + ')).replace(/&amp;/g,'&'),rows);},
   // Baruch 12/1: the man's own Schedule page — his day in order (his own jobs first, then the crew's), read only, notes in his language
-  dayList:(m,k)=>{const c=D.crews.find(x=>x.id===m.crew);if(!c||isOff(k))return null;const asgs=real(slotAsgs(c.id+'|'+k)).slice().sort((a,b)=>a.start-b.start);const own=real(loansFor(m.id,k)).slice().sort((a,b)=>a.start-b.start);return own.length?dayMerge(asgs,own):asgs;},
+  dayList:(m,k)=>{const c=D.crews.find(x=>x.id===m.crew);if(!c||isOff(k))return null;const asgs=real(slotAsgs(c.id+'|'+k)).slice().sort((a,b)=>a.start-b.start);const own=real(loansFor(m.id,k)).slice().sort((a,b)=>a.start-b.start);return own.length?(allDayOwn(c.id,own,k)?own.map(a=>Object.assign({},a,{_own:true})):dayMerge(asgs,own)):asgs;},
   myDay:(m,off)=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+off);const k=dkey(d);const c=D.crews.find(x=>x.id===m.crew);
     const head='<div class="p23md-h">'+E(T(off?'Tomorrow':'Today'))+' · '+E(d.toLocaleDateString(LOC(),{weekday:'short',month:'short',day:'numeric'}))+'</div>';
     const none='<div class="card p23md" style="opacity:.65">'+head+'<span class="p23md-n">'+E(T('No job scheduled'))+'</span></div>';
     if(!c)return none;const asgs=real(slotAsgs(c.id+'|'+k)).slice().sort((a,b)=>a.start-b.start);const own=real(loansFor(m.id,k)).slice().sort((a,b)=>a.start-b.start);
     if(!asgs.length&&!own.length||isOff(k))return none;let h='';P.ro=true;try{
-    if(own.length){const M=dayMerge(asgs,own);h+=jobList(c,M,k,false,'',null,{men:[m],hideNames:true,one:true});
-      if(asgs.length&&M[M.length-1]._own&&!M[M.length-1].home)h+='<div class="p23jr bk"><span class="a"><b>'+E(T('Back with your crew'))+'</b></span><span class="s"></span></div>';}
+    if(own.length){const AD=allDayOwn(c.id,own,k);const M=AD?own.map(a=>Object.assign({},a,{_own:true})):dayMerge(asgs,own);h+=jobList(c,M,k,false,'',null,{men:[m],hideNames:true,one:true});
+      if(!AD&&asgs.length&&M[M.length-1]._own&&!M[M.length-1].home)h+='<div class="p23jr bk"><span class="a"><b>'+E(T('Back with your crew'))+'</b></span><span class="s"></span></div>';}
     else if(asgs.length)h+=jobList(c,asgs,k,false,'',[]);}finally{P.ro=false;}
     let hrs='';try{const x=P26.manHours(c.id,k)[m.id]||P26.crewHours(c.id,k);hrs=fMin(x.st)+' – '+fMin(x.en);}catch(e){}
     const late=k===todayK()&&lateIds(c.id).includes(m.id);
