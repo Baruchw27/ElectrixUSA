@@ -156,7 +156,7 @@ function photos(s){const m=M();const L=[];
   L.sort((a,b)=>(b.ts||0)-(a.ts||0));return L;}
 function tasks(s){const m=M();let L=[];
   // Baruch 11/3: "see all tasks for this job" — office, managers and owner see every task on the job; workers see theirs and their crew's
-  if(seesReports(m))L=(D.jobs||[]).filter(j=>j&&!j.deleted&&j.site===s.id);else{try{L=visibleJobs().filter(j=>j.site===s.id);}catch(e){L=[];}}
+  if(seesReports(m))L=(D.jobs||[]).filter(j=>j&&!j.deleted&&j.site===s.id&&!exFut(j));else{try{L=visibleJobs().filter(j=>j.site===s.id);}catch(e){L=[];}}
   const open=L.filter(j=>j.status!=='done').sort((a,b)=>(b.pri?1:0)-(a.pri?1:0)||(b.top||0)-(a.top||0)||(b.ts||0)-(a.ts||0));
   const done=L.filter(j=>j.status==='done').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));return {open,done};}
 function who(j){const to=j.to||[];if(!to.length)return '';try{const c=(D.crews||[]).find(c=>c.id===to[0]);if(c)return c.name;}catch(e){}return nm(to[0])+(to.length>1?' +'+(to.length-1):'');}
@@ -269,7 +269,7 @@ P13.stage=k=>{const s=site();if(s)try{quickStage(s.id,k);}catch(e){}};
 P13.task=id=>{try{openJobDetail(id);}catch(e){}};
 P13.done=id=>{const j=(D.jobs||[]).find(x=>x.id===id);if(!j)return;if(j.status==='done'){try{openJobDetail(id);}catch(e){}return;}try{markDone(id);}catch(e){}setTimeout(refresh,250);};
 // Baruch 12/2: '+ Add task' on the job page did nothing — the task form opened BEHIND the job page (same layer, earlier in the page). It is moved to the front first.
-P13.addTask=()=>{const s=site();if(!s)return;try{const mj=$('m-job');if(mj&&mj.parentNode)mj.parentNode.appendChild(mj);openJob();setTimeout(()=>{const x=$('jSite');if(x){x.value=s.id;try{x.onchange&&x.onchange();}catch(e){}}},60);}catch(e){}};
+P13.addTask=()=>{const s=site();if(!s)return;try{const mj=$('m-job');if(mj&&mj.parentNode)mj.parentNode.appendChild(mj);openJob();setTimeout(()=>{const x=$('jSite');if(x){x.value=s.id;try{x.onchange&&x.onchange();}catch(e){}try{JF.hand.site=true;}catch(e){}}},60);}catch(e){}};
 P13.openFile=id=>{try{const s=site();const f=s&&(s.files||[]).find(x=>x.id===id);   // PDFs: the in-app reader (Baruch 11/4)
   if(f&&isTrelloFile(f)){openTrello(f,s.id);return;}
   if(f&&!f.d&&!f.url){toast('⚠ '+T('This file did not finish uploading — please add it again'));return;}

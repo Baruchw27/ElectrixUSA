@@ -122,7 +122,7 @@ function openFab(){const m=M();if(!m)return;const sid=ctxSite();const sn=sid?sit
     +acts.map(a=>'<button class="p2act" onclick="'+a[3]+'"><span class="ic" style="background:'+a[2]+'22;color:'+a[2]+'">'+svg(a[0])+'</span>'+esc(a[1])+'</button>').join('')+'</div>');}
 P2.openFab=openFab;
 function setSel(id,v){const e=$(id);if(e){e.value=v;try{e.dispatchEvent(new Event('change',{bubbles:true}));}catch(x){}}}
-P2.newTask=(desc,site)=>{const sid=site||ctxSite();closeSheet();openJob();setTimeout(()=>{if(sid)setSel('jSite',sid);if(desc){const d=$('jDesc');d.value=desc;try{parseVoice(desc,true);}catch(e){}if(sid)setSel('jSite',sid);}},60);};
+P2.newTask=(desc,site)=>{const sid=site||ctxSite();closeSheet();openJob();setTimeout(()=>{if(sid){setSel('jSite',sid);try{JF.hand.site=true;}catch(e){}}if(desc){const d=$('jDesc');d.value=desc;try{parseVoice(desc,true);}catch(e){}if(sid)setSel('jSite',sid);}},60);};
 P2.newMat=(items,site)=>{const sid=site||ctxSite();closeSheet();openMat();setTimeout(()=>{if(sid){setSel('mtSite',sid);const f=$('mtSiteFind');if(f)f.value=siteName(sid);}if(items){const ta=$('mtItems');if(ta)ta.value=items;}},120);};
 P2.newMeet=(title,site)=>{const sid=site||ctxSite();closeSheet();openMeet();setTimeout(()=>{if(title)$('meTitle').value=title;if(sid){try{meShowMore();}catch(e){}setSel('meSite',sid);}},80);};
 P2.newNote=()=>{const sid=ctxSite();closeSheet();try{if(sid)kNewSite=sid;}catch(e){}try{kNew('text');}catch(e){openKeep();}};
@@ -210,7 +210,7 @@ P2.bulkSend=()=>{const ids=[...P2.sel];let tg=[];try{tg=assignTargets();}catch(e
 if(typeof window.renderJobs==='function'){const _rj=window.renderJobs;window.renderJobs=function(){const r=_rj.apply(this,arguments);try{
   const top=$('addJobTop');if(top&&!$('p2selBtn')){const b=document.createElement('button');b.id='p2selBtn';b.className='btn quiet';b.style.cssText='width:auto;padding:9px 12px';b.onclick=()=>P2.toggleSel();top.parentNode.insertBefore(b,top);}
   const sb=$('p2selBtn');if(sb)sb.textContent=P2.selMode?'✕':tt('Select');
-  const m=M();const list=$('jobList');if(list&&m){const all=D.jobs.filter(j=>j.status!=='done'&&(has(j,m.id)||(m.crew&&has(j,m.crew))));const nz=all.filter(j=>snoozed(j,m)).length;
+  const m=M();const list=$('jobList');if(list&&m){const all=D.jobs.filter(j=>j.status!=='done'&&!exFut(j)&&(has(j,m.id)||(m.crew&&has(j,m.crew))));const nz=all.filter(j=>snoozed(j,m)).length;
     let h=$('p2snzNote');if(!h){h=document.createElement('div');h.id='p2snzNote';list.parentNode.insertBefore(h,list.nextSibling);}
     h.className='p2snz';h.innerHTML=(nz?'⏰ '+nz+' '+tt('snoozed until tomorrow')+' · <a onclick="P2.showSnz=!P2.showSnz;renderJobs()">'+(P2.showSnz?tt('Hide'):tt('Show'))+'</a><br>':'')+'<span style="font-size:11.5px">'+tt('Swipe right = done · left = tomorrow')+'</span>';}
   }catch(e){}barSync();return r;};}
@@ -223,11 +223,11 @@ const TPL_EN=[['Temp service request','Request temp service from O&R\n☐ Submit
  ['Punch list walk','Walk the job and make the punch list\n☐ Every room\n☐ Photos of each item'],
  ['Material pickup','Pick up material\n☐ Check the order is complete\n☐ Bring the receipt to the office']];
 function myTpls(){const m=M();return (D.ttpl||[]).filter(x=>x&&m&&x.owner===m.id);}
-P2.tplUse=i=>{const all=TPL_EN.concat(myTpls().map(x=>[x.name,x.text]));const x=all[i];if(!x)return;const d=$('jDesc');if(!d)return;d.value=(d.value.trim()?d.value.trim()+'\n':'')+x[1];try{parseVoice(d.value,true);}catch(e){}};
+P2.tplUse=i=>{const all=TPL_EN.concat(myTpls().map(x=>[x.name,x.text]));const x=all[i];if(!x)return;const d=$('jDesc');if(!d)return;d.value=(d.value.trim()?d.value.trim()+'\n':'')+x[1];try{parseVoice(d.value,true);}catch(e){}try{d.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}};
 P2.tplSave=()=>{const d=$('jDesc');const txt=d&&d.value.trim();if(!txt){toast(tt('Describe the job'));return;}askPrompt(tt('Save as template'),[{label:tt('Template name'),value:txt.split('\n')[0].slice(0,40)}],([n])=>{if(!String(n||'').trim())return;D.ttpl=D.ttpl||[];D.ttpl.push({id:nid('tp'),owner:me().id,name:String(n).trim().slice(0,40),text:txt.slice(0,800)});save();toast('★ '+tt('Saved'),'green');tplBar();});};
-function tplBar(){const d=$('jDesc');if(!d)return;let b=$('p2tpl');if(!b){b=document.createElement('div');b.id='p2tpl';d.parentNode.insertBefore(b,d);}
+function tplBar(){const d=$('jDesc');if(!d)return;let b=$('p2tpl');if(!b){b=document.createElement('div');b.id='p2tpl';d.parentNode.insertBefore(b,d.nextSibling);}
   const all=TPL_EN.concat(myTpls().map(x=>[x.name,x.text]));
-  b.innerHTML='<div style="font-size:12px;font-weight:600;color:var(--g4);margin-top:8px">'+tt('Templates')+'</div><div class="p2tpl">'+all.map((x,i)=>'<span class="chip" onclick="P2.tplUse('+i+')">'+esc(x[0])+'</span>').join('')+'<span class="chip" style="border:1px dashed var(--g3)" onclick="P2.tplSave()">★ '+tt('Save as template')+'</span></div>';}
+  b.innerHTML='<div class="p2tpl">'+all.map((x,i)=>'<span class="chip" onclick="P2.tplUse('+i+')">'+esc(x[0])+'</span>').join('')+'<span class="chip" style="border:1px dashed var(--g3)" onclick="P2.tplSave()">★ '+tt('Save as template')+'</span></div>';}
 if(typeof window.openJob==='function'){const _oj2=window.openJob;window.openJob=function(){const r=_oj2.apply(this,arguments);try{tplBar();}catch(e){}return r;};}
 
 // ───────── 3+4. job page in tabs + photo gallery ─────────

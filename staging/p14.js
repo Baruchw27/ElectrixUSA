@@ -40,7 +40,7 @@ const P={insp:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0
 const ic=(n,c)=>'<svg class="p14i'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(P[n]||'')+'</svg>';
 const TYPES=[['insp','insp','Inspections'],['bill','doc','Billing'],['mat','box','Material'],['orr','bolt','O&R'],['pay','clock','Payroll'],['est','plan','Estimates'],['coll','dollar','Collections'],['other','list','Other']];
 const typeOf=j=>{try{return window.P10_typeOf(j);}catch(e){return 'other';}};
-const REP={d:'Every day',w:'Every week',m:'Every month'};
+const REP={d:'Every day',wd:'Every workday',w:'Every week',w2:'Every 2 weeks',w4:'Every 4 weeks',m:'Every month'};
 
 /* remembered per phone */
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;};
@@ -145,7 +145,7 @@ function matRow(j,m,o){o=o||{};const I=jsq(j.__mat);const lt=late(j);const bits=
   if(j.dueDate)bits.push(lt?'<span class="l">'+esc(tt('Late'))+'</span>':esc(tt('get it ready'))+' '+esc(j.dueDate===today()?tt('today'):j.dueDate===ymd(day0()+D1)?tt('tomorrow'):fdate(j.dueDate)));
   if(j.need)bits.push(esc(tt('needed'))+': '+esc(j.needD&&j.needD!==today()&&j.needD!==ymd(day0()+D1)?fdate(j.needD):tt(j.need)));
   if(o.park)bits.push(esc(tt('back on'))+' '+esc(fdate(j.park)));
-  const tag='<span class="p14tag">'+ic('box')+esc(tt(j.part?'Partly ready':'Material request'))+'</span>';
+  const tag='<span class="p14tag">'+ic('box')+esc(tt(j.part?'Partly ready':matName(j.mst||'requested')))+'</span>';
   const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.matSet(\''+I+'\',\'park\',null)">'+esc(tt('Back now'))+'</button>'
     :'<button class="p14more" aria-label="'+esc(tt('Options'))+'" onclick="event.stopPropagation();P14.matOpts(\''+I+'\')">⋯</button>';
   return '<div class="p14r'+(j.pri||lt?' red':'')+'" onclick="P14.mat(\''+I+'\')"><span class="p14c p14cm">'+ic('box')+'</span>'
@@ -179,7 +179,7 @@ function row(j,m,o){if(j&&j.__mat)return matRow(j,m,o);o=o||{};const I=jsq(j.id)
   return '<div class="p14r'+(red?' red':'')+'" onclick="P14.open(\''+I+'\')"><button class="p14c" aria-label="'+esc(tt('Done'))+'" onclick="event.stopPropagation();markDone(\''+I+'\')"></button>'
     +'<div class="w"><b>'+esc(txt(j))+ageTag(j)+tags+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
 function doneRow(j,m,o){o=o||{};const I=jsq(j.id);const who=(j.cancel?tt('Cancelled')+(j.cancelBy&&j.cancelBy!==m.id?' '+tt('by')+' '+first(j.cancelBy):'')+(j.cancelWhy?' ('+j.cancelWhy+')':''):(j.doneBy&&j.doneBy!==m.id?first(j.doneBy):''));const whoS=who?who+' · ':'';
-  return '<div class="p14r p14dn'+(j.cancel?' cx':'')+'" onclick="P14.open(\''+I+'\')"><span class="p14c">'+ic('tick')+'</span><div class="w"><b>'+esc(txt(j))+'</b><small>'+(j.site&&o.site!==false?esc(short(siteName(j.site)))+' · ':'')+esc(whoS)+esc(ftime(j.doneAt))+'</small></div>'
+  return '<div class="p14r p14dn'+(j.cancel?' cx':'')+'" onclick="P14.open(\''+I+'\')"><span class="p14c">'+ic('tick')+'</span><div class="w"><b>'+esc(txt(j))+'</b><small>'+(j.site&&o.site!==false?esc(short(siteName(j.site)))+' · ':'')+esc(whoS)+esc(ftime(j.doneAt))+'</small>'+(window.P29?(x=>x?'<small class="p29rl">'+esc(x)+'</small>':'')(P29.repLine(j)):'')+'</div>'
     +(o.undo?'<button class="p14btn g" onclick="event.stopPropagation();P14.undo(\''+I+'\')">'+esc(tt('Undo'))+'</button>':'')+'</div>';}
 function checkRow(j){const I=jsq(j.id);const ph=(j.photos||[]).filter(p=>p&&p.d).slice(-4);
   return '<div class="p14chk"><b>'+esc(first(j.doneBy))+' '+esc(tt('finished'))+': '+esc(txt(j))+'</b><small>'+(j.site?esc(short(siteName(j.site)))+' · ':'')+esc(ftime(j.doneAt))+'</small>'
@@ -202,7 +202,10 @@ function groups(L,by){const G={},order=[];const put=(k,lab,icon,j,rank)=>{if(!G[
 /* Baruch 11/6: Menachem's material requests show on his task page like a task; tapping one opens the real request.
    They are not tasks (nothing new is saved) — the line goes away when the request is ready / picked up / done. */
 const matHandler=m=>!!m&&m.role==='office'&&m.title==='Material';
-const matState=x=>{try{return matSt(x);}catch(e){return x.status==='delivered'?'completed':x.status==='ordered'?'ready':'requested';}};
+// the request's state, the same rule as the Material page (mcStatus: requested · reviewing · ordered · preparing · partial · ready · partpicked · completed)
+const matState=x=>{try{return mcStatus(x);}catch(e){return x.status==='delivered'?'completed':x.status==='ordered'?'ordered':'requested';}};
+const matFinal=x=>!!x&&(x.deleted||x.cancel||x.cancelled||x.got||x.status==='delivered'||x.status==='done'||matState(x)==='completed');
+const matName=s=>{try{return (MC_ST[s]||MC_ST.requested)[0];}catch(e){return 'Requested';}};
 function matTitle(x){let L=[];try{L=liItems(x).filter(i=>!i.done).map(i=>(i.q?i.q+'× ':'')+(i.t||i.name||''));}catch(e){}
   if(!L.length)L=String(x.items||'').split('\n').map(z=>z.trim()).filter(z=>z&&!/^📍/.test(z));
   L=L.filter(Boolean);return (L[0]||tt('Material request')).slice(0,70)+(L.length>1?' +'+(L.length-1):'');}
@@ -218,19 +221,19 @@ function needYmd(x){const w=String(x.when||'').toLowerCase();const t0=day0();if(
 function prevWork(y){let d=fromYmd(y)-D1;while([0,6].includes(new Date(d).getDay()))d-=D1;return ymd(d);}
 function doByYmd(x){if(x.doBy)return x.doBy;const n=needYmd(x);if(!n)return '';const t=today();if(n<=t)return n;const p=prevWork(n);return p<t?t:p;}
 function matTasks(m){if(!matHandler(m))return [];
-  return (D.mats||[]).filter(x=>x&&!x.deleted&&['requested','partial'].includes(matState(x))&&!(Array.isArray(x.assign)&&x.assign.length&&!x.assign.includes(m.id)))
-    .map(x=>({id:'mat:'+x.id,__mat:x.id,kind:'mat',status:'open',desc:matTitle(x),site:x.site||'',addr:x.addr||'',from:x.from,ts:x.ts||0,need:x.when||'',needD:needYmd(x),dueDate:doByYmd(x)||undefined,park:x.park||undefined,part:matState(x)==='partial',pri:x.pri===undefined?/asap/i.test(x.when||''):!!x.pri}));}
+  return (D.mats||[]).filter(x=>x&&!x.deleted&&!matFinal(x)&&!(Array.isArray(x.assign)&&x.assign.length&&!x.assign.includes(m.id)))
+    .map(x=>({id:'mat:'+x.id,__mat:x.id,kind:'mat',status:'open',desc:matTitle(x),site:x.site||'',addr:x.addr||'',from:x.from,ts:x.ts||0,need:x.when||'',needD:needYmd(x),dueDate:doByYmd(x)||undefined,park:x.park||undefined,part:matState(x)==='partial',mst:matState(x),pri:x.pri===undefined?/asap/i.test(x.when||''):!!x.pri}));}
 P14.mat=id=>{try{if(typeof openList==='function')openList('mats',id);else goTab('mat');}catch(e){try{goTab('mat');}catch(x){}}};
 function data(m){const all=(D.jobs||[]).filter(j=>j&&!j.deleted);const t0=day0();
   const mineAll=all.filter(j=>isMine(j,m));
-  const open=mineAll.filter(OPEN);
+  const open=mineAll.filter(OPEN).filter(j=>!exFut(j));
   const cover=open.filter(j=>j.cov&&j.cov.c===m.id);
   const park0=open.filter(j=>!(j.cov&&j.cov.c===m.id)&&parked(j));
   const MT=matTasks(m);
   const mine=open.filter(j=>!(j.cov&&j.cov.c===m.id)&&!parked(j)).concat(MT.filter(j=>!parked(j)));
   const doneToday=mineAll.filter(j=>j.status==='done'&&(j.doneAt||0)>=t0&&(j.doneBy===m.id||!j.doneBy)).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const sent=all.filter(j=>j.from===m.id&&!isMine(j,m));
-  const waiting=sent.filter(OPEN);
+  const waiting=sent.filter(OPEN).filter(j=>!exFut(j));
   const othersDone=all.filter(j=>j.from===m.id&&j.status==='done'&&(j.doneAt||0)>=t0&&j.doneBy&&j.doneBy!==m.id).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const chk=all.filter(j=>j.status==='done'&&j.check&&j.chk==='wait'&&j.from===m.id).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
   const park=park0.concat(MT.filter(parked));
@@ -321,9 +324,7 @@ P14.outAsk=()=>{const ppl=(D.emps||[]).filter(e=>!e.inactive&&e.role!=='worker'|
 const RCH=(cur,fn)=>'<div class="p14seg">'+[['','Never'],['d','Every day'],['w','Every week'],['m','Every month']].map(([k,l])=>'<button type="button" data-v="'+k+'" class="'+(cur===k?'on':'')+'" onclick="'+fn+'(\''+k+'\',this)">'+esc(tt(l))+'</button>').join('')+'</div>';
 P14.pickRep=(v,btn)=>{window._p14rep=v;try{btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}catch(e){}};
 const onList=()=>{try{return window.P10_officeList&&window.P10_officeList(M());}catch(e){return false;}};
-if(typeof window.openJob==='function'){const _oj=window.openJob;window.openJob=function(){const r=_oj.apply(this,arguments);try{
-    let b=$('p14newrep');if(b)b.remove();window._p14rep='';
-    if(onList()){const after=$('p10newtype')||$('p10opts');if(after){b=document.createElement('div');b.id='p14newrep';b.innerHTML='<label>'+esc(tt('Repeat'))+'</label>'+RCH('','P14.pickRep');after.parentNode.insertBefore(b,after.nextSibling);}}}catch(e){}return r;};try{openJob=window.openJob;}catch(x){}}
+// (the Repeat choice now lives in the New task form itself — p29)
 if(typeof window.saveJob==='function'){const _sj=window.saveJob;window.saveJob=function(){const before=(D.jobs[0]||{}).id;const rep=window._p14rep||'';const r=_sj.apply(this,arguments);
   try{const j=D.jobs[0];if(j&&j.id!==before){let ch=false;
       if(REP[rep]){j.rep=rep;if(!j.dueDate)j.dueDate=today();ch=true;}

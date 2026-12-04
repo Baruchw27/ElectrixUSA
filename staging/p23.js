@@ -371,7 +371,7 @@ function addPicks(cid,k,emp){const qv=String(P.aqv||'').trim().toLowerCase();let
 // real times; the planned time shows small only for a job they have not reached yet
 function curAsg(asgs,k){if(!asgs.length)return null;if(k!==todayK())return asgs[0];const nm=nowMin();const st=asgs.filter(a=>a.start<=nm);return st.length?st[st.length-1]:asgs[0];}
 function preview(siteId){const s=D.sites.find(x=>x.id===siteId);if(!s)return '';const ph=sitePhotos(s).slice(0,5);const notes=(s.notes||[]).filter(n=>n&&(n.text||n.txt)).sort((a,b)=>(b.ts||0)-(a.ts||0));
-  const files=(s.files||[]).filter(f=>f&&f.kind!=='img').length+((s.links||[]).length||0);const tasks=(D.jobs||[]).filter(j=>j&&j.site===s.id&&j.status!=='done'&&!j.deleted).length;
+  const files=(s.files||[]).filter(f=>f&&f.kind!=='img').length+((s.links||[]).length||0);const tasks=(D.jobs||[]).filter(j=>j&&j.site===s.id&&!exFut(j)&&j.status!=='done'&&!j.deleted).length;
   return '<div class="p23pv" onclick="event.stopPropagation()">'+(ph.length?'<div class="p23ph">'+ph.map(p=>'<img loading="lazy" src="'+E(safeSrc?safeSrc(p.src):p.src)+'" alt="">').join('')+'</div>':'<div class="mt">'+E(T('No photos yet'))+'</div>')
    +(notes[0]?'<div class="nt">📝 '+E(String(notes[0].text||notes[0].txt).slice(0,160))+'</div>':'')
    +'<div class="mt">'+[files?files+' '+E(T(files===1?'file':'files')):'',tasks?tasks+' '+E(T(tasks===1?'open task':'open tasks')):''].filter(Boolean).join(' · ')+'</div>'
