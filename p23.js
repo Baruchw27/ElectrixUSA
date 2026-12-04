@@ -229,9 +229,9 @@ function pnPanel(X){const open=P.po||'';const tm=X.tm,V=X.d;const tt=v=>{const m
   c1+=pnChip(E(T('At a time')),tm==='at',"P23.pn('t','at')");
   const o1='<div class="p23pc">'+c1+'</div>'+(tm==='at'?pnIn(X.atVal,"P23.pn('f',this.value)"):'');
   // 2 · Men
-  let o2='';if(X.mShow){let m=pnChip(E(T('Whole crew')),X.mAll,"P23.pn('m','')");X.guys.forEach(g=>{m+=pnChip(E(fnm(g)),!X.mAll&&X.mSel.has(g.id),"P23.pn('m','"+jsq(g.id)+"')");});o2='<div class="p23pc">'+m+'</div>';}
+  let o2='';if(X.mShow){let m=X.noAll?'':pnChip(E(T('Whole crew')),X.mAll,"P23.pn('m','')");X.guys.forEach(g=>{m+=pnChip(E(fnm(g)),!X.mAll&&X.mSel.has(g.id),"P23.pn('m','"+jsq(g.id)+"')");});o2='<div class="p23pc">'+m+'</div>';}
   // 3 · When done
-  let c3=V.wcr?pnChip(E(T('Stays at'))+' '+scAddr(V.site).a,V.cur==='stays',"P23.pn('d','stays')"):V.all?'':pnChip(E(V.next?T('Until done')+' → '+scAddr(V.next).a:T('All day')),V.cur==='done',"P23.pn('d','done')");   // last job of the day = they are there all day; a later job = until done, then that one
+  let c3=V.all?'':pnChip(E(V.next?T('Until done')+' → '+scAddr(V.next).a:T('All day')),V.cur==='done',"P23.pn('d','done')");   // last job of the day = they are there all day; a later job = until done, then that one
   if(V.all)c3+=pnChip(E(T('All day')),V.cur==='all',"P23.pn('d','all')");   // men-only part, no later job: "All day" and "Back to crew" are the two answers (the default chip is not drawn)
   c3+=pnChip(E(T('Until a time')),V.cur==='until',"P23.pn('d','until')");
   V.earlier.forEach(s=>{c3+=pnChip(E(T('Back to'))+' '+scAddr(s).a,V.cur==='back'&&V.ret===s,"P23.pn('d','back','"+jsq(s)+"')");});
@@ -248,7 +248,7 @@ function pnPanel(X){const open=P.po||'';const tm=X.tm,V=X.d;const tt=v=>{const m
   sm.push(V.cur==='done'?(V.next?T('Until done').toLowerCase()+', '+T('then')+' '+ad(V.next):T('All day').toLowerCase()):V.cur==='stays'?T('Stays at')+' '+ad(V.site):V.cur==='all'?T('All day').toLowerCase():V.cur==='until'?T('until')+' '+tt(V.untilVal):V.cur==='back'?T('Back to')+' '+(V.ret?ad(V.ret):''):V.cur==='crew'?T('Back to crew').toLowerCase():T('with')+' '+(V.wcr?E(V.wcr.name):''));
   if(X.rep&&X.rep.cur==='week')sm.push(T('this week'));if(X.rep&&X.rep.cur==='ong')sm.push(T('every workday'));if(X.upN)sm.push(T('Up')+' ×'+X.upN);
   // which chips carry an answer that is not the default (a small dot)
-  const set={t:tm==='at'||tm==='now'||tm==='later'||(tm==='after'&&!!X.tExpl),m:X.mShow&&!X.mAll,d:V.cur!==(V.dflt||'done')&&V.cur!=='stays',o:!!(X.note||X.upN||(X.rep&&X.rep.cur!=='day'))};
+  const set={t:tm==='at'||tm==='now'||tm==='later'||(tm==='after'&&!!X.tExpl),m:X.mSet!=null?X.mSet:X.mShow&&!X.mAll,d:V.cur!==(V.dflt||'done')&&V.cur!=='stays',o:!!(X.note||X.upN||(X.rep&&X.rep.cur!=='day'))};
   const cp=(k,ic,lab,sub)=>'<span class="'+(open===k?'on':'')+(set[k]&&open!==k?' set':'')+'" onclick="event.stopPropagation();P23.pn(\'o\',\''+k+'\')">'+ic+E(T(lab))+'</span>';
   let h='<div class="p23pn" onclick="event.stopPropagation()"><div class="p23sm">'+E(sm.filter(Boolean).join(' · '))+'</div><div class="p23jo p23pj">'+cp('t',JIC.time,'Time')+(X.mShow?cp('m',JIC.men,'Men'):'')+cp('d',JIC.aft,'When done')+cp('o','','More')
     +'<span class="r" role="button" aria-label="'+E(T('Remove'))+'" onclick="event.stopPropagation();'+X.rm+'">'+JIC.x+'</span></div>';
@@ -278,6 +278,8 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     return {it,a,gm,ad,st,cls,sub,open};});
   // a man who was sent and has not clocked in there yet is "Going" (not Next / Later)
   if(sec&&isT){let gi=-1;info.forEach((x,i)=>{if(!x.cls&&!x.a.seq&&x.a.start<=nm&&(!sec.one||x.a._own))gi=i;});if(gi>=0&&!info.some(x=>x.cls==='now')){const x=info[gi];x.st=T('Going');x.cls='go';x.sub=P.ro?x.ad.b.replace(/&amp;/g,'&'):T('sent')+' '+fMin(x.a.start);let n=0;info.forEach(y=>{if(!y.cls){y.st=n++?T('Later'):T('Next');}});}}
+  // Baruch 12/3: in a man's part the rows stay in time order; a job he has not been to that comes BEFORE the one he is at (or is going to) is not "Next" — it just sits there grey, no label
+  if(sec&&isT){const ix=info.findIndex(x=>x.cls==='now'||x.cls==='go');if(ix>0){let n=0;info.forEach((y,j)=>{if(y.cls&&y.cls!=='dn skip')return;if(j<ix){y.cls='dn skip';y.st='';}else{y.cls='';y.st=n++?T('Later'):T('Next');}});}}
   const whenMid=(exS)=>{const at=P.pmW==='at';const CJ=real(slotAsgs(c.id+'|'+k)).filter(a=>!a.with&&a.site!==exS).sort((a,b)=>a.start-b.start);const af=P.pmW==='after';if(af&&CJ.length&&!CJ.some(a=>a.site===P.pmA))P.pmA=CJ[CJ.length-1].site;const dflt=hh0(Math.min(Math.ceil((nm+30)/30)*30,23*60+30));/* Baruch 12/3 (Luis booked at 12:16 AM got "Later" = a 9:00 place in the order): before 5 AM the day has not started — planning it is "From the morning", there is no Now / Later yet */const live=isT&&nm>=300;if(!live&&P.pmW==='later')P.pmW='now';return '<i class="br"></i><span class="'+(P.pmW==='now'?'on':'')+'" onclick="P23.pmW(\'now\')">'+E(T(live?'Now':'From the morning'))+'</span>'+(live?'<span class="'+(P.pmW==='later'?'on':'')+'" onclick="P23.pmW(\'later\')">'+E(T('Later'))+'</span>':'')+'<span class="'+(at?'on':'')+'" onclick="P23.pmW(\'at\',\''+dflt+'\')">'+E(T('At a time'))+'</span>'+(at?'<input type="time" value="'+E(P.pmT||dflt)+'" onchange="P23.pmTm(this.value)">':'')+(af&&CJ.length?'<i class="br"></i>'+CJ.map(a=>'<span class="aj'+(P.pmA===a.site?' on':'')+'" onclick="P23.pmA(\''+jsq(a.site)+'\')">'+scAddr(a.site).a+'</span>').join(''):'');};
   const exPanel=(x,i,canUp,canRep,isOng)=>{const a=x.a,gm=x.gm,cls=x.cls;const ref=gm?'g:'+a.site+':'+a.start:a.id;
     const st0=(()=>{try{return P26.crewHours(c.id,k).st;}catch(e){return DAY_START;}})();const live=isT&&nm>=st0;const dflt=isT?hh0(Math.min(Math.ceil((nm+30)/30)*30,23*60+30)):'13:00';
@@ -287,23 +289,24 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     // what the booking says now (saved): at a time · after a job · now · later (old) · start of day
     const tm0=a.timed?'at':a.after?'after':nowLike?'now':a.seq?(gm?'later':(i>0?'after':'start')):(a.start>st0?'at':'start');
     const ids0=gm?gm.map(g=>g.id):[];const msel=new Set(pe.men?pe.men:ids0);const toPart=!gm&&!!pe.men&&pe.men.length>0&&pe.men.length<guys.length;
-    const afters=(gm||toPart)?cs:(pvS?[pvS]:[]);const afterOn0=a.after||(!gm&&tm0==='after'?pvS:'');
+    const ownB=sec?[...new Set(info.slice(0,i).map(y=>y.a.site).filter(z=>z!==a.site))].reverse():[];const secL=sec?[...new Set(ownB.concat(cs))]:[];   // a man's own part: his own earlier jobs first (latest first), then the crew job
+    const afters=sec?secL:(gm||toPart)?cs:(pvS?[pvS]:[]);const afterOn0=a.after||(!gm&&tm0==='after'?pvS:'');
     const atVal0=(a.timed||(!a.seq&&!a.after&&a.start>st0))?hh0(a.start):dflt;
     const wcr=gm?(a.with?D.crews.find(y=>y.id===a.with):D.crews.find(y=>y.id!==c.id&&real(slotAsgs(y.id+'|'+k)).some(z=>z.site===a.site))):null;
-    const dvS=a.with?'follows':a.stay===true?'all':a.ret?'back':(a.until&&a.end!=null)?'until':a.stay===false?'crew':(wcr?'stays':'done');
+    const dvS=a.with?'follows':a.stay===true?'all':a.ret?'back':(a.until&&a.end!=null)?'until':a.stay===false?'crew':'done';
     const lastG=!!gm&&i===info.length-1;const dfD=lastG?(allDayOwn(c.id,real(loansFor(gm[0].id,k)),k)?'all':'crew'):'done';
     const dv0=dvS==='done'?dfD:dvS;   // nothing stored on a men-only last job: light what the card already does (allDayOwn)
     const untilVal0=a.until&&a.end!=null?hh0(a.end):dflt;
     // the staged choices (not saved until Save) lie over the saved answers
     let tm=tm0,afterOn=afterOn0,atVal=atVal0;if(pe.t){tm=pe.t.kind;afterOn=pe.t.arg||'';if(pe.t.at)atVal=pe.t.at;}
     let dv=dv0,ret=a.ret||'',untilVal=untilVal0;if(pe.d){dv=pe.d.mode;ret=pe.d.mode==='back'?pe.d.arg:'';if(pe.d.mode==='until')untilVal=pe.d.at||untilVal0;}
-    const earlier=gm?cs.slice():[...new Set(info.slice(0,i).filter(y=>!y.gm&&y.a.site!==a.site).map(y=>y.a.site))];if(a.ret&&!earlier.includes(a.ret))earlier.push(a.ret);
+    const earlier=sec?secL.slice(0,3):gm?cs.slice():[...new Set(info.slice(0,i).filter(y=>!y.gm&&y.a.site!==a.site).map(y=>y.a.site))];if(a.ret&&!earlier.includes(a.ret))earlier.push(a.ret);
     let upN=0;if(canUp){for(let j=i-1;j>=0&&!info[j].cls&&(sec||(!gm&&!info[j].gm));j--)upN++;}const upDone=pe.up||0;
     const note0=a.note||'';const rep0=isOng?'ong':'day';
-    P.ctx={cid:c.id,k,ref,gm:!!gm,ids:ids0,site:a.site,isOng,upMax:upN,cur:{tm:tm0,afterOn:afterOn0,atVal:atVal0,dv:dv0,ret:a.ret||'',untilVal:untilVal0,note:note0,rep:rep0,dflt}};
+    P.ctx={cid:c.id,k,ref,gm:!!gm,sec:!!sec,ids:ids0,site:a.site,isOng,upMax:upN,cur:{tm:tm0,afterOn:afterOn0,atVal:atVal0,dv:dv0,ret:a.ret||'',untilVal:untilVal0,note:note0,rep:rep0,dflt}};
     const dirty=!!(pe.t||pe.men||pe.d||pe.note!=null||pe.rep||pe.up);
     return pnPanel({tExpl:!!(a.after||pe.t),tStart:!!gm||i===0||toPart,tNow:live&&((cls!=='now'&&cls!=='go')||tm==='now'),tLater:tm==='later'&&!pe.t,afters,tm,afterOn,atVal,rm:'P26.rm('+A+",'"+jsq(ref)+"')",
-      mShow:guys.length>1&&!sec,mAll:!msel.size||msel.size===guys.length,mSel:msel,guys,
+      mShow:guys.length>1,mAll:!sec&&(!msel.size||msel.size===guys.length),noAll:!!sec,mSet:sec?!!pe.men:null,mSel:msel,guys,
       d:{cur:dv,dflt:dfD,wcr,site:a.site,next:info[i+1]?info[i+1].a.site:'',all:!!gm&&i===info.length-1,earlier,ret,crewBack:!!gm,untilVal},
       note:pe.note!=null?pe.note:note0,rep:canRep?{cur:pe.rep||rep0,stop:isOng&&!(ruleFor(c.id,k)||{}).to,A,isT}:null,canUp:upN>upDone,upN:upDone,sv:{on:dirty,saving:P.sav,fn:"P23.pn('s')"}});};
   let rows=info.map((x,i)=>{const {it,a,gm,ad,st,cls,sub,open}=x;
@@ -311,7 +314,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     const ref=gm?'g:'+a.site+':'+a.start:a.id;const key=c.id+'|'+k+'|'+ref;const op=ed&&(P.jo===key||pnSame(c.id,k,a,gm));const can=ed&&cls!=='dn';const R=A+",'"+jsq(ref)+"'";
     const isOng=!sec&&!gm&&(()=>{try{return !!ruleFor(c.id,k)&&!D.sched[c.id+'|'+k];}catch(e){return false;}})();const canRep=!sec&&!gm&&asgs.length===1&&!(GR&&GR.length);
     const pv=info[i-1];const canUp=!!pv&&!cls&&!pv.cls&&(!!sec||(!gm&&!pv.gm));
-    let o='';if(op){P.jx={cid:c.id,k,site:a.site,id:a.id,m:gm?gm[0].id:null,gm:!!gm};P.jo=key;P.ctx={cid:c.id,k,ref,gm:!!gm,ids:gm?gm.map(g=>g.id):[],site:a.site};o=exPanel(x,i,canUp,canRep,isOng);}
+    let o='';if(op){P.jx={cid:c.id,k,site:a.site,id:a.id,m:gm?gm[0].id:null,gm:!!gm};P.jo=key;P.ctx={cid:c.id,k,ref,gm:!!gm,sec:!!sec,ids:gm?gm.map(g=>g.id):[],site:a.site};o=exPanel(x,i,canUp,canRep,isOng);}
     return '<div class="p23jr '+cls+'"'+(can?' onclick="event.stopPropagation();P23.jo(\''+jsq(key)+'\')"':(P.ro?' onclick="openFolder(\''+jsq(a.site)+'\')"':''))+'><span class="a"><b>'+ad.a+'</b><i>'+who+(who&&sub?' · ':'')+E(sub)+'</i>'+(sec&&sec.one&&a._own&&!/ (with|con) [^·]*$/.test(sub)?'<i class="oy">'+E(T('only you'))+'</i>':'')+(a.note?'<q>'+E(noteT(a))+'</q>':'')+'</span><span class="s">'+E(st)+(cls!=='dn'&&cls!=='now'&&a.timed?'<small class="at">'+E(T('at')+' '+fMin(a.start))+'</small>':'')+(cls!=='dn'&&a.until&&a.end!=null?'<small>'+E(T('till')+' '+fMin(a.end))+'</small>':'')+'</span></div>'+cfRow(c.id,k,a,sec)+o;});
   // Baruch 12/1: the list follows the day as it really goes — a job the men clocked in at that was never planned shows by
   // itself (grey "not on the plan"), in the place where it happened
@@ -328,22 +331,23 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
   let drafting=false;
   const secKey=sec?sec.men.map(g=>g.id).join(','):'';
   if(ed&&P.draft&&P.draft.cid===c.id&&P.draft.k===k&&(P.draft.sec||'')===secKey){drafting=true;const d=P.draft;let mu=0;for(let i=info.length-1;i>=0&&!info[i].cls&&(sec||!info[i].gm);i--)mu++;d.maxUp=mu;const up=Math.min(d.up||0,mu);
-    const ad=scAddr(d.site);const sel=sec?[]:(d.sel||[]);const part=sel.length>0&&sel.length<guys.length;const tt=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?fMin((+m[1])*60+(+m[2])):'';};
+    const ad=scAddr(d.site);if(sec&&!(d.sel||[]).length)d.sel=sec.men.map(g=>g.id);const sel=d.sel||[];const part=!sec&&sel.length>0&&sel.length<guys.length;const tt=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?fMin((+m[1])*60+(+m[2])):'';};
     const empty=!sec&&!info.length;const rp=empty?(d.rep||'day'):'day';d.hasJobs=!empty;
     const st0=(()=>{try{return P26.crewHours(c.id,k).st;}catch(e){return DAY_START;}})();const live=isT&&nm>=st0;const dflt=isT?hh0(Math.min(Math.ceil((nm+30)/30)*30,23*60+30)):'13:00';
-    const CJ=real(slotAsgs(c.id+'|'+k)).filter(y=>!y.with&&y.site!==d.site).sort((p,q)=>p.start-q.start);const cs=[...new Set(CJ.map(y=>y.site))];
+    const CJ=real(slotAsgs(c.id+'|'+k)).filter(y=>!y.with&&y.site!==d.site).sort((p,q)=>p.start-q.start);let cs=[...new Set(CJ.map(y=>y.site))];
+    if(sec)cs=[...new Set(info.map(y=>y.a.site).filter(z=>z!==d.site).reverse().concat(cs))];   // a man's own part: his own jobs first (latest first), then the crew job
     // "After X" on a whole-crew job = it goes up past every job that comes after X (the same Up as before)
     d.upFor={};if(!sec){const L=info.filter(y=>!y.gm);L.forEach((y,j)=>{d.upFor[y.a.site]=Math.min(L.length-1-j,mu);});}
-    if(!d.tm){d.tm=(sec||!empty)?'after':'start';if(d.tm==='start')d.w='start';}
-    const afterOn=d.tm==='after'?(d.af||cs[cs.length-1]||''):'';
+    if(!d.tm){if(sec&&live){d.tm='now';d.go=true;d.w='now';}else{d.tm=(sec||!empty)?'after':'start';if(d.tm==='start')d.w='start';}}   // a man's part while the day runs: Now
+    const afterOn=d.tm==='after'?(d.af||(sec?cs[0]:cs[cs.length-1])||''):'';
     const wc0=d.with&&D.crews.find(x=>x.id===d.with);const wcrD=sec?null:(wc0||(part?D.crews.find(x=>x.id!==c.id&&real(slotAsgs(x.id+'|'+k)).some(z=>z.site===d.site)):null))||null;
     const dfD=((part||!!sec)&&!up)?(d.tm==='start'?'all':'crew'):'done';   // a new men-only job saved as Start of day = their whole day (allDayOwn), any other time = back to the crew
-    const dv=d.pu?'until':d.wf?'follows':d.done==='all'?'all':d.done==='back'?'back':d.done==='crew'?'crew':d.until?'until':(wcrD?'stays':dfD);
-    const earlier=cs.slice(0,Math.max(0,cs.length-(sec?0:up)));
+    const dv=d.pu?'until':d.wf?'follows':d.done==='all'?'all':d.done==='back'?'back':d.done==='crew'?'crew':d.until?'until':dfD;
+    const earlier=sec?cs.slice(0,3):cs.slice(0,Math.max(0,cs.length-up));
     const timeTxt=d.tm==='at'?T('at')+' '+tt(d.from):d.tm==='after'&&afterOn&&!(empty)&&(d.af||sec||part)?T('after')+' '+scAddr(afterOn).a.replace(/&amp;/g,'&'):d.tm==='now'?T('Now'):d.tm==='start'&&!empty?T('Start of day'):'';
     const sub=[ad.b.replace(/&amp;/g,'&'),rp==='week'?T('this week'):rp==='ong'?T('every workday'):'',part?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', '):'',timeTxt].filter(Boolean).join(' · ');
-    const wc=d.wf?wc0:null;let h='<div class="p23jr nw"><span class="a"><b>'+(wc?E(T('With')+' '+wc.name):ad.a)+'</b><i>'+E((sec?sec.men.map(fnm).join(', ')+' · ':'')+(wc?ad.a.replace(/&amp;/g,'&')+' · ':'')+sub)+'</i>'+(d.note?'<q>'+E(d.note)+'</q>':'')+'</span><span class="s">'+E(T('New'))+(d.from?'<small class="at">'+E(T('at')+' '+tt(d.from))+'</small>':'')+(d.until?'<small>'+E(T('till')+' '+tt(d.until))+'</small>':'')+'</span></div>';
-    h+=pnPanel({tExpl:!!d.af,tStart:true,tNow:live,afters:cs,tm:d.tm,afterOn,atVal:d.from||dflt,rm:'P23.dX()',mShow:guys.length>1&&!sec,mAll:!sel.length||sel.length===guys.length,mSel:new Set(sel),guys,
+    const wc=d.wf?wc0:null;let h='<div class="p23jr nw"><span class="a"><b>'+(wc?E(T('With')+' '+wc.name):ad.a)+'</b><i>'+E((sec?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', ')+' · ':'')+(wc?ad.a.replace(/&amp;/g,'&')+' · ':'')+sub)+'</i>'+(d.note?'<q>'+E(d.note)+'</q>':'')+'</span><span class="s">'+E(T('New'))+(d.from?'<small class="at">'+E(T('at')+' '+tt(d.from))+'</small>':'')+(d.until?'<small>'+E(T('till')+' '+tt(d.until))+'</small>':'')+'</span></div>';
+    h+=pnPanel({tExpl:!!d.af,tStart:true,tNow:live,afters:cs,tm:d.tm,afterOn,atVal:d.from||dflt,rm:'P23.dX()',mShow:guys.length>1,mAll:!sec&&(!sel.length||sel.length===guys.length),noAll:!!sec,mSet:sec?!(sel.length===sec.men.length&&sec.men.every(g=>sel.includes(g.id))):null,mSel:new Set(sel),guys,
       d:{cur:dv,dflt:dfD,wcr:wcrD,site:d.site,next:up>0&&info[info.length-up]?info[info.length-up].a.site:'',all:(part||!!sec)&&!up,earlier,ret:d.ret||'',crewBack:part||!!sec,untilVal:d.until||dflt},
       note:d.note||'',rep:empty?{cur:rp}:null,canUp:mu>up&&!d.with,upN:up,sv:{on:true,saving:P.sav,fn:'P23.dSave()'}});
     rows.splice(rows.length-up,0,h);}
@@ -422,7 +426,7 @@ function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=
     Object.values(SG).forEach(q=>{const a=q.a;const nm=scAddr(a.site).a.replace(/&amp;/g,'&');const back=LN[q.men[0].id].filter(x=>!doneAt(q.men[0],x)).length===1;h+='<div class="p23f2" style="text-align:left;font-size:12px;color:#8e8e93!important">'+E(q.men.map(fnm).join(', '))+' · <b style="font-weight:400;color:#8e8e93!important">'+E(nm+(a.after?' '+T('after')+' '+scAddr(a.after).a.replace(/&amp;/g,'&'):a.timed||!a.seq?' '+T('at')+' '+fMin(a.start):'')+(back?', '+T('then back'):''))+'</b></div>';});}
   if(ed&&isT&&P.lt===c.id&&!secs.length)h+=chipRow(guys,'P23.pmNone()','P23.lateGo()',T('Stay late'));
   const late=(isT?lateIds(c.id):[]).filter(id=>topIds.has(id));if(late.length)h+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+(()=>{try{const t0=new Date().toDateString();const u=late.map(id=>{const L=(D.goHomeLog||[]).filter(x=>x&&x.who===id&&new Date(x.ts).toDateString()===t0).sort((a,b)=>b.ts-a.ts)[0];return L&&L.until!=null?+L.until:null;}).filter(x=>x!=null);return u.length?' · '+E(lang()==='es'?'hasta las':'till')+' '+E(fMin(Math.max(...u))):'';}catch(e){return '';}})()+(late.length<top.length?' · '+late.map(id=>String(nameOf(id)).split(' ')[0]).join(', '):'')+'</div>';
-  if(ed&&isT){const op=asgs.find(x=>x.open);const opL=guys.some(g=>real(loansFor(g.id,k)).some(x=>x.open));if(op||opL){const ret=op&&op.ret?(scAddr(op.ret).a||'').replace(/&amp;/g,'&').split(',')[0]:'';h+='<div class="p23dn" onclick="event.stopPropagation()"><div class="t">'+E(T('Open until done'))+'</div><div class="b"><button type="button" class="ok" onclick="event.stopPropagation();P26.finish(\''+jsq(c.id)+'\',\''+k+'\')">'+E(ret?T('Done, back to')+' '+ret:T('Done'))+'</button><button type="button" onclick="event.stopPropagation();P26.finish(\''+jsq(c.id)+'\',\''+k+'\',1)">'+E(T('Send somewhere else'))+'</button></div></div>';}}
+  // Baruch 12/3: the green "Open until done" box is gone. The only way to close an open job is the quiet grey "Done" on its row (nothing else — tracker, clock or server — closes it)
   // warnings
   const w=[];try{if(crewHasConflict(c.id,k))w.push(...crewConflictMsgs(c.id,k));}catch(e){}
   if(app&&a0){asgs.forEach(a=>{const s=D.sites.find(x=>x.id===a.site);if(s&&(s.lat==null||s.lng==null))w.push(scAddr(a.site).a.replace(/&amp;/g,'&')+': '+T('No GPS fence — punch-in won\'t work'));});}
@@ -440,7 +444,7 @@ function crewCard(c,k){const t0=todayK();const isT=k===t0,past=k<t0;const today=
   // each part of a divided card swipes left on its own: Stay late for just those men
   const subs=secs.map((S,gi)=>{const ids=S.men.map(g=>g.id);const csv=ids.join(',');const lateH=ids.every(id=>lateAll.includes(id));const canH=isT&&ed&&window.P9L;const hk=c.id+'#'+gi;
     const pend=S.L.filter(a=>!doneAt(S.men[0],a));let hs=jobList(c,S.L,k,ed,'',null,{men:S.men});
-    if(pend.length===1&&!pend[0].with&&!allDayOwn(c.id,S.L,k)&&P.add!==fk+'|'+csv&&!(P.draft&&P.draft.sec===csv))hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):(()=>{const bj=asgs.length?scAddr((curAsg(asgs,k)||asgs[asgs.length-1]).site).a.replace(/&amp;/g,'&'):'';return bj?T('When done → back to')+' '+bj:T('When done → back with the crew');})())+'</div>';
+    if(pend.length===1&&!pend[0].with&&!allDayOwn(c.id,S.L,k)&&P.add!==fk+'|'+csv&&!(P.draft&&P.draft.sec===csv))hs+='<div class="p23bn">'+E(pend[0].until&&pend[0].end!=null?T('At')+' '+fMin(pend[0].end)+' → '+T('back with the crew'):(()=>{const bj=pend[0].ret?scAddr(pend[0].ret).a.replace(/&amp;/g,'&'):asgs.length?scAddr((curAsg(asgs,k)||asgs[asgs.length-1]).site).a.replace(/&amp;/g,'&'):'';return bj?T('When done → back to')+' '+bj:T('When done → back with the crew');})())+'</div>';
     hs+=footH(S.men,fk+'|'+csv+'|s',true);
     if(lateH)hs+='<div class="p23late">'+IC.clock.replace('width="20" height="20"','width="13" height="13"')+' '+E(T('Staying late'))+'</div>';
     return '<div class="p23c p23sub p23prt'+(lateH?' home':'')+(canH?'':' nolate')+'" data-crew="'+E(hk)+'">'+(canH?'<div class="act" onclick="event.stopPropagation();P23.lateHalf('+E(JSON.stringify(ids))+','+(lateH?1:0)+')">'+(lateH?IC.home:IC.clock)+'<span>'+E(T(lateH?'Send home':'Stay late'))+'</span></div>':'')
@@ -539,7 +543,7 @@ window.P23={
         else if(a==='after'){d.tm='after';d.af=b;d.go=false;d.from='';d.t='';d.w='after';d.a=b;d.up=d.sec?0:Math.min((d.upFor||{})[b]||0,d.maxUp||0);}
         else if(a==='at'){d.tm='at';d.go=false;d.af='';d.w='at';if(!d.from)d.from=dflt;d.t=d.from;d.up=0;}}
       else if(w==='f'){d.from=a||'';d.t=a||'';}
-      else if(w==='m'){if(a==='')d.sel=[];else{d.sel=(d.sel||[]).slice();const i=d.sel.indexOf(a);if(i<0)d.sel.push(a);else d.sel.splice(i,1);if(d.sel.length===n)d.sel=[];}}
+      else if(w==='m'){if(d.sec){if(a!==''){d.sel=(d.sel||[]).slice();const i=d.sel.indexOf(a);if(i<0)d.sel.push(a);else if(d.sel.length>1)d.sel.splice(i,1);}}else if(a==='')d.sel=[];else{d.sel=(d.sel||[]).slice();const i=d.sel.indexOf(a);if(i<0)d.sel.push(a);else d.sel.splice(i,1);if(d.sel.length===n)d.sel=[];}}
       else if(w==='d'){if(a==='until'){d.pu=true;}else{d.pu=false;d.until='';d.ret='';d.done='';
           if(a==='stays')d.wf=false;else if(a==='follows'){d.with=b;d.wf=true;}else{d.wf=false;if(a==='all'||a==='crew')d.done=a;else if(a==='back'){d.done='back';d.ret=b;}}}}
       else if(w==='u'){d.pu=false;d.until=a||'';if(d.until){d.done='';d.ret='';}}
@@ -553,7 +557,7 @@ window.P23={
     if(w==='t'){if(a==='later'){return;}pe.t={kind:a,arg:a==='after'?b:'',at:a==='at'?((pe.t&&pe.t.at)||cu.atVal):''};tidy();renderSched();return;}
     if(w==='f'){pe.t={kind:'at',arg:'',at:a||cu.atVal};tidy();renderSched();return;}
     if(w==='m'){const n=crewGuys(D.crews.find(y=>y.id===x.cid)||{id:x.cid}).length;let sel=(pe.men?pe.men:x.ids).slice();
-      if(a==='')sel=[];else{const i=sel.indexOf(a);if(i<0)sel.push(a);else sel.splice(i,1);if(sel.length===n)sel=[];}pe.men=sel;tidy();renderSched();return;}
+      if(x.sec){if(a==='')return;const i=sel.indexOf(a);if(i<0)sel.push(a);else if(sel.length>1)sel.splice(i,1);else return;}else if(a==='')sel=[];else{const i=sel.indexOf(a);if(i<0)sel.push(a);else sel.splice(i,1);if(sel.length===n)sel=[];}pe.men=sel;tidy();renderSched();return;}
     if(w==='d'){if(a==='until'){pe.d={mode:'until',at:(pe.d&&pe.d.at)||cu.untilVal};}
       else if(a==='done'&&cu.dv==='stays'||a==='stays'&&cu.dv==='done'){delete pe.d;}else pe.d={mode:a,arg:b||''};tidy();renderSched();return;}
     if(w==='u'){pe.d={mode:'until',at:a||cu.untilVal};tidy();renderSched();return;}
@@ -592,7 +596,7 @@ window.P23={
     if(!c)return none;const asgs=real(slotAsgs(c.id+'|'+k)).slice().sort((a,b)=>a.start-b.start);const own=real(loansFor(m.id,k)).slice().sort((a,b)=>a.start-b.start);
     if(!asgs.length&&!own.length||isOff(k))return none;let h='';P.ro=true;try{
     if(own.length){const AD=allDayOwn(c.id,own,k);const M=AD?own.map(a=>Object.assign({},a,{_own:true})):dayMerge(asgs,own);h+=jobList(c,M,k,false,'',null,{men:[m],hideNames:true,one:true});
-      if(!AD&&asgs.length&&M[M.length-1]._own&&!M[M.length-1].home)h+='<div class="p23jr bk"><span class="a"><b>'+E(T('Back with your crew'))+'</b></span><span class="s"></span></div>';}
+      if(!AD&&asgs.length&&M[M.length-1]._own&&!M[M.length-1].home)h+='<div class="p23jr bk"><span class="a"><b>'+E(M[M.length-1].open&&M[M.length-1].ret?T('Back to')+' '+scAddr(M[M.length-1].ret).a.replace(/&amp;/g,'&'):T('Back with your crew'))+'</b></span><span class="s"></span></div>';}
     else if(asgs.length)h+=jobList(c,asgs,k,false,'',[]);}finally{P.ro=false;}
     let hrs='';try{const x=P26.manHours(c.id,k)[m.id]||P26.crewHours(c.id,k);hrs=fMin(x.st)+' – '+fMin(x.en);}catch(e){}
     const late=k===todayK()&&lateIds(c.id).includes(m.id);
