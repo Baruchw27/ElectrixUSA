@@ -267,8 +267,9 @@ async function rmJob(cid,k,id){const o=oRef(id);if(o)return oPut(o.emp,k,dropAt(
   const g=gFind(cid,k,id);if(g)return done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,()=>null));
   return cPut(cid,k,dropAt(crewDay(cid,k),id));}
 // Baruch 12/2: a job of one man (or a few) follows a job on the crew's list — "after 25 Edgebrook". site '' = no longer tied.
-async function setAfter(cid,k,ref,site){const g=gFind(cid,k,ref);if(!g)return;const anc=site?crewDay(cid,k).find(a=>a.site===site):null;
+async function setAfter(cid,k,ref,site){const g=gFind(cid,k,ref);if(!g)return;const anc0=site?crewDay(cid,k).find(a=>a.site===site):null;
   return done1(g.men.map(m=>loanKey(m,k)),()=>{g.men.forEach(m=>{const key=loanKey(m,k);const L=real(loansFor(m,k)).map(a=>Object.assign({},a)).sort((x,y)=>x.start-y.start);const i=L.findIndex(x=>x.site===g.site&&x.start===g.start);if(i<0)return;const a=L[i];
+    const anc=anc0||(site?L.find(x=>x.site===site&&x!==a):null);   // "After <job>" may be one of HIS OWN jobs
     if(anc&&a.timed){a.after=site;}   // a time AND a place in the order: "after 13 Andover, at 9:00"
     else if(anc){const fol=[];for(let j=i+1;j<L.length&&L[j].seq&&!L[j].after&&!L[j].timed;j++)fol.push(L[j]);const mv=[a].concat(fol);const used=L.filter(x=>!mv.includes(x)).map(x=>x.start);let st=Math.min(anc.start+30,endOf(k)-5);
       mv.forEach(x=>{while(used.includes(st)&&st<endOf(k)-1)st+=5;x.start=st;used.push(st);if(!x.until)x.end=null;});a.after=site;a.seq=true;a.timed=false;a.remind=false;}
@@ -302,8 +303,8 @@ async function setHours(cid,k,st,en,sel){const CH=crewHours(cid,k);if(st==null)s
   const key=hKey(cid,k);const mh=Object.assign({},manHours(cid,k));sel.forEach(id=>{if(st===CH.st&&en===CH.en)delete mh[id];else mh[id]={st,en};});
   return done1([key],()=>{D.sched[key]=Object.assign({men:mh},stamp(key));});}
 const sendAt=(emp,k,dflt)=>{const isT=k===todayK();const L=tidy(real(loansFor(emp,k)),k);const last=L[L.length-1];const nm=isT?stampMin():0;if(last)return last.until&&last.end!=null&&last.end>last.start?last.end:Math.max(last.start+60,nm+(isT?60:0));return isT?nm:dflt;};
-async function secAdd(cid,k,csv,site){const all=men(cid).map(m=>m.id);const ids=String(csv||'').split(',').filter(id=>all.includes(id));if(!ids.length)return;const W=crewDay(cid,k);const d0=W.length?W[0].start:DAY_START;
-  await done1(ids.map(id=>loanKey(id,k)),()=>{ids.forEach(id=>{const lk=loanKey(id,k);const st=sendAt(id,k,d0);const L=real(loansFor(id,k)).map(a=>Object.assign({},a));if(L.length){const l=L.slice().sort((a,b)=>a.start-b.start).pop();l.end=null;}
+async function secAdd(cid,k,csv,site,now){const all=men(cid).map(m=>m.id);const ids=String(csv||'').split(',').filter(id=>all.includes(id));if(!ids.length)return;const W=crewDay(cid,k);const d0=W.length?W[0].start:DAY_START;
+  await done1(ids.map(id=>loanKey(id,k)),()=>{ids.forEach(id=>{const lk=loanKey(id,k);const st=(now&&k===todayK())?stampMin():sendAt(id,k,d0);const L=real(loansFor(id,k)).map(a=>Object.assign({},a));if(L.length){const l=L.slice().sort((a,b)=>a.start-b.start).pop();l.end=null;}
     D.sched[lk]=loanRow(id,lk,L.concat([{site,start:st,end:Math.max(endOf(k),st+30),note:''}]),k);});});}
 // Baruch 12/1: Time on a job = From (when it starts; empty = when its turn comes) and Until (when they leave it; empty = till
 // they are done). At the Until time the next job on the list starts. v: undefined = leave as is · '' = clear · 'HH:MM'
@@ -396,15 +397,15 @@ async function applyEdit(cid,k,ref0,ch){if(!schedCanEdit())return {st:'fail'};co
     if(ch.d){const r=cur();if(r){if(ch.d.mode==='until')await setTimes(cid,k,r,undefined,ch.d.at||'');else await setDone(cid,k,r,ch.d.mode,ch.d.arg);}}
     for(let i=0;i<(ch.up||0);i++){const r=cur();if(r)await moveUp(cid,k,r);}
     if(ch.rep){unk=true;const r=cur();if(r)await repeatJob(cid,k,r,ch.rep);}
-    if(ch.men&&ch.men.length){const sel=ch.men.length<=all.length?ch.men:all;const t=ch.t;const at=toPart&&t?(t.kind==='at'?t.at:t.kind==='after'?'after:'+t.arg:null):null;const r=cur();if(r)await menFor(cid,k,r,sel,at);}
+    if(ch.men&&ch.men.length){const sel=ch.men.length<=all.length?ch.men:all;const t=ch.t;const at=toPart&&t?(t.kind==='now'?'now':t.kind==='at'?t.at:t.kind==='after'?'after:'+t.arg:null):null;const r=cur();if(r)await menFor(cid,k,r,sel,at);}
   }catch(e){console.warn(e);}finally{keys=[...BATCH];BATCH=null;}
   const res=await saveKeys(keys);closeJob();try{renderSched();}catch(e){}res.who=tellWho(cid,k,B,unk);return res;}
 // Baruch 12/1: a new job with everything chosen first (go now · up · time · men · note) is saved ONCE
 async function addDraft(d){const cid=d.cid,k=d.k,site=d.site;const B0=snapDay(cid,k);BATCH=new Set();let keys=[];
   try{
     // a new job inside a sent man's own part: his list, same choices, one save
-    if(d.sec){const ids=String(d.sec).split(',');const ref=()=>{const g=groups(cid,k).filter(x=>x.site===site&&x.men.includes(ids[0])).pop();return g?'g:'+g.site+':'+g.start:null;};
-      await secAdd(cid,k,d.sec,site);let r=ref();
+    if(d.sec){const ids=(d.sel&&d.sel.length?d.sel:String(d.sec).split(','));const ref=()=>{const g=groups(cid,k).filter(x=>x.site===site&&x.men.includes(ids[0])).pop();return g?'g:'+g.site+':'+g.start:null;};
+      await secAdd(cid,k,ids.join(','),site,d.tm==='now');let r=ref();
       if(r&&d.note){await setNote(cid,k,r,d.note);r=ref();}
       for(let i=0;r&&i<(d.up||0);i++){await moveUp(cid,k,r);r=ref();}
       if(r&&(d.from||d.until)){await setTimes(cid,k,r,d.from||undefined,d.until||undefined);r=ref();}
@@ -419,7 +420,7 @@ async function addDraft(d){const cid=d.cid,k=d.k,site=d.site;const B0=snapDay(ci
       for(let i=0;i<(d.up||0);i++)await moveUp(cid,k,id);
       if(d.from||d.until)await setTimes(cid,k,id,d.from||undefined,d.until||undefined);
       const all=men(cid).map(m=>m.id);const sel=(d.sel||[]).filter(x=>all.includes(x));const part=sel.length>0&&sel.length<all.length;
-      if(part)await menFor(cid,k,id,sel,d.af?'after:'+d.af:d.w==='at'?d.t:(d.w==='later'?'later':(d.w==='after'&&d.a?'after:'+d.a:null)));else if(d.go)await goNow(cid,k,id);
+      if(part)await menFor(cid,k,id,sel,d.tm==='now'?'now':d.af?'after:'+d.af:d.w==='at'?d.t:(d.w==='later'?'later':(d.w==='after'&&d.a?'after:'+d.a:null)));else if(d.go)await goNow(cid,k,id);
       // "With crew N": those men follow that crew for the day (kept on their own booking as with:<crew>)
       if(part&&d.with)await put(sel.map(x=>loanKey(x,k)),()=>{sel.forEach(x=>{const lk=loanKey(x,k);const L=real(loansFor(x,k)).slice().sort((a,b)=>a.start-b.start);const hit=L.filter(a=>a.site===site).pop();if(hit){D.sched[lk]=loanRow(x,lk,L.map(a=>a===hit?Object.assign({},a,{with:d.with}):a),k);}});},'');
       // Baruch 12/3 (one panel): the Time and When done answers that are not a plain start — all on the SAME new booking
@@ -434,14 +435,14 @@ async function menFor(cid,k,ref,sel,at){const all=men(cid).map(m=>m.id);sel=(sel
   if(!sel.length){closeJob();try{renderSched();}catch(e){}return;}
   const whole=sel.length===all.length;
   if(g){const same=g.men.length===sel.length&&g.men.every(id=>sel.includes(id));if(same){closeJob();try{renderSched();}catch(e){}return;}
-    const off=g.men.filter(id=>whole||!sel.includes(id));const on=whole?[]:sel.filter(id=>!g.men.includes(id));const piece=Object.assign({site:g.site,start:g.start,end:g.end,note:''},g.timed?{timed:true}:{});
+    const off=g.men.filter(id=>whole||!sel.includes(id));const on=whole?[]:sel.filter(id=>!g.men.includes(id));const src0=real(loansFor(g.men[0],k)).find(y=>y.site===g.site&&y.start===g.start);const piece=src0?Object.assign({},src0):Object.assign({site:g.site,start:g.start,end:g.end,note:''},g.timed?{timed:true}:{});delete piece.id;
     const keys=off.concat(on).map(id=>loanKey(id,k)).concat(whole?[key]:[]);
     return done1(keys,()=>{gApply({site:g.site,start:g.start,men:off},k,()=>null);
       on.forEach(id=>{const lk=loanKey(id,k);D.sched[lk]=loanRow(id,lk,real(loansFor(id,k)).concat([Object.assign({},piece)]),k);});
       if(whole){let t=g.start;const cap=endOf(k)-5;const L=crewDay(cid,k).map(a=>{if(a.start<g.start)return a;if(a.start<=t){a=Object.assign({},a,{start:Math.min(t+30,cap),end:null});}t=a.start;return a;}).concat([Object.assign({site:g.site,start:g.start,end:null,note:''},g.timed?{timed:true}:{seq:true})]);D.sched[key]=dayRow(key,L,k);}});}
   if(whole){closeJob();try{renderSched();}catch(e){}return;}
   const W=crewDay(cid,k);const x=W.find(a=>a.id===ref);if(!x)return;const en=x.end==null?endOf(k):x.end;const L=dropAt(W,ref);
-  await done1(sel.map(id=>loanKey(id,k)).concat([key]),()=>{sel.forEach(id=>{const lk=loanKey(id,k);const at0=hm2(at);const later=at==='later'&&k===todayK();const aft=typeof at==='string'&&at.indexOf('after:')===0?at.slice(6):'';const anc=aft?W.find(a=>a.site===aft&&a.id!==ref):null;let ast=anc?Math.min(anc.start+30,endOf(k)-5):null;if(anc){const used=real(loansFor(id,k)).map(a=>a.start);while(used.includes(ast)&&ast<endOf(k)-5)ast+=5;}const st=at0!=null?at0:anc?(x.timed?x.start:ast):later?Math.max(sendAt(id,k,x.start),stampMin()+60):(x.timed?x.start:sendAt(id,k,x.start));const P0=real(loansFor(id,k)).map(a=>Object.assign({},a));if(P0.length){const l=P0.slice().sort((a,b)=>a.start-b.start).pop();l.end=null;}
+  await done1(sel.map(id=>loanKey(id,k)).concat([key]),()=>{sel.forEach(id=>{const lk=loanKey(id,k);const at0=hm2(at);const later=at==='later'&&k===todayK();const aft=typeof at==='string'&&at.indexOf('after:')===0?at.slice(6):'';const anc=aft?W.find(a=>a.site===aft&&a.id!==ref):null;let ast=anc?Math.min(anc.start+30,endOf(k)-5):null;if(anc){const used=real(loansFor(id,k)).map(a=>a.start);while(used.includes(ast)&&ast<endOf(k)-5)ast+=5;}const st=at0!=null?at0:(at==='now'&&k===todayK())?stampMin():anc?(x.timed?x.start:ast):later?Math.max(sendAt(id,k,x.start),stampMin()+60):(x.timed?x.start:sendAt(id,k,x.start));const P0=real(loansFor(id,k)).map(a=>Object.assign({},a));if(P0.length){const l=P0.slice().sort((a,b)=>a.start-b.start).pop();l.end=null;}
     const piece=Object.assign({site:x.site,start:st,end:x.until&&x.end>st?x.end:Math.max(endOf(k),st+30),note:x.note||''},(x.timed||at0!=null)?{timed:true}:{},later?{seq:true}:{},anc?Object.assign({after:aft},x.timed||at0!=null?{}:{seq:true}):{},(at0!=null&&(k!==todayK()||at0>nowMin()+2))||(anc&&x.timed&&at0==null&&(k!==todayK()||x.start>nowMin()+2))?{remind:true}:{},x.until&&x.end>st?{until:true}:{});D.sched[lk]=loanRow(id,lk,P0.concat([piece]),k);});D.sched[key]=dayRow(key,L,k);});}
 async function addJob(){const {cid,k,site,picked}=S;if(!picked.length){toast(T('Pick at least one man'));return;}
   const day=crewDay(cid,k);const st=day.length?day[0].start:DAY_START;const keys=picked.map(id=>loanKey(id,k));
