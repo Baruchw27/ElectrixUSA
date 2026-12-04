@@ -59,9 +59,9 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh161c1203';</script><script src="config.js"></script>
+<script>window.EX_VER='vh162c1204';</script><script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
-<script src="sync.js?vh159c1203"></script>
+<script src="sync.js?vh162c1204"></script>
 <script src="extras.js?vh59c1112"></script>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="Electrix">
 <link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
@@ -1383,8 +1383,11 @@ async function bSend(j,sel){if(!window.EX_sb||!navigator.onLine){toast(t('You ne
 function visibleJobs(){
   const m=me();
   // B1: your board = only the tasks you hold (to you or your crew). Once you send one on, it is theirs.
-  return D.jobs.filter(j=>has(j,m.id)||(m.crew&&has(j,m.crew)));
+  return D.jobs.filter(j=>(has(j,m.id)||(m.crew&&has(j,m.crew)))&&!exFut(j));
 }
+// a repeating task's NEXT occurrence stays out of every list, count, badge and reminder until its due day (New York) begins
+function exNyToday(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(window._exNow?window._exNow():new Date());}catch(e){return ptYmd(Date.now());}}
+function exFut(j){return !!j&&!!j.repOf&&j.status!=='done'&&!j.deleted&&/^\d{4}-\d{2}-\d{2}$/.test(j.dueDate||'')&&j.dueDate>exNyToday();}
 
 // ───────────── ROLE ─────────────
 function exIsOwner(){const r=(D.emps||[]).find(e=>e.id===window.EX_ME);return !!r&&r.role==='owner';}
@@ -1896,6 +1899,12 @@ function rulesForCrew(crewId){const pre='ONG:'+crewId+':';return Object.keys(D.s
 function ruleActiveOn(r,date){if(!r||!r.site)return false;if(r.from&&date<r.from)return false;if(r.to&&date>r.to)return false;return (r.workdays||[1,2,3,4,5]).includes(new Date(date+'T12:00').getDay());}
 // the ONE ongoing rule active for a crew on a given date (closed rules kept as history, non-overlapping ranges)
 function ruleOn(crewId,date){const act=rulesForCrew(crewId).filter(r=>ruleActiveOn(r,date));return act.length?act.sort((a,b)=>String(b.from||'').localeCompare(String(a.from||'')))[0]:null;}
+// Baruch 12/3: a day record {patch, no jobs, cancel:['ONG']} is "no ongoing job this day". One written BEFORE the ongoing rule was created
+// (a leftover from a one-day job that was added and taken off) must not hide that newer rule. Created time = the rule's id (a base-36 clock), else its `at`.
+function ongHidden(row,rule){if(!row||!(row.cancel||[]).includes('ONG'))return false;
+  if(rule&&row.patch&&!(Array.isArray(row.assignments)&&row.assignments.some(a=>a&&a.site))&&(row.cancel||[]).length===1&&!Object.keys(row.replace||{}).length&&row.at!=null){
+    const n=parseInt(rule.ruleId,36);const t=(Number.isFinite(n)&&n>1.5e12&&n<4e12)?n:rule.at;if(t!=null&&row.at<t)return false;}
+  return true;}
 function activeRule(crewId){return rulesForCrew(crewId).filter(r=>!r.to).sort((a,b)=>String(b.from||'').localeCompare(String(a.from||'')))[0]||null;}
 // Compose a crew's effective assignments for a date: explicit whole-day booking overrides the rule;
 // otherwise the ongoing rule (unless cancelled/replaced that day) plus any one-off additions. Recurring
@@ -1904,7 +1913,7 @@ function effectiveAsgs(crewId,date){const key=crewId+'|'+date;const row=D.sched[
   const isPatch=row&&(row.cancel||row.replace||row.patch);
   if(row&&!isPatch&&(Array.isArray(row.assignments)||row.site))return rawDayAsgs(key); // explicit day overrides rule
   let out=[];
-  if(ruleActiveOn(rule,date)&&!((row&&row.cancel)||[]).includes('ONG')){const rep=((row&&row.replace)||{})['ONG'];
+  if(ruleActiveOn(rule,date)&&!ongHidden(row,rule)){const rep=((row&&row.replace)||{})['ONG'];
     out.push(rep?{id:'ong',site:rep.site,start:rep.start,end:rep.end,note:rep.note||'',exception:true}:{id:'ong',site:rule.site,start:rule.start,end:rule.end,note:rule.note||'',ongoing:true});}
   if(row&&Array.isArray(row.assignments))row.assignments.filter(a=>a&&a.site).forEach(a=>out.push(Object.assign({id:a.id||newAsgId(),site:a.site,start:a.start==null?null:a.start,end:a.end==null?null:a.end,note:a.note||'',oneoff:true},a.home?{home:true}:{},a.seq?{seq:true}:{},a.timed?{timed:true}:{},a.until?{until:true}:{},a.remind?{remind:true}:{},a.with?{with:a.with}:{},a.after?{after:a.after}:{},a.noteTr?{noteTr:a.noteTr,noteLang:a.noteLang||''}:{})));
   return seqEnds(out);}
@@ -1962,7 +1971,7 @@ function writeSlotRow(key,assignments,baseRev){const prim=assignments[0];D.sched
 // ── booking editor: Specific Hours / Full Day / Until Reassigned + fill-the-day + ongoing rules ──
 let slotOneoffs=[],slotPatch={cancel:[],replace:{}},slotBaseRev=0,slotAddMode=null;
 function openSlot(k){slotDay=k;const key=schedCrew+'|'+k;slotBaseRev=rowRev(key);const row=D.sched[key]||{};slotAddMode=null;
-  slotPatch={cancel:(row.cancel||[]).slice(),replace:Object.assign({},row.replace||{})};
+  slotPatch={cancel:(row.cancel||[]).filter(x=>x!=='ONG'||ongHidden(row,ruleOn(schedCrew,k))),replace:Object.assign({},row.replace||{})};
   if(Array.isArray(row.assignments))slotOneoffs=row.assignments.map(a=>({id:a.id||newAsgId(),site:a.site,start:a.start,end:a.end,note:a.note||''}));
   else if(row.site&&!(row.cancel||row.replace||row.patch))slotOneoffs=[{id:newAsgId(),site:row.site,start:pMin(row.time),end:null,note:row.note||''}];
   else slotOneoffs=[];
@@ -2279,7 +2288,7 @@ function renderPL(){const sel=document.getElementById('plSite');if(sel.value==='
   const order={};list.slice().sort((a,b)=>a.ts-b.ts).forEach((x,i)=>order[x.id]=i+1);document.getElementById('plList').innerHTML=list.length?list.slice().sort((a,b)=>(a.done?1:0)-(b.done?1:0)||a.ts-b.ts).map(x=>'<div class="ck '+(x.done?'done':'')+'" onclick="plToggle(\''+jsq(x.id)+'\')"><span class="num">'+order[x.id]+'.</span><span class="bx">'+(x.done?'✓':'')+'</span><span class="tx">'+esc(x.text)+'<span class="who">'+(x.done?'✓ '+esc(nameOf(x.doneBy))+' · '+when(x.doneAt):t('added by')+' '+esc(nameOf(x.by)))+'</span></span>'+(canDelPL(x)?'<span class="x" onclick="event.stopPropagation();plDel(\''+jsq(x.id)+'\')">×</span>':'')+'</div>').join(''):'<div style="font-size:13px;color:var(--g3);padding:10px 0">'+t('Nothing on this list yet. Add the first item below.')+'</div>';}
 const isBoss=m=>!!m&&(m.role==='owner'||m.role==='manager'||!!m.all||(m.role==='office'&&m.title==='Payroll'));
 function siteVisible(s,m){m=m||me();if(!s)return false;if(isBoss(m)||m.allJobs||matAllJobs(m))return true;if(m.crew&&s.crew===m.crew)return true;if((s.share||[]).some(x=>x===m.id||x===m.crew))return true;
-  const k=dkey(new Date());if(m.crew&&(mySchedDay(m,k)||{}).site===s.id)return true;if(D.jobs.some(j=>j.site===s.id&&j.status!=='done'&&(j.to===m.id||j.to===m.crew||(j.tos||[]).includes(m.id))))return true;return false;}
+  const k=dkey(new Date());if(m.crew&&(mySchedDay(m,k)||{}).site===s.id)return true;if(D.jobs.some(j=>j.site===s.id&&j.status!=='done'&&!exFut(j)&&(j.to===m.id||j.to===m.crew||(j.tos||[]).includes(m.id))))return true;return false;}
 function liveSites(){return D.sites.filter(s=>s&&s.stage!=='lost');}
 function visSites(){const m=me();return liveSites().filter(s=>siteVisible(s,m));}
 function matAllJobs(m){m=m||me();return !!m&&m.role==='office'&&m.title==='Material';}
@@ -4591,7 +4600,7 @@ function renderMore(){const m=me();const prim=primaryFor(m);const allowed=[...do
   const ic=n=>{const b=document.querySelector('.tab[onclick*="\''+jsq(n)+'\'"] svg');return b?'<b style="display:flex;justify-content:center;color:var(--blue-mid)">'+b.outerHTML.replace('width="20" height="20"','width="26" height="26"').replace('stroke-width="2"','stroke-width="1.8"')+'</b>':'<b>'+TABMETA[n][0]+'</b>';};
   const sv=d=>'<b style="display:flex;justify-content:center;color:var(--blue-mid)"><svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg></b>';
   document.getElementById('moreGrid').innerHTML=rest.map(n=>'<div class="mg" onclick="goTab(\''+jsq(n)+'\')">'+ic(n)+t(TABMETA[n][1])+'</div>').join('')+'<div class="mg" onclick="reqTimeOff()">🏖 '+t('Request time off')+'</div><div class="mg" onclick="toggleLang()">'+sv('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 014 10 15 15 0 01-4 10 15 15 0 01-4-10 15 15 0 014-10z"/>')+(lang()==='es'?'English':'Español')+'</div><div class="mg" onclick="cycleTheme()">'+sv('<path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M12 3v18" /><path d="M12 3a9 9 0 010 18z" fill="currentColor"/>')+t('Appearance')+'<div style="font-size:11px;color:var(--g4)">'+({auto:t('Auto'),dark:t('Dark'),light:t('Light')}[themePref()])+'</div></div>'+(LOGIN_ON?(window.EX_REAL?'':'<div class="mg" onclick="bioEnroll(me())">'+sv('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>')+t('Face ID / fingerprint')+'</div>')+'<div class="mg" onclick="signOut()">'+sv('<path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>')+t('Sign out')+'</div>':'')+((m.role==='owner')?'<div class="mg" onclick="exportData()">'+sv('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>')+t('Export data')+'</div>'+(window.EX_REAL?'<div class="mg" onclick="exFaceIdToggle()">'+sv('<path d="M7 3H5a2 2 0 00-2 2v2M17 3h2a2 2 0 012 2v2M7 21H5a2 2 0 01-2-2v-2M17 21h2a2 2 0 002-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16c1.5 1 4.5 1 6 0"/>')+t('Face ID lock')+'<div style="font-size:11px;color:var(--g4)">'+(EX_lockOn()?t('On'):t('Off'))+'</div></div><div class="mg" onclick="exNotif()">'+sv('<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/>')+t('Phone notifications')+'</div><div class="mg" onclick="exChangePw()">'+sv('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>')+t('Change my password')+'</div>':'<div class="mg" onclick="resetAll()" style="color:#c0392b">'+sv('<path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/>')+t('Reset demo')+'</div>'):'')+((m.role!=='owner'&&window.EX_REAL)?'<div class="mg" onclick="exFaceIdToggle()">'+sv('<path d="M7 3H5a2 2 0 00-2 2v2M17 3h2a2 2 0 012 2v2M7 21H5a2 2 0 01-2-2v-2M17 21h2a2 2 0 002-2v-2M9 9v1M15 9v1M12 9v4h-1M9 16c1.5 1 4.5 1 6 0"/>')+t('Face ID lock')+'<div style="font-size:11px;color:var(--g4)">'+(EX_lockOn()?t('On'):t('Off'))+'</div></div><div class="mg" onclick="exNotif()">'+sv('<path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/>')+t('Phone notifications')+'</div><div class="mg" onclick="exChangePw()">'+sv('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>')+t('Change my password')+'</div>':'')+(false?'<div class="mg" onclick="resetAll()" style="color:#c0392b">'+sv('<path d="M3 12a9 9 0 109-9 9.75 9.75 0 00-6.74 2.74L3 8"/><path d="M3 3v5h5"/>')+t('Reset demo')+'</div>':'');}
-function myTasks(m){return D.jobs.filter(j=>j.status!=='done'&&tos(j).includes(m.id)).sort((a,b)=>(b.pri?1:0)-(a.pri?1:0)||(b.ts||0)-(a.ts||0));}
+function myTasks(m){return D.jobs.filter(j=>j.status!=='done'&&!exFut(j)&&tos(j).includes(m.id)).sort((a,b)=>(b.pri?1:0)-(a.pri?1:0)||(b.ts||0)-(a.ts||0));}
 function gpDay(d){const x=new Date(d);x.setHours(0,0,0,0);return x.getTime();}
 function isLate(j){if(!j||j.status==='done'||j.cancel)return false;if(j.status==='ov')return true;try{const d=gpDue(j);return d!==null&&d<gpDay(Date.now());}catch(e){return false;}}
 function gpDue(j){if(!j.due)return null;const b=gpDay(j.ts||Date.now());const D1=86400000;
@@ -4609,7 +4618,7 @@ function gpRow(j,m){const who=j.from&&j.from!==m.id?nameOf(j.from):'';const dd=g
     +'<span style="flex:1;min-width:0;cursor:pointer" onclick="openJobDetail(\''+jsq(j.id)+'\')">'+(j.pri?'🔴 ':'')+esc(String(j.desc||'').slice(0,90))
     +'<div style="font-size:12px;color:var(--g4)">'+[j.site?'📍 '+esc(siteName(j.site)):'',who?t('from')+' '+esc(who):'',lateDays>0?'<span style="color:#c0392b">'+lateDays+' '+t(lateDays===1?'day late':'days late')+'</span>':(j.due?esc(t(j.due)):'')].filter(Boolean).join(' · ')+'</div></span></div>';}
 function gpSec(icon,title,L,m,color){if(!L.length)return '';return '<div class="gpsec" style="margin-top:8px"><div style="font-size:12px;font-weight:700;letter-spacing:.3px;color:'+(color||'var(--g5)')+';text-transform:uppercase">'+icon+' '+t(title)+' <span style="font-weight:500;color:var(--g4)">'+L.length+'</span></div>'+L.slice(0,8).map(j=>gpRow(j,m)).join('')+(L.length>8?'<div style="font-size:12px;color:var(--blue-mid);cursor:pointer;padding:4px 0" onclick="goTab(\'jobs\')">+'+(L.length-8)+' '+t('more')+' ›</div>':'')+'</div>';}
-function gpWaiting(m){return D.jobs.filter(j=>j.status!=='done'&&j.from===m.id&&!tos(j).includes(m.id)).sort((a,b)=>(a.ts||0)-(b.ts||0));}
+function gpWaiting(m){return D.jobs.filter(j=>j.status!=='done'&&!exFut(j)&&j.from===m.id&&!tos(j).includes(m.id)).sort((a,b)=>(a.ts||0)-(b.ts||0));}
 function gpAge(ts){const d=Math.floor((Date.now()-(ts||Date.now()))/86400000);return d<=0?t('today'):d===1?t('1 day'):d+' '+t('days');}
 let gpWaitOpen=false;
 function myTasksCard(m){const P=gpParts(m);const W=gpWaiting(m);const isOwner=m.role==='owner';
@@ -4625,7 +4634,7 @@ function myTasksCard(m){const P=gpParts(m);const W=gpWaiting(m);const isOwner=m.
     +(isOwner?gpTeam():'')
     +'</div>';}
 function gpTeam(){const td=gpDay(Date.now());const ppl=D.emps.filter(e=>!e.inactive&&(e.role==='manager'||e.role==='office'));
-  const rows=ppl.map(e=>{const o=D.jobs.filter(j=>j.status!=='done'&&tos(j).includes(e.id));const l=o.filter(j=>{const d=gpDue(j);return d!==null&&d<td;}).length;return {e,n:o.length,l};}).filter(x=>x.n);
+  const rows=ppl.map(e=>{const o=D.jobs.filter(j=>j.status!=='done'&&!exFut(j)&&tos(j).includes(e.id));const l=o.filter(j=>{const d=gpDue(j);return d!==null&&d<td;}).length;return {e,n:o.length,l};}).filter(x=>x.n);
   if(!rows.length)return '';
   return '<div class="gpteam" style="margin-top:6px;border-top:1px solid var(--g1);padding-top:8px"><div style="font-size:13px;font-weight:600;margin-bottom:6px">👥 '+t('Team')+'</div><div style="display:flex;flex-wrap:wrap;gap:6px">'
     +rows.map(x=>'<span class="chip" style="cursor:pointer" onclick="jobFilter=\''+jsq(x.e.id)+'\';goTab(\'jobs\');try{renderJobs()}catch(e){}">'+esc(String(x.e.name).split(' ')[0])+' '+x.n+(x.l?' · <b style="color:#c0392b">'+x.l+' '+t('late')+'</b>':'')+'</span>').join('')+'</div></div>';}
@@ -4657,7 +4666,7 @@ function renderHome(){const m=me();if(!(m.role==='owner'||m.all||m.role==='manag
   const onSite=field.filter(e=>D.punches.find(p=>p.who===e.id&&!p.out&&!p.away&&new Date(p.in).toDateString()===today));
   const away=field.filter(e=>D.punches.find(p=>p.who===e.id&&p.away&&!p.out));
   const scheduledNotIn=D.crews.filter(c=>schedDay(c.id+'|'+k)).flatMap(c=>D.emps.filter(e=>e.crew===c.id&&!noClock(e)&&!e.inactive)).filter(e=>!D.punches.find(p=>p.who===e.id&&new Date(p.in).toDateString()===today));
-  const open=D.jobs.filter(j=>j.status!=='done');const pri=open.filter(j=>j.pri);const ov=open.filter(j=>j.status==='ov');
+  const open=D.jobs.filter(j=>j.status!=='done'&&!exFut(j));const pri=open.filter(j=>j.pri);const ov=open.filter(j=>j.status==='ov');
   const mats=D.mats.filter(x=>x.status==='open');const fixes=D.fixes.filter(f=>f.status==='pending');const tv=D.travel.filter(x=>x.status==='pending');
   const noAmt=D.exps.filter(x=>!x.amt);const owed=D.exps.filter(x=>x.src==='personal'&&!x.paid);
   const meets=D.meets.filter(x=>x.at>=now-3600000&&x.at<now+14*86400000&&inMeet(x,m.id)).sort((a,b)=>a.at-b.at);const mine=D.inbox.filter(x=>x.to===m.id&&!x.read).sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -4863,7 +4872,7 @@ function findSite(q){let best=null,bs=0;D.sites.forEach(s=>{const n=norm(s.name)
 function seesHoursOf(m,e){return !!m&&!!e&&(m.role==='owner'||!!m.all||m.role==='manager'||(m.role==='office'&&m.title==='Payroll')||(!!m.lead&&!!m.crew&&e.crew===m.crew));}
 function personCard(e){const _sh=seesHoursOf(me(),e);const today=new Date().toDateString();const k=dkey(new Date());const sl=e.crew?schedDay(e.crew+'|'+k):null;const p=D.punches.filter(x=>x.who===e.id&&new Date(x.in).toDateString()===today).sort((a,b)=>b.in-a.in)[0];
   const st=p?(p.out?'🔴 '+t('punched out')+' '+fmtT(p.out)+' · '+punchDur(p).toFixed(1)+' h':p.away?'🟠 '+t('off site since')+' '+fmtT(p.away):(p.breakStart?'🍽 '+t('on lunch since')+' '+fmtT(p.breakStart):'🟢 '+t('on site since')+' '+fmtT(p.in)+' @ '+esc(siteName(p.site)))):(noClock(e)?'📅 '+t('No time clock'):'⚪ '+t('not punched in today'));
-  const wk=weekStats(e.id);const jobs=D.jobs.filter(j=>j.status!=='done'&&(has(j,e.id)||(e.crew&&has(j,e.crew))));const gh=D.goHomeLog.filter(x=>x.who===e.id&&new Date(x.ts).toDateString()===today).slice(-1)[0];const tof=D.timeoff.find(r=>r.who===e.id&&r.status==='approved'&&r.from<=k&&r.to>=k);
+  const wk=weekStats(e.id);const jobs=D.jobs.filter(j=>j.status!=='done'&&!exFut(j)&&(has(j,e.id)||(e.crew&&has(j,e.crew))));const gh=D.goHomeLog.filter(x=>x.who===e.id&&new Date(x.ts).toDateString()===today).slice(-1)[0];const tof=D.timeoff.find(r=>r.who===e.id&&r.status==='approved'&&r.from<=k&&r.to>=k);
   return '<div class="card" style="border-color:#b8ccee;background:var(--blue-light);padding:12px 14px"><div class="row"><div><b style="font-size:17px">'+esc(e.name)+'</b><div style="font-size:12px;color:var(--g4)">'+t(e.title||ROLE_LABEL[e.role])+(e.crew?' · '+esc(nameOf(e.crew))+(e.lead?' ★':''):'')+(e.inactive?' · <span style="color:#c0392b">'+t('INACTIVE')+'</span>':'')+'</div></div>'+(e.phone?'<a href="tel:'+esc(e.phone)+'" class="bs b" style="text-decoration:none">📞 '+t('Call')+'</a>':'')+'</div>'
    +'<div style="margin-top:8px;font-size:14px;line-height:1.7">'+(tof?'<div>🏖 <b>'+t('Time off')+'</b> '+tof.from+(tof.to!==tof.from?' → '+tof.to:'')+'</div>':'')+'<div>📍 <b>'+t('Today')+':</b> '+(sl?esc(siteName(sl.site))+' · '+esc(sl.time):t('no job scheduled'))+'</div>'+(_sh?'<div>⏱ '+st+'</div>':'')+(gh?'<div>🏠 '+t('sent home')+' '+fmtT(gh.ts)+' '+t('by')+' '+esc(nameOf(gh.by))+'</div>':'')+(_sh?'<div>🕒 <b>'+t('This week')+':</b> '+wk.total.toFixed(1)+' h'+(wk.ot?' · <span style="color:#c0392b">'+wk.ot.toFixed(1)+' OT</span>':'')+'</div>':'')+'<div>📋 <b>'+t('Open jobs')+':</b> '+jobs.length+(jobs.length?' — '+esc(jobs.slice(0,2).map(j=>jobText(j).slice(0,30)).join('; ')):'')+'</div></div>'
    +'<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><span class="bs b" onclick="hide(\'m-search\');jobFilter=\''+jsq(e.id)+'\';jobView=\'open\';goTab(\'jobs\')">'+t('Jobs')+'</span>'+(canEditHours(me())?'<span class="bs b" onclick="hide(\'m-search\');hrRange=\'week\';goTab(\'hours\');document.getElementById(\'hrWho\').value=\''+jsq(e.id)+'\';renderHours()">'+t('Hours')+'</span>':'')+(sl?'<span class="bs b" onclick="hide(\'m-search\');openFolder(\''+jsq(sl.site)+'\')">'+t('Job folder')+'</span>':'')+(mhStaff()?'<span class="bs b" onclick="hide(\'m-search\');openMatHist({by:\''+jsq(e.id)+'\'})">'+t('Materials')+'</span>':'')+'</div></div>';}
@@ -4918,7 +4927,7 @@ function doSearch(){const m=me();const raw=document.getElementById('sqInput').va
   let cards='';try{cards=answerCards(q);}catch(e){}el.innerHTML=cards+(groups.length?groups.join(''):(cards?'':'<div class="empty">'+t('Nothing found for')+' “'+esc(raw)+'”</div>'))+'<div style="text-align:center;margin-top:10px"><span class="bs b" onclick="askClaudeSearch()">🤖 '+t('Ask Claude this question')+'</span></div>';}
 // ───────────── FOLDER OVERVIEW — everything about this job in one place ─────────────
 function folderOverview(s){const id=s.id;const m=me();
-  const open=D.jobs.filter(j=>j.site===id&&j.status!=='done').sort((a,b)=>(b.pri?1:0)-(a.pri?1:0)||(b.top||0)-(a.top||0));
+  const open=D.jobs.filter(j=>j.site===id&&j.status!=='done'&&!exFut(j)).sort((a,b)=>(b.pri?1:0)-(a.pri?1:0)||(b.top||0)-(a.top||0));
   const days=[];for(let i=0;i<7;i++){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+i);const k=dkey(d);D.crews.forEach(c=>{const sl=schedDay(c.id+'|'+k);if(sl&&sl.site===id)days.push({d,c,sl});});}
   const mats=D.mats.filter(x=>x.site===id&&x.status==='open');const spent=D.exps.filter(x=>x.site===id).reduce((q,x)=>q+(x.amt||0),0);const ws=weekStart().getTime();let hAll=0,hWk=0;D.punches.filter(p=>p.site===id&&(p.out||p.away)&&payCounts(p)).forEach(p=>{const d=punchDur(p);hAll+=d;if(p.in>=ws)hWk+=d;});
   const line=(a,b,act)=>'<div class="ln" style="cursor:pointer" onclick="'+act+'"><span>'+a+'</span><span style="color:var(--g4);font-size:12px">'+b+'</span></div>';
@@ -5588,7 +5597,7 @@ function renderAll(){try{setTimeout(markGot,0);}catch(e){}const _sy=window.scrol
   const cur=curPage();Object.keys(PAGE_R).forEach(n=>{if(n!==cur)_dirty.add(n);});if(cur==='home'||cur==='msg'||PAGE_R[cur])renderPage(cur);try{if(Math.abs(window.scrollY-_sy)>2)window.scrollTo(0,_sy);}catch(e){}}
 ES['You were told to go home 15+ min ago and you\'re still punched in. Punch out now.']='Le dijeron que se fuera a casa hace más de 15 min y sigue con el reloj puesto. Marque salida ahora.';
 setInterval(()=>{try{const m=me();if(!m||!m.id)return;const p=D.punches.find(x=>x.who===m.id&&!x.out&&x.goHome);if(!p)return;const now=Date.now();if(now-p.goHome<15*60*1000||now-p.goHome>4*3600*1000)return;if(now-(window._ghNag||0)<15*60*1000)return;window._ghNag=now;try{navigator.vibrate&&navigator.vibrate([400,200,400]);}catch(e){}notify('⚠ '+t('You were told to go home 15+ min ago and you\'re still punched in. Punch out now.'));}catch(e){window.EXreport&&window.EXreport(e,'ghnag')}},60*1000);
-setInterval(()=>{const m=me();const mine=D.jobs.filter(j=>j.pri&&j.status!=='done'&&(has(j,m.id)||has(j,m.crew)));if(mine.length)notify('🔴 '+t('PRIORITY')+' ('+mine.length+'): '+mine.map(j=>jobText(j).slice(0,40)).join(' · ')+' — '+t('please complete'));},60*60*1000);
+setInterval(()=>{const m=me();const mine=D.jobs.filter(j=>j.pri&&j.status!=='done'&&!exFut(j)&&(has(j,m.id)||has(j,m.crew)));if(mine.length)notify('🔴 '+t('PRIORITY')+' ('+mine.length+'): '+mine.map(j=>jobText(j).slice(0,40)).join(' · ')+' — '+t('please complete'));},60*60*1000);
 async function exOfferFaceId(){try{if(localStorage.getItem('ex_faceid_asked')||EX_lockOn()||!(await EX_lockAvailable()))return;localStorage.setItem('ex_faceid_asked','1');}catch(e){return;}
   askConfirm(t('Use Face ID to open the app? You will be asked every time you open it.'),async()=>{const ok=await EX_lockEnroll();toast(ok?'🔒 '+t('Face ID is on'):t('Face ID could not be set up on this phone.'));},t('Yes, use Face ID'));}
 async function exFaceIdToggle(){if(EX_lockOn()){EX_lockOff();toast(t('Face ID lock is off'));renderMore();return;}if(!(await EX_lockAvailable())){toast(t('This phone has no Face ID or fingerprint set up.'));return;}const ok=await EX_lockEnroll();toast(ok?'🔒 '+t('Face ID is on'):t('Face ID could not be set up on this phone.'));renderMore();}
@@ -5804,7 +5813,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vh49c1111"></script><script src="p4.js?vh49c1111"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vh153c1202"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh153c1202"></script><script src="p10.js?vh57c1112"></script><script src="p11.js?vh153c1202"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vh155c1203"></script><script src="p14.js?vh135c1124"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vh153c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vh153c1202"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vh161c1203"></script><script src="p24.js?vh153c1202"></script><script src="p26.js?vh161c1203"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vh154c1202"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
+<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vh162c1204"></script><script src="p4.js?vh162c1204"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vh153c1202"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh153c1202"></script><script src="p10.js?vh57c1112"></script><script src="p11.js?vh153c1202"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vh162c1204"></script><script src="p14.js?vh162c1204"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vh153c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vh153c1202"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vh162c1204"></script><script src="p24.js?vh153c1202"></script><script src="p26.js?vh162c1204"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vh154c1202"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,

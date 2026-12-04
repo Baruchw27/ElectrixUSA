@@ -513,7 +513,7 @@ let lastUse=0;try{['pointerdown','touchstart','keydown','scroll','wheel'].forEac
 let picking=0;try{document.addEventListener('click',e=>{const t=e.target;if(t&&t.tagName==='INPUT'&&t.type==='file')picking=Date.now();},true);window.addEventListener('focus',()=>{if(picking)setTimeout(()=>{picking=0;},3000);});}catch(e){}
 function busy(){try{const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&a.type!=='file')return true;if(a&&a.isContentEditable)return true;
   if(picking&&Date.now()-picking<120000)return true;if(Date.now()-lastUse<4000)return true;
-  if(Date.now()-lastUse<90000&&document.querySelector('.ov:not(.hid),.sheet.on,.p23jo,#p23al,.p23jr.nw'))return true;}catch(e){}return false;}   // an open panel holds the redraw while it is being used (90 s)
+  if(Date.now()-lastUse<90000&&document.querySelector('.ov:not(.hid),.sheet.on,.p23jo,.p23pn,.p23hp,#p23al,.p23jr.nw'))return true;}catch(e){}return false;}   // an open panel holds the redraw while it is being used (90 s)
 let liveT=null,liveAt0=0;function bumpLive(){if(liveT)return;const w=Math.max(0,60000-(Date.now()-liveAt0));liveT=setTimeout(()=>{liveT=null;if(busy()){bumpLive();return;}liveAt0=Date.now();try{renderAll();}catch(e){log(e);}},w);}
 window.EX_busy=()=>busy();window.EX_bump=()=>bump();window.EX_bumpLive=()=>bumpLive();
 function bump(){clearTimeout(renderT);renderT=setTimeout(()=>{if(busy()){renderT=setTimeout(bump,1500);return;}liveAt0=Date.now();try{renderAll();}catch(e){log(e);}try{if(typeof renderBell==='function')renderBell();}catch(e){}},250);}

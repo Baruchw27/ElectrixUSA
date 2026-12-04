@@ -181,7 +181,7 @@ if(typeof window.bCard==='function'){const _bc=window.bCard;window.bCard=functio
 
 /* ───────── 4. Home: "Up next" — what's coming today, at a glance ───────── */
 function upNext(m){const k=todayK();const now=Date.now();const ev=eventsFor(k,m).filter(e=>e.kind!=='off'&&(e.kind==='task'||e.at>=now-15*60000));
-  const open=(D.jobs||[]).filter(j=>j.status!=='done'&&myTask(j,m));const late=open.filter(j=>{const d=dueKey(j);return d&&d<k;}).length;
+  const open=(D.jobs||[]).filter(j=>j.status!=='done'&&!exFut(j)&&myTask(j,m));const late=open.filter(j=>{const d=dueKey(j);return d&&d<k;}).length;
   const today=new Date().toDateString();const field=(D.emps||[]).filter(e=>e.role==='worker'&&!e.inactive);
   const onSite=field.filter(e=>(D.punches||[]).find(p=>p.who===e.id&&!p.out&&new Date(p.in).toDateString()===today)).length;
   const crewsOut=(D.crews||[]).filter(c=>{try{return !!schedDay(c.id+'|'+k);}catch(e){return false;}}).length;

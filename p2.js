@@ -210,7 +210,7 @@ P2.bulkSend=()=>{const ids=[...P2.sel];let tg=[];try{tg=assignTargets();}catch(e
 if(typeof window.renderJobs==='function'){const _rj=window.renderJobs;window.renderJobs=function(){const r=_rj.apply(this,arguments);try{
   const top=$('addJobTop');if(top&&!$('p2selBtn')){const b=document.createElement('button');b.id='p2selBtn';b.className='btn quiet';b.style.cssText='width:auto;padding:9px 12px';b.onclick=()=>P2.toggleSel();top.parentNode.insertBefore(b,top);}
   const sb=$('p2selBtn');if(sb)sb.textContent=P2.selMode?'✕':tt('Select');
-  const m=M();const list=$('jobList');if(list&&m){const all=D.jobs.filter(j=>j.status!=='done'&&(has(j,m.id)||(m.crew&&has(j,m.crew))));const nz=all.filter(j=>snoozed(j,m)).length;
+  const m=M();const list=$('jobList');if(list&&m){const all=D.jobs.filter(j=>j.status!=='done'&&!exFut(j)&&(has(j,m.id)||(m.crew&&has(j,m.crew))));const nz=all.filter(j=>snoozed(j,m)).length;
     let h=$('p2snzNote');if(!h){h=document.createElement('div');h.id='p2snzNote';list.parentNode.insertBefore(h,list.nextSibling);}
     h.className='p2snz';h.innerHTML=(nz?'⏰ '+nz+' '+tt('snoozed until tomorrow')+' · <a onclick="P2.showSnz=!P2.showSnz;renderJobs()">'+(P2.showSnz?tt('Hide'):tt('Show'))+'</a><br>':'')+'<span style="font-size:11.5px">'+tt('Swipe right = done · left = tomorrow')+'</span>';}
   }catch(e){}barSync();return r;};}

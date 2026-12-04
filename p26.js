@@ -46,14 +46,22 @@ function tidy(L,k){let W0=real(L).map(a=>Object.assign({},a)).sort((a,b)=>a.star
   return out;}
 const stamp=key=>({rev:rowRev(key)+1,by:me().id,at:Date.now()});
 // the whole day as ONE list (empty = no job that day, even if an ongoing job repeats)
-function dayRow(key,L,k){const W=tidy(L,k).map(clean);if(!W.length)return Object.assign({assignments:[],cancel:['ONG'],replace:{},patch:true},stamp(key));
+// Baruch 12/3: an EMPTY day is written "no ongoing job this day" (cancel:['ONG']) only when the user took the ongoing job's own row off (OFFONG);
+// otherwise (a one-day job added and taken off again, or no ongoing job at all) it is an empty patch, so the ongoing job is not hidden
+let OFFONG=false;
+function dayRow(key,L,k){const W=tidy(L,k).map(clean);if(!W.length){const off=OFFONG;OFFONG=false;let r0=null;try{r0=ruleOn(key.slice(0,key.lastIndexOf('|')),k);}catch(e){}
+  return Object.assign({assignments:[],cancel:(off&&r0)?['ONG']:[],replace:{},patch:true},stamp(key));}
+  OFFONG=false;
   return Object.assign({site:W[0].site,time:fMin(W[0].start),assignments:W,note:W.map(a=>a.note).filter(Boolean).join('\n')},stamp(key));}
 function loanRow(emp,key,L,k){return Object.assign({emp,assignments:tidy(L,k).map(clean)},stamp(key));}
 const lateIds=cid=>{const t0=new Date().toDateString();const last={};(D.goHomeLog||[]).filter(x=>x&&new Date(x.ts).toDateString()===t0).sort((a,b)=>a.ts-b.ts).forEach(x=>{last[x.who]=x;});return men(cid).map(e=>e.id).filter(id=>last[id]&&last[id].kind==='late');};
 const boardK=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+(typeof boardDay==='number'?boardDay:0));return dkey(d);};
 const crewDay=(cid,k)=>tidy(effectiveAsgs(cid,k),k);
 let BATCH=null;   // while a new job is being put together, every step only changes the page; one save at the end
-async function put(keys,apply,ok){apply();if(BATCH){keys.forEach(x=>BATCH.add(x));return true;}save();let res;
+// Baruch 12/3: a crew day that ends up as an EMPTY patch (no jobs, nothing cancelled or replaced) is no record at all — so the ongoing job shows
+// again on the client AND on the server (the server reads any 'patch' day record as "no job")
+function pruneEmpty(keys){(keys||[]).forEach(k=>{const r=D.sched[k];if(r&&r.patch&&!(r.cancel&&r.cancel.length)&&!Object.keys(r.replace||{}).length&&!(Array.isArray(r.assignments)&&r.assignments.length)&&k.indexOf('ONG:')!==0&&k.indexOf('L:')!==0)delete D.sched[k];});}
+async function put(keys,apply,ok){apply();pruneEmpty(keys);if(BATCH){keys.forEach(x=>BATCH.add(x));return true;}save();let res;
   try{res=window.EX_saveNow?await EX_saveNow({keys:keys.map(k=>['sched',k]),waitMs:15000}):{ok:true};}catch(e){res={error:String(e&&e.message||e)};}
   try{renderSched();}catch(e){}
   if(res&&res.ok){toast(ok,'green');return true;}
@@ -215,6 +223,7 @@ async function saveHours(st,en){const {cid,k}=S;const key=cid+'|'+k;let W=crewDa
   const ok=await put([key],()=>{D.sched[key]=dayRow(key,W,k);},T('Saved'));if(ok)closeShell();}
 async function removeJob(cid,k,i){const key=cid+'|'+k;const W=crewDay(cid,k);const r=W[i];if(!r)return;
   // the job next to it takes over its hours, so the day stays covered (a one-job day becomes empty)
+  {let r0=null;try{r0=ruleOn(cid,k);}catch(e){}OFFONG=!!(r0&&W.length===1&&(r.ongoing||r.exception||r.id==='ong'||r.site===r0.site));}
   if(W[i-1])W[i-1].end=r.end;else if(W[i+1])W[i+1].start=r.start;W.splice(i,1);
   await put([key],()=>{D.sched[key]=dayRow(key,W,k);},T('Saved'));}
 async function saveMan(site){const {emp,k,cid}=S;const isT=k===todayK();const e=D.emps.find(x=>x.id===emp);
@@ -265,7 +274,9 @@ const oPut=(emp,k,L)=>{const key=loanKey(emp,k);return done1([key],()=>{D.sched[
 const cPut=(cid,k,L)=>{const key=cid+'|'+k;return done1([key],()=>{D.sched[key]=dayRow(key,L,k);});};
 async function rmJob(cid,k,id){const o=oRef(id);if(o)return oPut(o.emp,k,dropAt(ownL(o.emp,k),o.id));
   const g=gFind(cid,k,id);if(g)return done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,()=>null));
-  return cPut(cid,k,dropAt(crewDay(cid,k),id));}
+  const W=crewDay(cid,k),r=W.find(a=>a.id===id);let r0=null;try{r0=ruleOn(cid,k);}catch(e){}
+  OFFONG=!!(r&&r0&&W.length===1&&(r.ongoing||r.exception||r.id==='ong'||r.site===r0.site));   // the ongoing job's own row taken off, nothing else left = "not this day"
+  return cPut(cid,k,dropAt(W,id));}
 // Baruch 12/2: a job of one man (or a few) follows a job on the crew's list — "after 25 Edgebrook". site '' = no longer tied.
 async function setAfter(cid,k,ref,site){const g=gFind(cid,k,ref);if(!g)return;const anc0=site?crewDay(cid,k).find(a=>a.site===site):null;
   return done1(g.men.map(m=>loanKey(m,k)),()=>{g.men.forEach(m=>{const key=loanKey(m,k);const L=real(loansFor(m,k)).map(a=>Object.assign({},a)).sort((x,y)=>x.start-y.start);const i=L.findIndex(x=>x.site===g.site&&x.start===g.start);if(i<0)return;const a=L[i];
@@ -344,7 +355,7 @@ function planOf(emp,crew,day,get){const row=get(crew+'|'+day),lr=get(loanKey(emp
   const mk=(x,own)=>({site:x.site,start:+x.start,timed:!!x.timed,seq:!!x.seq,until:x.until&&x.end!=null?+x.end:null,note:String(x.note||'').trim()||null,own,with:own&&x.with?x.with:null});
   const ca=row&&Array.isArray(row.assignments)?row.assignments.filter(x=>x&&x.site):[];let items=[];
   if(ca.length)items=ca.map(x=>mk(x,false));
-  else if(crew&&!(row&&Array.isArray(row.cancel)&&row.cancel.indexOf('ONG')>=0)){let r=null;try{r=ruleOn(crew,day);}catch(e){}if(r&&r.site)items=[{site:r.site,start:480,timed:false,seq:false,until:null,note:null,own:false,with:null}];}
+  else if(crew&&(()=>{let r0=null;try{r0=ruleOn(crew,day);}catch(e){}return !ongHidden(row,r0);})()){let r=null;try{r=ruleOn(crew,day);}catch(e){}if(r&&r.site)items=[{site:r.site,start:480,timed:false,seq:false,until:null,note:null,own:false,with:null}];}
   const la=lr&&Array.isArray(lr.assignments)?lr.assignments.filter(x=>x&&x.site):null;
   if(la){const all=items.map(y=>({y,s:y.start,o:y.own?0:1})).concat(la.map(x=>({y:mk(x,true),s:+x.start,o:0})));all.sort((a,b)=>(a.s-b.s)||(a.o-b.o));items=all.map(z=>z.y);}
   const endd=isFri(day)?FRI_END:DAY_END;const mh=hr&&hr.men&&hr.men[emp]?hr.men[emp]:null;
