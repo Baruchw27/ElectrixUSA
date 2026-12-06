@@ -48,7 +48,7 @@ const fd=s=>{try{return U(s).toLocaleDateString(typeof LOC==='function'?LOC():un
 window.EXREP={next:repNext,nextDue,kinds:REPK.map(x=>x[0])};
 
 /* ───── the form ───── */
-const JF={hand:{},filled:{},files:[],tok:0,last:'',whole:{},open_:{},tmap:{},aiOn:false,snap:null,NICK:{surely:'Shauly',shirley:'Shauly',sholi:'Shauly',lewis:'Luis',krishna:'Christian Morales'},
+const JF={hand:{},filled:{},files:[],tok:0,last:'',whole:{},open_:{},tmap:{},aiOn:false,snap:null,said:'',NICK:{surely:'Shauly',shirley:'Shauly',sholi:'Shauly',sholy:'Shauly',shaul:'Shauly',lewis:'Luis',krishna:'Christian Morales',nachum:'Menachem',nochum:'Menachem',manam:'Menachem',minaka:'Menachem'},
   rep:{on:false,kind:'w',days:null}};
 window.JF=JF;
 const crewsAll=()=>{try{return D.crews||[];}catch(e){return [];}};
@@ -257,7 +257,7 @@ JF.payload=function(text){const me0=ME();let tg=assignTargets();const crewIds=ne
   const openBy={};(D.jobs||[]).forEach(j=>{if(j.site&&j.status!=='done')openBy[j.site]=(openBy[j.site]||0)+1;});
   const sites=liveSites().filter(s=>!['done','lost'].includes(s.stage||'active')).sort((a,b)=>(openBy[b.id]||0)-(openBy[a.id]||0)).slice(0,600).map(s=>({id:s.id,addr:String(s.name||'').split(',')[0].trim().slice(0,40)}));
   const n=NYFMT();
-  return {action:'task',text:String(text).slice(0,1200),today:n.today,weekday:n.weekday,tz:'America/New_York',people:ppl,crews,sites,types:TYPE_IDS.map(id=>({id}))};};
+  return {action:'task',me:me0.id,text:String(text).slice(0,1200),today:n.today,weekday:n.weekday,tz:'America/New_York',people:ppl,crews,sites,types:TYPE_IDS.map(id=>({id}))};};
 async function aiCall(payload,ms){const C=window.EX_CFG||{};const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
   try{let h={'Content-Type':'application/json',apikey:C.anonKey};try{const s=window.EX_sb?(await EX_sb.auth.getSession()).data.session:null;if(s)h.Authorization='Bearer '+s.access_token;}catch(e){}
     const r=await fetch(C.url.replace(/\/$/,'')+'/functions/v1/ai',{method:'POST',headers:h,body:JSON.stringify(payload),signal:ctl.signal});
@@ -286,7 +286,7 @@ JF.apply=function(o,sent){const marks=[];const H=JF.hand;
   if(!H.pri&&o.priority){const p=$('jPri');p.className='sw on';mark(p);}
   if(!H.rep&&o.rep){JF.rep.on=true;JF.rep.kind=o.rep.kind;JF.rep.days=o.rep.days;$('jRepRow').hidden=false;mark($('jRepBtn'));}
   JF.repSync();tgBtns();
-  if(o.text&&$('jDesc').value===sent){$('jDesc').value=o.text;try{$('jDesc').dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}}
+  /* Baruch 12/6 11:16 AM: the cleaned words never replaced what was said — a dictated sentence ends with a space, so the compare failed */if(o.text&&$('jDesc').value.trim()===String(sent||'').trim()){$('jDesc').value=o.text;try{$('jDesc').dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}}
   JF.sync();};
 /* offline fallback: the old phone parser, but never over a hand choice */
 JF.fallback=function(text,keep){const H=JF.hand,keepWho=H.who?JF.to():null;const pri=$('jPri').className,due=$('jDue').value;const site=$('jSite').value;
@@ -314,7 +314,7 @@ function wrapParse(){if(typeof window.parseVoice!=='function'||window.parseVoice
     const r=ORIG_PV.apply(this,arguments);
     if(H.who)restoreWho(whoNow);if(H.pri)$('jPri').className=pri;if(H.due)$('jDue').value=due;if(H.site)$('jSite').value=site;
     JF.sync();dueChips();tgBtns();
-    if(!keep){const full=String(text||'');JF.last=full;setTimeout(()=>{if(JF.aiOn){const d=$('jDesc');const cleaned=d.value;d.value=full;JF.last='';JF.run(full,true).then(()=>{if(d.value===full&&!JF.aiOn)d.value=cleaned;}).catch(()=>{});setTimeout(()=>{if(d.value===full)d.value=cleaned;},8200);}},0);}
+    if(!keep){const full=((JF.said||'')+' '+String(text||'').trim()).trim();JF.said=full;JF.last=full;setTimeout(()=>{if(JF.aiOn){const d=$('jDesc');const cleaned=d.value;d.value=full;JF.last='';JF.run(full,true).then(()=>{if(d.value===full&&!JF.aiOn)d.value=cleaned;}).catch(()=>{});setTimeout(()=>{if(d.value.trim()===full)d.value=cleaned;},8200);}},0);}
     return r;};
   w._p29=1;window.parseVoice=w;try{parseVoice=w;}catch(e){}}
 wrapParse();

@@ -459,7 +459,7 @@ function taskPhoto(j,f){if(!j||!f||!/^image\//.test(f.type||''))return;if(f.size
 /* ───── wiring ───── */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#m-jobd [data-a]');if(!b)return;const a=b.dataset.a;
   if(!['wadd','wdrop','wcrew','wman'].includes(a))e.preventDefault();act(a,b.dataset,b);});
-document.addEventListener('input',e=>{const d=e.target;if(d&&d.id==='jDesc'){d.style.height='auto';d.style.height=Math.min(150,Math.max(48,d.scrollHeight))+'px';}});
+document.addEventListener('input',e=>{const d=e.target;if(d&&d.id==='jDesc'&&e.isTrusted){try{JF.said=d.value;}catch(x){}}if(d&&d.id==='jDesc'){d.style.height='auto';d.style.height=Math.min(150,Math.max(48,d.scrollHeight))+'px';}});
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='tpDueAt'&&S.ed){S.ed.at=e.target.value;S.ed.q='';S.ed.pickOpen=true;dueChipsDraw();}});
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='tpDueAt'&&S.ed){S.ed.at=e.target.value;S.ed.q='';}});
 {const prev=window.openJobDetail;
@@ -479,8 +479,8 @@ TPN.key=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();TPN.send
 const sigNew=()=>{try{return [JF.to().join(),$('jSite').value,$('jDue').value,$('jDueAt').value,window._p10kind||'',$('jPri').classList.contains('on'),JF.rep.on].join('|');}catch(e){return '';}};
 TPN.ok=function(on){const dd=$('jDesc');if(dd&&dd.value){dd.style.height='auto';dd.style.height=Math.min(150,Math.max(48,dd.scrollHeight))+'px';}const o=$('tpOk');if(!o)return;o.hidden=!on;if(on){const b=o.querySelector('.tpbulb');if(b){b.classList.remove('once');void b.getBoundingClientRect();b.classList.add('once');}}};
 TPN.send=function(){const ta=$('tpnTxt');const v=(ta.value||'').trim();if(!v)return;const d=$('jDesc');
-  d.value=d.value.trim()?d.value.trim()+' '+v:v;ta.value='';TPN.typing(ta);try{d.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}
-  try{JF.run(d.value);}catch(e){console.error(e);}};
+  /* every piece said or typed for this new task goes to the AI together, so a name in the first piece and an address in the second both count; the box then shows only the cleaned work */JF.said=((JF.said||'')+' '+v).trim();d.value=JF.said;ta.value='';TPN.typing(ta);try{d.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}
+  try{JF.run(JF.said);}catch(e){console.error(e);}};
 TPN.talk=function(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const ta=$('tpnTxt');
   if(!SR){try{ta.focus();}catch(e){}return;}                                  // no dictation in this browser: the red button shows the keyboard
   let on=false;try{on=!!recOn;}catch(e){}
@@ -505,7 +505,7 @@ function fixLabels(){const ov=$('m-job');if(!ov||ov.classList.contains('hid'))re
      +'<button type="button" class="jlk mvid" onclick="mVideoPick(\'new\')">'+ico('video')+'<span>'+esc(tt('Video'))+'</span></button>'
      ;}
    document.querySelectorAll('#p10opts button[data-k=check]').forEach(b=>{b.textContent=T('I check it');});const tl=$('jTplLink');if(tl)tl.textContent=T('Templates');
-   const ta=$('tpnTxt');if(ta){ta.value='';TPN.typing(ta);}TPN.ok(false);fillIcons($('m-job'));fixLabels();TPN.rows();
+   try{JF.said='';}catch(e){}const ta=$('tpnTxt');if(ta){ta.value='';TPN.typing(ta);}TPN.ok(false);fillIcons($('m-job'));fixLabels();TPN.rows();
    const ov=$('m-job');lift(ov);fit();ov.querySelector('.md').scrollTop=0;
    // the first lines of the card: what to say
    const d=$('jDesc');if(d){d.placeholder=T('Say it or type it');d.style.height='';}const tn=$('tpnTxt');if(tn)tn.placeholder=T('Say it or type it');TPB.hide();
