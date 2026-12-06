@@ -60,12 +60,19 @@ async function taskAction(b: any, key: string) {
     types: cap(b.types, 20).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id })) };
   const meId = typeof b?.me === "string" && clean.people.some((p: any) => p.id === b.me) ? b.me : null;
   const user = JSON.stringify({ sentence: text, me: meId, today: b.today, weekday: String(b.weekday ?? "").slice(0, 12), timezone: "America/New_York", ...clean });
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 700, system: TASK_SYS, messages: [{ role: "user", content: user }] }) });
-  const j = await r.json();
-  if (!r.ok) return { status: 502, body: { error: j?.error?.message ?? "ai error" } };
-  const txt = (j.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
-  let o: any; try { o = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { return { status: 502, body: { error: "ai answer was not JSON" } }; }
+  // 12/6: about 1 call in 8 failed (AI busy, or an answer that was not clean JSON) and the form stayed empty — try a second time before giving up, and log why
+  let o: any = null, lastErr = "ai error";
+  for (let attempt = 1; attempt <= 2 && !o; attempt++) {
+    try {
+      const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+        body: JSON.stringify({ model: "claude-sonnet-5-5", max_tokens: 700, system: TASK_SYS, messages: [{ role: "user", content: user }] }) });
+      const j = await r.json();
+      if (!r.ok) { lastErr = j?.error?.message ?? "ai error"; console.log("task-fail", JSON.stringify({ attempt, status: r.status, err: String(lastErr).slice(0, 200) })); continue; }
+      const txt = (j.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
+      try { o = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { o = null; lastErr = "ai answer was not JSON"; console.log("task-fail", JSON.stringify({ attempt, err: lastErr, stop: j?.stop_reason, got: txt.slice(0, 300) })); }
+    } catch (e) { lastErr = "ai error"; console.log("task-fail", JSON.stringify({ attempt, err: String(e).slice(0, 200) })); }
+  }
+  if (!o) return { status: 502, body: { error: lastErr } };
   const out = taskCheck(o, clean);
   try { console.log("task-fill", JSON.stringify({ said: text.slice(0, 200), lists: { people: clean.people.length, crews: clean.crews.length, sites: clean.sites.length }, raw: { who: o?.who, crew: o?.crew, site: o?.site, due: o?.due, type: o?.type, conf: o?.confidence }, out: out.task })); } catch { /* log only */ }
   return { status: 200, body: out };
