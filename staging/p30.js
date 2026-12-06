@@ -43,11 +43,13 @@ const ico=(k,s)=>'<svg aria-hidden="true" class="tpi" width="'+(s||16)+'" height
 /* THE LOGO — one function. mode 'disc': white disc with the red bulb lying on its side (header). mode 'line': red outline (inline lines).
    Swap this one function for the real logo file later (e.g. return '<img src="icon-192.png" ...>'). */
 function bulb(size,mode,anim){size=size||30;anim=anim||(mode==='line'?'':'lit');
-  const glass='M12.7 7.6c1.7.6 2.9 1.5 3.7 2.4v4c-.8.9-2 1.8-3.7 2.4';
-  if(mode==='line')return '<svg class="tpbulb line'+(anim?' '+anim:'')+'" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(12 12) scale(1.22) translate(-12 -12)"><circle cx="9.8" cy="12" r="5.2"/><path d="'+glass+'"/><rect x="16.4" y="10" width="2.2" height="4" rx=".7"/><path d="M6.6 10.4a3.6 3.6 0 0 1 2.4-2"/></g></svg>';
-  return '<svg class="tpbulb'+(anim?' '+anim:'')+'" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" style="flex:none;border-radius:50%"><circle cx="12" cy="12" r="12" fill="#fff"/>'
-    +'<g transform="translate(12 12) scale(1.24) translate(-12.1 -12)"><g class="tpg" style="fill:#d92f23"><circle cx="10.3" cy="12" r="4.9"/><path d="M12.8 7.7c1.6.6 2.8 1.5 3.6 2.4v3.8c-.8.9-2 1.8-3.6 2.4z"/><rect x="16.3" y="10" width="2.3" height="4" rx=".8"/></g>'
-    +'<path d="M7.3 10.3a3.5 3.5 0 0 1 2.3-2.1" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/><path d="M17.4 10.5v3" stroke="#fff" stroke-width=".5" fill="none"/></g></svg>';}
+  /* Baruch 12/6: "not the same nice bulb that is in our logo… I want the actual bulb, in the red, not with the round" —
+     these are the exact outlines from logo-light.svg (glass, base, and the highlight arc cut out), drawn with no disc behind:
+     white on the red header, red (currentColor) on the page. */
+  const G='M70.113 27.793C70.105 27.98 69.953 28.137 69.762 28.141 67.227 28.238 66.801 30.383 64.031 30.293 61.605 30.215 59.707 28.188 59.785 25.766 59.863 23.344 61.891 21.441 64.313 21.52 67.098 21.609 67.371 23.777 69.895 24.035 70.086 24.055 70.227 24.219 70.219 24.406Z';
+  const H='M64.281 22.484C62.391 22.422 60.809 23.91 60.746 25.797 60.738 25.988 60.891 26.148 61.082 26.156 61.277 26.164 61.438 26.012 61.445 25.816 61.492 24.316 62.754 23.133 64.258 23.18 64.449 23.188 64.613 23.035 64.617 22.844 64.625 22.652 64.473 22.488 64.281 22.484Z';
+  const Bs='M71.379 27.758C71.371 27.992 71.176 28.176 70.941 28.168 70.703 28.16 70.52 27.965 70.527 27.73L70.633 24.496C70.641 24.262 70.836 24.078 71.07 24.086 71.305 24.094 71.492 24.289 71.484 24.523Z';
+  return '<svg class="tpbulb'+(mode==='line'?' line':'')+(anim?' '+anim:'')+'" aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="59 19.6 13.2 12.6" style="flex:none;overflow:visible" fill="'+(mode==='line'?'currentColor':'#fff')+'"><path fill-rule="evenodd" d="'+G+H+'"/><path d="'+Bs+'"/></svg>';}
 function fillIcons(root){(root||document).querySelectorAll('[data-i]').forEach(e=>{if(!e._ic){e._ic=1;const k=e.getAttribute('data-i');const s=e.classList.contains('tpmic')||e.classList.contains('tpsend')||e.classList.contains('tpci')?22:16;e.insertAdjacentHTML('afterbegin',ico(k,s));}});
   (root||document).querySelectorAll('[data-bulb]').forEach(e=>{if(!e._bl){e._bl=1;e.innerHTML=bulb(+e.dataset.bulb||30,e.dataset.mode||'disc',e.dataset.anim||'');}});}
 
@@ -129,7 +131,7 @@ const titleOf=j=>{const x=String(jobText(j)||'').replace(/^O&R · [^:]*: /,'').s
 function headHtml(j,m){const worker=m.role==='worker';const recip=j.from&&j.from!==m.id&&isMine(j,m);
   const sub=(worker||recip)?[j.from?tt('From')+' '+first(j.from):'',dueLabel(j)?tt('due')+' '+dueLabel(j):''].filter(Boolean).join(' · ')
     :[(j.kind&&typeOf(j))?typeLab(typeOf(j)):T('Task'),nameList(j)].filter(Boolean).join(' · ');
-  return '<button type="button" class="tpback" data-a="back" aria-label="'+esc(T('Back'))+'">‹</button><span class="tpbl">'+bulb(30)+'</span><div class="tpht"><h1>'+esc(titleOf(j))+'</h1><div class="tps">'+esc(sub)+'</div></div>';}
+  return '<button type="button" class="tpback" data-a="back" aria-label="'+esc(T('Back'))+'">‹</button><span class="tpbl">'+bulb(34)+'</span><div class="tpht"><h1>'+esc(titleOf(j))+'</h1><div class="tps">'+esc(sub)+'</div></div>';}
 function row(k,icon,label,val,edit){const inner=ico(icon)+'<span class="l">'+esc(label)+'</span><span class="v">'+val+'</span>'+(edit?ico('chev',12):'');
   return edit?'<button type="button" class="tprow ed" data-a="edit" data-k="'+k+'">'+inner+'</button>':'<div class="tprow" data-r="'+k+'">'+inner+'</div>';}
 const mut=x=>'<span class="mut">'+esc(x)+'</span>';
