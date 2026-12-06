@@ -59,7 +59,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs285c1206';</script><script src="config.js?vs285c1206"></script>
+<script>window.EX_VER='vs286c1206';</script><script src="config.js?vs286c1206"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vs274c1203"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -1228,9 +1228,11 @@ body.exro #pg-jobs .acts button,body.exro #pg-jobs .bsel,body.exro #addJobTop,bo
 <script>
 // ===== safe speech: every 🎤 in the app goes through this. iPhone home-screen apps can hang the speech service,
 // so on iPhone we listen in short stretches, and if the mic hasn't started within 7 seconds we stop cleanly.
+/* 12/6 Shia: voice notes played with no sound on the iPhone. After the microphone is used, iOS keeps the sound in 'call' mode (quiet, top earpiece, muted by the silent switch). Tell the phone what we are doing: 'playback' = loud speaker, 'auto' = microphone allowed. */
+window.EX_aud=function(mode){try{if(navigator.audioSession&&navigator.audioSession.type!==mode)navigator.audioSession.type=mode;}catch(e){}};
 (function(){if(typeof window==='undefined')return;const N=window.SpeechRecognition||window.webkitSpeechRecognition;if(!N)return;
   const iOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1);window.EX_iOS=iOS;
-  let Safe;try{Safe=class extends N{start(){if(iOS)this.continuous=false;let alive=false;const mark=()=>{alive=true;};['start','audiostart','soundstart','result','error','end'].forEach(ev=>{try{this.addEventListener(ev,mark);}catch(e){}});
+  let Safe;try{Safe=class extends N{start(){EX_aud('auto');if(iOS)this.continuous=false;let alive=false;const mark=()=>{alive=true;};['start','audiostart','soundstart','result','error','end'].forEach(ev=>{try{this.addEventListener(ev,mark);}catch(e){}});
       try{super.start();}catch(e){setTimeout(()=>{try{this.onerror&&this.onerror({error:'start-failed'});}catch(x){}try{this.onend&&this.onend();}catch(x){}},0);return;}
       setTimeout(()=>{if(alive)return;try{this.abort();}catch(e){}try{this.onerror&&this.onerror({error:'service-not-allowed'});}catch(e){}try{this.onend&&this.onend();}catch(e){}},7000);}};}catch(e){return;}
   try{window.SpeechRecognition=Safe;window.webkitSpeechRecognition=Safe;}catch(e){}
@@ -1541,8 +1543,10 @@ function mPlay(btn){if(recM)return;const src=btn.dataset.src;if(_mAud&&_mBtn===b
   const a=new Audio();a.preload='auto';a.src=src;_mAud=a;_mBtn=btn;const bar=btn.parentElement.querySelector('.mprog'),dl=btn.parentElement.querySelector('.mdur');const tot=+btn.dataset.dur||0;
   a.ontimeupdate=()=>{const d=isFinite(a.duration)&&a.duration>0?a.duration:tot;if(bar&&d)bar.style.width=Math.min(100,a.currentTime/d*100)+'%';if(dl)dl.textContent=fmtDur(a.currentTime);};
   a.onended=()=>{mSetBtn(btn,'play');if(bar)bar.style.width='0%';if(dl)dl.textContent=fmtDur(tot);_mAud=null;_mBtn=null;};
-  a.onerror=()=>{mSetBtn(btn,'play');toast('⚠ '+t('Could not play this voice note'));};
-  mSetBtn(btn,'pause');a.play().catch(()=>{mSetBtn(btn,'play');toast('⚠ '+t('Could not play this voice note'));});}
+  const why=x=>{try{console.warn('voice note',x,src);}catch(e){}return ' ('+x+')';};
+  a.onerror=()=>{mSetBtn(btn,'play');if(_mAud===a){_mAud=null;_mBtn=null;}toast('⚠ '+t('Could not play this voice note')+why('E'+((a.error&&a.error.code)||0)));};
+  EX_aud('playback');try{a.volume=1;a.muted=false;}catch(e){}
+  mSetBtn(btn,'pause');a.play().catch(e=>{mSetBtn(btn,'play');if(_mAud===a){_mAud=null;_mBtn=null;}toast('⚠ '+t('Could not play this voice note')+why((e&&e.name)||'play'));});}
 // ---- recording
 function mPickMime(){const c=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'];for(const m of c){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;}catch(e){}}return '';}
 async function mRecDown(ev,ctx){ev.preventDefault();if(recM)return;mHush();
@@ -1552,7 +1556,7 @@ async function mRecDown(ev,ctx){ev.preventDefault();if(recM)return;mHush();
   const up=()=>{R.up=true;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
     if(!recM||recM!==R)return;if(!R.started||Date.now()-t0<450){R.locked=true;mLive(R,0);return;}mStop(false);};
   document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
-  try{R.stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){recM=null;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);toast('🎙 '+t('Allow the microphone for this app in your phone settings.'));mLiveHide(ctx);return;}
+  EX_aud('auto');try{R.stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){recM=null;document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);toast('🎙 '+t('Allow the microphone for this app in your phone settings.'));mLiveHide(ctx);return;}
   if(recM!==R||R.cancel){R.stream.getTracks().forEach(tk=>tk.stop());return;}
   const mime=mPickMime();try{R.mr=mime?new MediaRecorder(R.stream,{mimeType:mime}):new MediaRecorder(R.stream);}catch(e){R.mr=new MediaRecorder(R.stream);}
   R.mr.ondataavailable=e=>{if(e.data&&e.data.size)R.chunks.push(e.data);};
@@ -4598,7 +4602,7 @@ function msgFile(inp){const f=inp.files&&inp.files[0];if(!f)return;
   const r=new FileReader();r.onload=()=>pushMsg(f.type.startsWith('video/')?'video':f.type.startsWith('audio/')?'voice':'file',{d:r.result,name:f.name});r.readAsDataURL(f);}
 function voiceToggle(){if(mediaRec){voiceStop();return;}
   if(!navigator.mediaDevices||!window.MediaRecorder){document.getElementById('chText').focus();toast(t('The mic is blocked inside this preview. Tap the 🎤 key on your keyboard to dictate — it fills the box the same way.'));return;}
-  navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{recChunks=[];mediaRec=new MediaRecorder(st);mediaRec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+  EX_aud('auto');navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{recChunks=[];mediaRec=new MediaRecorder(st);mediaRec.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
     mediaRec.onstop=()=>{st.getTracks().forEach(tr=>tr.stop());const b=new Blob(recChunks,{type:mediaRec.mimeType||'audio/webm'});mediaRec=null;clearInterval(recTimer);document.getElementById('chRec').style.display='none';document.getElementById('chMic').textContent='🎤';if(b.size<800)return;const r=new FileReader();r.onload=()=>pushMsg('voice',{d:r.result,name:'voice'});r.readAsDataURL(b);};
     mediaRec.start();recStart=Date.now();document.getElementById('chRec').style.display='block';document.getElementById('chMic').textContent='⏹';recTimer=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);document.getElementById('chRecT').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');},500);})
   .catch(()=>{document.getElementById('chText').focus();toast(t('The mic is blocked inside this preview. Tap the 🎤 key on your keyboard to dictate — it fills the box the same way.'));});}
@@ -5830,7 +5834,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vs272c1203"></script><script src="p4.js?vs272c1203"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs265c1203"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vs272c1203"></script><script src="p11.js?vs285c1206"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vs272c1203"></script><script src="p14.js?vs272c1203"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs248c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs215c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs274c1203"></script><script src="p24.js?vs218c1201"></script><script src="p26.js?vs272c1203"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs251c1202"></script><script src="p29.js?vs285c1206"></script><script src="p30.js?vs285c1206"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
+<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vs272c1203"></script><script src="p4.js?vs272c1203"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs265c1203"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vs272c1203"></script><script src="p11.js?vs286c1206"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vs272c1203"></script><script src="p14.js?vs272c1203"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs248c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs215c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs274c1203"></script><script src="p24.js?vs218c1201"></script><script src="p26.js?vs272c1203"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs251c1202"></script><script src="p29.js?vs286c1206"></script><script src="p30.js?vs286c1206"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
