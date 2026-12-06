@@ -122,11 +122,13 @@ function sentTxt(j,m){const x=nameListFor(tos(j),j.from,m);
 const live=j=>S.id&&j&&j.id===S.id&&$('m-jobd')&&!$('m-jobd').classList.contains('hid');
 {const _cl=window.chatListHtml||chatListHtml;
  const f=function(j){if(!live(j))return _cl.apply(this,arguments);const m=ME();const group=chatPeople(j).length>2;const it=[];
-   chatMsgs(j).forEach(x=>{if(x.task)return;it.push({ts:x.ts||0,w:x.sys==='who'?x.by:'',h:x.sys?evHtml(sysText(x,m),x.sys==='who'?x.ts:0):bubbleHtml(j,x,group)});});
+   chatMsgs(j).forEach(x=>{if(x.task)return;it.push({ts:x.ts||0,w:x.sys==='who'?x.by:'',b:x.sys?'':(x.by||'?'),mine:x.by===m.id,st:!x.sys&&x.by===m.id?msgState(j,x):-1,h:x.sys?evHtml(sysText(x,m),x.sys==='who'?x.ts:0):bubbleHtml(j,x,group)});});
    events(j,m).forEach(e=>it.push({ts:e.ts,h:evHtml(e.text,e.ts)}));
    it.sort((a,b)=>a.ts-b.ts);
    const out=[];it.forEach(x=>{const p=out[out.length-1];if(x.w&&p&&p.w===x.w&&x.ts-p.ts<=120000)out[out.length-1]=x;else out.push(x);});   // "sent on" again within 2 minutes by the same person = ONE line, the final recipients
-   return out.map(x=>x.h).join('');};
+   /* grouped (design C): messages in a row from one person within 10 minutes stick together; time + ticks only once, under the last one */
+   return out.map((x,i)=>{if(!x.b)return x.h;const n=out[i+1];if(n&&n.b===x.b&&n.ts-x.ts<=600000)return x.h.replace('<div class="cb ','<div class="cb cg ');
+     return x.h+'<div class="cgm '+(x.mine?'me':'them')+'">'+chatWhen(x.ts)+(x.mine?tickSvg(x.st):'')+'</div>';}).join('');};
  window.chatListHtml=f;try{chatListHtml=f;}catch(e){}}
 {const _cs=window.chatSig||chatSig;
  const f=function(j){const r=_cs.apply(this,arguments);if(!live(j))return r;const m=ME();return r+'|'+events(j,m).map(e=>e.k+e.ts+e.text).join(',')+'|'+(j.chk||'')+(j.cancel?'c':'');};
@@ -599,6 +601,13 @@ html[data-theme=dark] .tped input[type=datetime-local]{color-scheme:dark}
 #m-jobd .cb.me .cbx{background:var(--tpred);color:#fff;border-color:var(--tpred);border-radius:16px 16px 4px 16px}
 #m-jobd .cwho{color:var(--tpmut);font-weight:600;font-size:11px}#m-jobd .cmeta{color:var(--tpmut);font-size:11px}#m-jobd .cb.me .cmeta{color:#ffe3e0}#m-jobd .cb.me .tick svg{stroke:#fff}
 #m-jobd .cb.me .cq{background:rgba(255,255,255,.18);color:#fff}
+/* design C: slimmer bubbles, no time inside; one small time line under the last bubble of a run; reply quote on one line */
+#m-jobd .chat{gap:2px}#m-jobd .tpchat .cmeta{display:none}#m-jobd .cb .cbx{padding:6px 11px;font-size:15px;line-height:1.3;border-radius:16px}
+#m-jobd .cb.me .cbx{border-radius:16px}
+.cgm{font-size:11px;color:var(--tpmut);margin:1px 4px 8px;display:flex;align-items:center;white-space:nowrap}.cgm.me{align-self:flex-end;justify-content:flex-end}.cgm.them{align-self:flex-start}
+.cgm .tick svg{stroke:var(--tpmut)}
+#m-jobd .cq{flex-direction:row;gap:5px;align-items:baseline;padding:2px 8px;margin-bottom:3px;white-space:nowrap;overflow:hidden;max-width:100%}#m-jobd .cq b{flex:none}#m-jobd .cq span{flex:1;min-width:0}
+#m-jobd .cb.me .cq b,#m-jobd .cb.me .cq span{color:#fff}
 .tpev{align-self:center;max-width:92%;text-align:center;font-size:11.5px;color:var(--tpmut);padding:1px 8px}
 .tpqa{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 0 6px}.tpqal{font-size:11.5px;color:var(--tpmut);width:100%}
 /* ONE bottom bar (New task and an opened task): no box behind the pill — the bar is the page colour */
