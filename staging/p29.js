@@ -314,7 +314,7 @@ function wrapParse(){if(typeof window.parseVoice!=='function'||window.parseVoice
     const r=ORIG_PV.apply(this,arguments);
     if(H.who)restoreWho(whoNow);if(H.pri)$('jPri').className=pri;if(H.due)$('jDue').value=due;if(H.site)$('jSite').value=site;
     JF.sync();dueChips();tgBtns();
-    if(!keep){const full=((JF.said||'')+' '+String(text||'').trim()).trim();JF.said=full;JF.last=full;setTimeout(()=>{if(JF.aiOn){const d=$('jDesc');const cleaned=d.value;d.value=full;JF.last='';JF.run(full,true).then(()=>{if(d.value===full&&!JF.aiOn)d.value=cleaned;}).catch(()=>{});setTimeout(()=>{if(d.value.trim()===full)d.value=cleaned;},8200);}},0);}
+    if(!keep){const full=((JF.said||'')+'\n'+String(text||'').trim()).trim();JF.said=full;JF.last=full;setTimeout(()=>{if(JF.aiOn){const d=$('jDesc');const cleaned=d.value;d.value=full;JF.last='';JF.run(full,true).then(()=>{if(d.value===full&&!JF.aiOn)d.value=cleaned;}).catch(()=>{});setTimeout(()=>{if(d.value.trim()===full)d.value=cleaned;},8200);}},0);}
     return r;};
   w._p29=1;window.parseVoice=w;try{parseVoice=w;}catch(e){}}
 wrapParse();
