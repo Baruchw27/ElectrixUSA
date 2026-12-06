@@ -59,7 +59,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs274c1203';</script><script src="config.js"></script>
+<script>window.EX_VER='vs275c1205';</script><script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vs274c1203"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -684,30 +684,38 @@ body.exro #pg-jobs .acts button,body.exro #pg-jobs .bsel,body.exro #addJobTop,bo
 <div id="toastBox"></div>
 <div class="ov hid" id="m-ask" style="align-items:center;padding:20px;z-index:100000"><div class="md" style="border-radius:16px;max-height:80vh"><div id="askTitle" style="font-size:16px;font-weight:700;margin-bottom:10px"></div><div id="askBody"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="btn" id="askOk">OK</button><button class="btn sec2" style="width:auto;padding:12px 18px" onclick="hide('m-ask')" data-i18n="Cancel">Cancel</button></div></div></div>
 <div class="ov hid" id="m-inbox"><div class="md"><div class="hd"></div><h2 data-i18n="Notifications">Notifications</h2><div id="inboxList"></div><button class="btn sec2" style="margin-top:12px" onclick="hide('m-inbox')" data-i18n="Cancel">Cancel</button></div></div>
-<!-- JOB MODAL -->
-<div class="ov hid" id="m-job"><div class="md jfm"><div class="hd"></div>
-  <h2 id="jobTitle" data-i18n="New task">New task</h2>
-  <div class="voice" id="voiceBtn" onclick="toggleRec()" data-i18n="🎤 Record voice note" hidden>🎤 Record voice note</div>
-  <input type="file" accept="audio/*" id="audioFile" style="display:none" onchange="audioUpload(this)">
-  <div class="trans" id="trans" hidden>Transcript will appear here. Say something like: "Yossi, tomorrow morning 29 Oxford, fix the LED in the hallway."</div>
-  <div class="jl" data-i18n="What">What</div>
-  <div class="jtx"><textarea id="jDesc" rows="2" onblur="window.JF&&JF.blur()" placeholder="Type, or tap Talk / Dictate" data-i18n-ph="Type, or tap Talk / Dictate"></textarea><div class="jai" id="jAi" hidden><i></i><span data-i18n="Understanding…">Understanding…</span></div></div>
-  <div class="jic" id="jIcons"></div>
-  <div class="mlive" id="mlive_new" hidden></div><div id="jMediaList"></div><div id="jFileList"></div>
-  <div id="p2tpl" hidden></div>
-  <div class="jl" data-i18n="Who">Who</div><div id="jWho"><div class="jwf" onclick="document.getElementById('jWhoQ').focus()"><span id="jWhoPick" class="jwp"></span><input id="jWhoQ" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" oninput="JF.whoIn()" onfocus="JF.whoFocus()" onblur="JF.whoBlur()" onkeydown="JF.whoKey(event)"></div><div id="jWhoSug" class="jsug" hidden></div><div id="jWhoMen"></div></div><div id="jAssign" hidden aria-hidden="true"></div>
-  <div class="jl" id="jSiteLab" data-i18n="Where">Where</div><select id="jSite"></select>
-  <div class="jl" data-i18n="Goes under">Goes under</div><div id="p10newtype"></div>
-  <div class="jtg" id="jtg"><button type="button" id="jPri" class="sw" onclick="JF.pri()"></button><button type="button" id="jDueBtn" onclick="JF.dueTog()"></button><span id="p10opts" class="p10opt"></span><button type="button" id="jRepBtn" onclick="JF.repTog()"></button></div>
-  <div class="jsub" id="jDueRow" hidden><div class="jch" id="jDueChips"></div><input type="datetime-local" id="jDueAt" step="300" hidden></div>
-  <div class="jsub" id="jRepRow" hidden></div>
-  <select id="jDue" hidden><option value="" data-i18n="— When? (optional) —">— When? (optional) —</option><option value="Tomorrow morning" data-i18n="Tomorrow morning">Tomorrow morning</option><option value="Today" data-i18n="Today">Today</option><option value="This week" data-i18n="This week">This week</option><option value="ASAP" data-i18n="ASAP">ASAP</option></select>
-  <div class="jerr" id="jErr" hidden></div>
-  <button class="btn jgo" onclick="saveJob()" data-i18n="Send task">Send task</button>
+<!-- JOB MODAL — the New task page (p30): red header, one card (text · Who · Where · Due · Goes under · toggles · Send task), talk/type composer at the bottom. Ids are the same ones p29 / p10 / tests use. -->
+<div class="ov hid" id="m-job"><div class="md jfm tpnm"><div class="hd"></div>
+  <div class="tph" id="tpnHead"><button type="button" class="tpback" onclick="hide('m-job')" aria-label="Back">‹</button><span class="tpbl" data-bulb="30"></span><div class="tpht"><h1 id="jobTitle" data-i18n="New task">New task</h1><div class="tps" data-i18n="Say it or type it">Say it or type it</div></div></div>
+  <div class="tpbody" id="tpnBody"><div class="tpcard tpnew" id="tpnCard">
+    <div class="tpstat"><span class="tpbl" data-bulb="16" data-mode="line"></span><span class="tpk" data-i18n="Task">Task</span><button type="button" class="tplink" id="jTplLink" onclick="JF.tpl()" data-i18n="Templates">Templates</button><span class="tpsv" data-i18n="New">New</span></div>
+    <div class="voice" id="voiceBtn" onclick="toggleRec()" data-i18n="🎤 Record voice note" hidden>🎤 Record voice note</div>
+    <input type="file" accept="audio/*" id="audioFile" style="display:none" onchange="audioUpload(this)">
+    <div class="trans" id="trans" hidden>Transcript will appear here. Say something like: "Yossi, tomorrow morning 29 Oxford, fix the LED in the hallway."</div>
+    <div class="jtx"><textarea id="jDesc" rows="2" onblur="window.JF&&JF.blur()" placeholder="Type, or tap Talk / Dictate" data-i18n-ph="Type, or tap Talk / Dictate"></textarea></div>
+    <div class="jai" id="jAi" hidden><span class="tpbl" data-bulb="18" data-mode="line" data-anim="lit"></span><span data-i18n="Understanding…">Understanding…</span></div>
+    <div class="tpok" id="tpOk" hidden><span class="tpbl" data-bulb="18" data-mode="line" data-anim="once"></span><span data-i18n="Understood. Check it and send.">Understood. Check it and send.</span></div>
+    <div class="mlive" id="mlive_new" hidden></div><div id="jMediaList"></div><div id="jFileList"></div>
+    <div id="p2tpl" hidden></div>
+    <div class="tprows">
+      <div class="tpr tpwho"><i data-i="who"></i><span class="l" data-i18n="Who">Who</span><div class="tpc" id="jWho"><div class="jwf" onclick="document.getElementById('jWhoQ').focus()"><span id="jWhoPick" class="jwp"></span><input id="jWhoQ" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" oninput="JF.whoIn()" onfocus="JF.whoFocus()" onblur="JF.whoBlur()" onkeydown="JF.whoKey(event)"></div><div id="jWhoSug" class="jsug" hidden></div><div id="jWhoMen"></div></div></div><div id="jAssign" hidden aria-hidden="true"></div>
+      <label class="tpr tpsite"><i data-i="site"></i><span class="l" id="jSiteLab" data-i18n="Where">Where</span><select id="jSite"></select><i data-i="chev"></i></label>
+      <button type="button" class="tpr tpdue" id="jDueBtn" onclick="TPN.dueRow()"><i data-i="due"></i><span class="l" data-i18n="Due">Due</span><span class="v" id="tpnDueV"></span><i data-i="chev"></i></button>
+      <div class="jsub" id="jDueRow" hidden><div class="jch" id="jDueChips"></div><input type="datetime-local" id="jDueAt" step="300" hidden></div>
+      <div class="tpr tptype"><i data-i="type"></i><span class="l" data-i18n="Goes under">Goes under</span><div class="tpc" id="p10newtype"></div></div>
+    </div>
+    <div class="jtg" id="jtg"><button type="button" id="jPri" class="sw" onclick="JF.pri()"></button><span id="p10opts" class="p10opt"></span><button type="button" id="jRepBtn" onclick="JF.repTog()"></button></div>
+    <div class="jsub" id="jRepRow" hidden></div>
+    <div class="jic" id="jIcons"></div>
+    <select id="jDue" hidden><option value="" data-i18n="— When? (optional) —">— When? (optional) —</option><option value="Tomorrow morning" data-i18n="Tomorrow morning">Tomorrow morning</option><option value="Today" data-i18n="Today">Today</option><option value="This week" data-i18n="This week">This week</option><option value="ASAP" data-i18n="ASAP">ASAP</option></select>
+    <div class="jerr" id="jErr" hidden></div>
+    <button class="btn jgo" onclick="saveJob()" data-i18n="Send task">Send task</button>
+  </div></div>
+  <div class="tpcmp tpncmp" id="tpnCmp"><div class="tprow2"><button type="button" class="tpci" onclick="JF.pick('img')" aria-label="Photo" data-i="photo"></button><textarea id="tpnTxt" rows="1" placeholder="Say it or type it" data-i18n-ph="Say it or type it" oninput="TPN.typing(this)" onkeydown="TPN.key(event)" enterkeyhint="send"></textarea><button type="button" class="tpsend" id="tpnSend" hidden onclick="TPN.send()" aria-label="Send" data-i="up"></button><button type="button" class="tpmic" id="tpnMic" onclick="TPN.talk()" aria-label="Talk" data-i="mic"></button></div></div>
 </div></div>
 
-<!-- JOB DETAIL MODAL -->
-<div class="ov hid" id="m-jobd"><div class="md"><div class="hd"></div><div id="jobdBody"></div><button class="btn sec2" style="margin-top:12px" onclick="hide('m-jobd')" data-i18n="Close">Close</button></div></div>
+<!-- JOB DETAIL MODAL — the task page (p30): red header, the task card, then only this task's chat -->
+<div class="ov hid" id="m-jobd"><div class="md tpmd"><div id="jobdBody"></div></div></div>
 <!-- REASSIGN MODAL -->
 <div class="ov hid" id="m-re"><div class="md"><div class="hd"></div>
   <h2 data-i18n="Move job to">Move job to</h2><div id="reDesc" style="font-size:13px;color:var(--g4);margin-bottom:6px"></div>
@@ -5822,7 +5830,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vs272c1203"></script><script src="p4.js?vs272c1203"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs265c1203"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vs272c1203"></script><script src="p11.js?vs248c1202"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vs272c1203"></script><script src="p14.js?vs272c1203"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs248c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs215c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs274c1203"></script><script src="p24.js?vs218c1201"></script><script src="p26.js?vs272c1203"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs251c1202"></script><script src="p29.js?vs273c1203"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
+<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vs272c1203"></script><script src="p4.js?vs272c1203"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs265c1203"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vs272c1203"></script><script src="p11.js?vs248c1202"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vs272c1203"></script><script src="p14.js?vs272c1203"></script><script src="p15.js?vh66c1112"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vh88c1116"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs248c1202"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs215c1129"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs274c1203"></script><script src="p24.js?vs218c1201"></script><script src="p26.js?vs272c1203"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs251c1202"></script><script src="p29.js?vs275c1205"></script><script src="p30.js?vs275c1205"></script><script src="yi_words.js?vh134c1124"></script><script src="yi.js?vh133c1123"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,

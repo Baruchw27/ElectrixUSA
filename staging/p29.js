@@ -349,6 +349,8 @@ if(typeof window.openJobDetail==='function'){const _od=window.openJobDetail;cons
       const ch=$('jdChat')||body.lastElementChild;(ch&&ch.parentNode?ch.parentNode:body).insertBefore(d,ch||null);}}catch(e){console.error('p29 detail',e);}return r;};
   window.openJobDetail=w;try{openJobDetail=w;}catch(e){}}
 
+/* helpers shared with the task page (p30): its in-place editors use the same matching, quick words and repeat kinds */
+JF.U={strip,personMatch,aliasTargets,menOf,crewsAll,QUICK,REPK,WD,dueYmdFor,addD,U,Y,nyToday,fd,TYPE_IDS,nm};
 /* ───── style ───── */
 const st=document.createElement('style');st.textContent=`
 #m-job.ov .md.jfm{padding:10px 14px 14px}
