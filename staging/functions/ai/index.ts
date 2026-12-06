@@ -25,7 +25,13 @@ Rules:
 - priority is true only for urgent words (urgent, priority, right now, asap, ahora mismo, urgente...).
 - rep: "every day" -> d; "every workday / weekday" -> wd; "every week", "every Wednesday" -> w (days = weekday numbers, Sunday 0, e.g. Wednesday [3]); "every other week / every 2 weeks" -> w2; "every 4 weeks" -> w4; "every month / monthly" -> m. Otherwise null. A repeating task with "every Wednesday" also gets due.at = the next such Wednesday at 09:00.
 - type: one of the given type ids that fits the work, else null.
-- text: the task itself, cleaned: remove the person, crew, address and date words you already used, fix obvious voice-to-text slips, keep the language that was spoken, start with a capital letter, no trailing period.`;
+- text: ONLY the work to be done, as a short instruction (usually 2 to 8 words), e.g. "Fix the LED strips". Leave OUT everything else: words about making the task ("make a task", "new task", "task for", "create", "send to", "tell", "I need you to"), the person or crew, the address or job, the day or time, "every Monday", "urgent", and filler ("also", "please", "OK"). Fix obvious voice-to-text slips. Keep the language that was spoken. Start with a capital letter, no trailing period. If the sentence has no work in it (only a name, a place or a time), return text "".
+Examples (people, sites and dates are only illustrations):
+"we need to fix the LED strips at 29 Oxford, Sholi should do it on Monday" -> who [Shauly], site [29 Oxford], due Monday 09:00, text "Fix the LED strips"
+"make a new task for Yossi, tomorrow morning, check the panel at 10 Aselin" -> who [Yossi], site [10 Aselin], due Tomorrow morning, text "Check the panel"
+"Shia book the rough inspection for 43 Rockwood next week Tuesday" -> who [Shia], site [43 Rockwood], due next Tuesday 09:00, type = the inspection type's id, text "Book the rough inspection"
+"task for Menachem urgent order 12 GFCI" -> who [Menachem], priority true, type = the material type's id, text "Order 12 GFCI"
+"task for Baruch at 10 Aselin" -> who [Baruch], site [10 Aselin], text ""`;
 function taskCheck(r: any, b: any) {
   const ids = new Set((b.people ?? []).map((x: any) => x.id)), crews = new Set((b.crews ?? []).map((x: any) => x.id)), sites = new Set((b.sites ?? []).map((x: any) => x.id)), types = new Set((b.types ?? []).map((x: any) => x.id));
   const cf = r?.confidence && typeof r.confidence === "object" ? r.confidence : {}; const c = (k: string) => (typeof cf[k] === "number" ? Math.max(0, Math.min(1, cf[k])) : 0.5);
