@@ -128,10 +128,12 @@ function sysAdd(j,ev,val,show){const m=ME();const id=nid('cm');const key=ev==='p
 
 /* ───── header + card ───── */
 const titleOf=j=>{const x=String(jobText(j)||'').replace(/^O&R · [^:]*: /,'').split(/\n/)[0].trim();return x||String(j.desc||'').split(/\n/)[0]||tt('Task');};
-function headHtml(j,m){const worker=m.role==='worker';const recip=j.from&&j.from!==m.id&&isMine(j,m);
-  const sub=(worker||recip)?[j.from?tt('From')+' '+first(j.from):'',dueLabel(j)?tt('due')+' '+dueLabel(j):''].filter(Boolean).join(' · ')
-    :[(j.kind&&typeOf(j))?typeLab(typeOf(j)):T('Task'),nameList(j)].filter(Boolean).join(' · ');
-  return '<button type="button" class="tpback" data-a="back" aria-label="'+esc(T('Back'))+'">‹</button><span class="tpbl">'+bulb(34)+'</span><div class="tpht"><h1>'+esc(titleOf(j))+'</h1><div class="tps">'+esc(sub)+'</div></div>';}
+function headHtml(j,m){
+  /* Baruch 12/6: "I don't like that the name of the task is up in the red area, it's too much… I will do the kind of task it is, and the job address."
+     The red bar shows the kind (Inspection, Material, O&R… or just Task) and under it the job's address; the task's own words are the first thing in the card. */
+  const k=typeOf(j);const kind=(k&&k!=='other'&&typeLab(k))||T('Task');
+  const addr=j.site?String(siteName(j.site)).split(',')[0]:(j.addr?String(j.addr).split(',')[0]:'');
+  return '<button type="button" class="tpback" data-a="back" aria-label="'+esc(T('Back'))+'">‹</button><span class="tpbl">'+bulb(34)+'</span><div class="tpht"><h1>'+esc(kind)+'</h1>'+(addr?'<div class="tps">'+esc(addr)+'</div>':'')+'</div>';}
 function row(k,icon,label,val,edit){const inner=ico(icon)+'<span class="l">'+esc(label)+'</span><span class="v">'+val+'</span>'+(edit?ico('chev',12):'');
   return edit?'<button type="button" class="tprow ed" data-a="edit" data-k="'+k+'">'+inner+'</button>':'<div class="tprow" data-r="'+k+'">'+inner+'</div>';}
 const mut=x=>'<span class="mut">'+esc(x)+'</span>';
@@ -143,11 +145,11 @@ function cardHtml(j,m){
   if(closed&&!S.exp){const ph=(j.photos||[]).length;
     return '<div class="tpcard sum" data-a="exp"><div class="tpstat">'+bulb(16,'line')+'<span class="tpk">'+esc(T('Task'))+'</span><span class="tpsv">'+esc(statusTxt(j,m))+'</span></div>'
       +'<div class="tpsumv">'+esc([j.doneBy?first(j.doneBy):'',j.site?String(siteName(j.site)).split(',')[0]:'',j.doneAt?chatWhen(j.doneAt):'',ph?ph+' '+tt('photos'):''].filter(Boolean).join(' · '))+'</div></div>';}
-  let h='<div class="tpcard"><div class="tpstat">'+bulb(16,'line')+'<span class="tpk">'+esc(closed?T('Task'):typeOf(j)&&j.kind?typeLab(typeOf(j)):T('Task'))+'</span><span class="tpsv">'+esc(statusTxt(j,m))+'</span></div>';
-  // the full text (the header only shows the first line)
+  let h='<div class="tpcard"><div class="tpstat">'+bulb(16,'line')+'<span class="tpk">'+esc(T('Task'))+'</span><span class="tpsv">'+esc(statusTxt(j,m))+'</span></div>';
+  // the task's own words: always shown, first thing in the card (the red bar no longer carries them)
   const full=String(jobText(j)||'');const orig=j.descTr&&j.descLang&&j.descLang!==(typeof lang==='function'?lang():'')?String(j.desc||''):'';
-  if(full.length>46||/\n/.test(full)||orig){const long=full.length>180||full.split(/\n/).length>4;
-    h+='<div class="tptext'+(long&&!S.txt?' clamp':'')+'">'+fmtText(full)+(orig?'<div class="tporig">'+fmtText(orig)+'</div>':'')+'</div>'+(long?'<button type="button" class="tplink" data-a="txt">'+esc(S.txt?T('Show less'):T('Show all'))+'</button>':'');}
+  if(full||orig){const long=full.length>180||full.split(/\n/).length>4;
+    h+='<div class="tptext tpname'+(long&&!S.txt?' clamp':'')+'">'+fmtText(full)+(orig?'<div class="tporig">'+fmtText(orig)+'</div>':'')+'</div>'+(long?'<button type="button" class="tplink" data-a="txt">'+esc(S.txt?T('Show less'):T('Show all'))+'</button>':'');}
   h+=photosHtml(j);
   if(j.cancel)h+='<div class="tpnote2">'+ico('x')+'<span>'+esc(tt('Cancelled'))+(j.cancelBy?' · '+esc(first(j.cancelBy)):'')+(j.cancelWhy?' — '+esc(j.cancelWhy):'')+'</span>'+((boss(m)||j.cancelBy===m.id||j.from===m.id)&&!ro?'<button type="button" class="tpbtn sm" data-a="uncx">'+esc(tt('Undo'))+'</button>':'')+'</div>';
   // rows
@@ -448,7 +450,7 @@ html[data-theme=dark] #m-jobd,html[data-theme=dark] #m-job{--tpbg:#000;--tpcard:
 .tpcard.sum{cursor:pointer;gap:4px}.tpsumv{font-size:13px;color:var(--tpmut)}
 .tpstat{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--tpredt);font-weight:400}.tpstat .tpk{flex:1;min-width:0}.tpstat .tpsv{color:var(--tpmut);text-align:right}
 .tpi{flex:none;color:var(--tpmut)}
-.tptext{font-size:15px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}.tptext.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tporig{font-size:12.5px;color:var(--tpmut);margin-top:4px}
+.tptext{font-size:15px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}.tptext.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tptext.tpname{font-size:17px;font-weight:600;line-height:1.3}.tptext.tpname .tporig{font-weight:400}.tporig{font-size:12.5px;color:var(--tpmut);margin-top:4px}
 .tpstat .tplink{font-size:12px}
 #m-jobd .tpbtn{white-space:nowrap;padding-left:8px;padding-right:8px}#m-jobd #jdTxt,#m-job #tpnTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#m-jobd #jdTxt::placeholder,#m-job #tpnTxt::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tplink{border:0;background:none;color:var(--tpmut);font:inherit;font-size:13px;padding:2px 0;text-align:left;cursor:pointer;display:inline-flex;gap:6px;align-items:center;align-self:flex-start}.tplink.more{padding:4px 0}
