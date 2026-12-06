@@ -41,7 +41,7 @@ async function taskAction(b: any, key: string) {
   const cap = (a: any, n: number) => (Array.isArray(a) ? a.slice(0, n) : []);
   const clean = { people: cap(b.people, 300).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, name: String(x.name ?? "").slice(0, 60), nicknames: cap(x.nicknames, 6).map((n: any) => String(n).slice(0, 30)) })),
     crews: cap(b.crews, 50).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, name: String(x.name ?? "").slice(0, 60), men: cap(x.men, 40).filter((m: any) => typeof m === "string") })),
-    sites: cap(b.sites, 300).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, addr: String(x.addr ?? "").slice(0, 60) })),
+    sites: cap(b.sites, 600).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, addr: String(x.addr ?? "").slice(0, 60) })),
     types: cap(b.types, 20).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id })) };
   const user = JSON.stringify({ sentence: text, today: b.today, weekday: String(b.weekday ?? "").slice(0, 12), timezone: "America/New_York", ...clean });
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
@@ -50,7 +50,9 @@ async function taskAction(b: any, key: string) {
   if (!r.ok) return { status: 502, body: { error: j?.error?.message ?? "ai error" } };
   const txt = (j.content ?? []).filter((c: { type: string }) => c.type === "text").map((c: { text: string }) => c.text).join("");
   let o: any; try { o = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch { return { status: 502, body: { error: "ai answer was not JSON" } }; }
-  return { status: 200, body: taskCheck(o, clean) };
+  const out = taskCheck(o, clean);
+  try { console.log("task-fill", JSON.stringify({ said: text.slice(0, 200), lists: { people: clean.people.length, crews: clean.crews.length, sites: clean.sites.length }, raw: { who: o?.who, crew: o?.crew, site: o?.site, due: o?.due, type: o?.type, conf: o?.confidence }, out: out.task })); } catch { /* log only */ }
+  return { status: 200, body: out };
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });

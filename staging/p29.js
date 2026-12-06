@@ -255,7 +255,7 @@ JF.payload=function(text){const me0=ME();let tg=assignTargets();const crewIds=ne
   crewsAll().filter(c=>JF.tmap[c.id]).forEach(c=>menOf(c).forEach(e=>{if(!ppl.some(p=>p.id===e.id))ppl.push({id:e.id,name:e.name,nicknames:nick(e.name)});}));
   const crews=crewsAll().filter(c=>JF.tmap[c.id]).map(c=>({id:c.id,name:c.name,men:menOf(c).map(e=>e.id)}));
   const openBy={};(D.jobs||[]).forEach(j=>{if(j.site&&j.status!=='done')openBy[j.site]=(openBy[j.site]||0)+1;});
-  const sites=liveSites().filter(s=>!['done','lost'].includes(s.stage||'active')).sort((a,b)=>(openBy[b.id]||0)-(openBy[a.id]||0)).slice(0,200).map(s=>({id:s.id,addr:String(s.name||'').split(',')[0].trim().slice(0,40)}));
+  const sites=liveSites().filter(s=>!['done','lost'].includes(s.stage||'active')).sort((a,b)=>(openBy[b.id]||0)-(openBy[a.id]||0)).slice(0,600).map(s=>({id:s.id,addr:String(s.name||'').split(',')[0].trim().slice(0,40)}));
   const n=NYFMT();
   return {action:'task',text:String(text).slice(0,1200),today:n.today,weekday:n.weekday,tz:'America/New_York',people:ppl,crews,sites,types:TYPE_IDS.map(id=>({id}))};};
 async function aiCall(payload,ms){const C=window.EX_CFG||{};const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
@@ -265,7 +265,7 @@ async function aiCall(payload,ms){const C=window.EX_CFG||{};const ctl=new AbortC
   finally{clearTimeout(to);}}
 /* the answer is never trusted: ids only from the lists we sent, known words only */
 JF.clean=function(r,p){if(!r||typeof r!=='object')return null;const ids=new Set(p.people.map(x=>x.id)),cr=new Set(p.crews.map(x=>x.id)),st=new Set(p.sites.map(x=>x.id)),ty=new Set(TYPE_IDS);
-  const cf=r.confidence&&typeof r.confidence==='object'?r.confidence:{};const ok=k=>(typeof cf[k]==='number'?cf[k]:0.5)>=0.6;
+  const cf=r.confidence&&typeof r.confidence==='object'?r.confidence:{};/* Baruch 12/6 2:35 AM ("the AI doesn't seem to be working" — it answered, the page threw the answer away): a field is used unless the AI says it is clearly unsure; no number = fine */const ok=k=>(typeof cf[k]==='number'?cf[k]:0.7)>=0.4;
   const o={who:[],crew:null,site:null,due:{quick:null,at:null},type:null,priority:false,rep:null,text:''};
   if(Array.isArray(r.who)&&ok('who'))o.who=[...new Set(r.who.filter(x=>typeof x==='string'&&ids.has(x)))];
   if(typeof r.crew==='string'&&cr.has(r.crew)&&ok('crew'))o.crew=r.crew;
