@@ -14,7 +14,8 @@ const TASK_SYS = `You fill in a task form for an electrical contractor from ONE 
 Answer with ONE JSON object and nothing else. Keys: who (array of person ids), crew (crew id or null), site (job-site id or null), due ({quick, at}), type (type id or null), priority (boolean), rep ({kind, days} or null), text (string), confidence (object with a number 0..1 for who, crew, site, due, type, priority, rep, text).
 Rules:
 - Use ONLY ids that appear in the lists you are given. Never invent an id. If you are not sure, leave the field empty (who [], crew null, site null, type null, due {quick:null, at:null}, rep null) and give a low confidence.
-- People may be called by a nickname listed in "nicknames" or by a first name that is close in sound. A crew is chosen when the sentence names the crew; then put the crew id in crew and leave who empty. If the sentence names one man of a crew, put his id in who.
+- People may be called by a nickname listed in "nicknames" or by a first name that is close in sound. Voice-to-text garbles names badly (for example Menachem may arrive as "Manam", "Minaka", "Menna" or "Nachum"; Shauly as "Sholi", "Surely" or "Shirley"). When the sentence says who the task is for ("for X", "X should", "tell X", "ask X", "X needs to"), pick the person whose name or nickname sounds closest to X, with confidence 0.7, unless two people sound equally close (then leave who empty). A crew is chosen when the sentence names the crew; then put the crew id in crew and leave who empty. If the sentence names one man of a crew, put his id in who.
+- "me", "myself", "for me", "I need to" (the speaker doing it himself) mean the person whose id is given as "me". Do not add "me" otherwise.
 - site: match the street address said in the sentence to the "addr" of one site (house number + street, spelling may differ).
 - due: use quick ONLY for exactly "ASAP", "Today", "Tomorrow morning" or "This week". For a specific day or time use at = "YYYY-MM-DDTHH:mm" in New York local time, working out relative days from today and weekday (no quick then). A day with no time gets 09:00.
 - priority is true only for urgent words (urgent, priority, right now, asap, ahora mismo, urgente...).
@@ -26,7 +27,9 @@ Examples (people, sites and dates are only illustrations):
 "make a new task for Yossi, tomorrow morning, check the panel at 10 Aselin" -> who [Yossi], site [10 Aselin], due Tomorrow morning, text "Check the panel"
 "Shia book the rough inspection for 43 Rockwood next week Tuesday" -> who [Shia], site [43 Rockwood], due next Tuesday 09:00, type = the inspection type's id, text "Book the rough inspection"
 "task for Menachem urgent order 12 GFCI" -> who [Menachem], priority true, type = the material type's id, text "Order 12 GFCI"
-"task for Baruch at 10 Aselin" -> who [Baruch], site [10 Aselin], text ""`;
+"task for Baruch at 10 Aselin" -> who [Baruch], site [10 Aselin], text ""
+"make a task for Manam to put in new bulbs at 3 Dawn Rd tomorrow morning" -> who [Menachem], site [3 Dawn], due Tomorrow morning, text "Put in new bulbs"
+"new task for me, check what Menachem wants to fix in the app" -> who [me], text "Check what Menachem wants to fix in the app"`;
 function taskCheck(r: any, b: any) {
   const ids = new Set((b.people ?? []).map((x: any) => x.id)), crews = new Set((b.crews ?? []).map((x: any) => x.id)), sites = new Set((b.sites ?? []).map((x: any) => x.id)), types = new Set((b.types ?? []).map((x: any) => x.id));
   const cf = r?.confidence && typeof r.confidence === "object" ? r.confidence : {}; const c = (k: string) => (typeof cf[k] === "number" ? Math.max(0, Math.min(1, cf[k])) : 0.5);
@@ -49,7 +52,8 @@ async function taskAction(b: any, key: string) {
     crews: cap(b.crews, 50).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, name: String(x.name ?? "").slice(0, 60), men: cap(x.men, 40).filter((m: any) => typeof m === "string") })),
     sites: cap(b.sites, 600).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id, addr: String(x.addr ?? "").slice(0, 60) })),
     types: cap(b.types, 20).filter((x: any) => x && typeof x.id === "string").map((x: any) => ({ id: x.id })) };
-  const user = JSON.stringify({ sentence: text, today: b.today, weekday: String(b.weekday ?? "").slice(0, 12), timezone: "America/New_York", ...clean });
+  const meId = typeof b?.me === "string" && clean.people.some((p: any) => p.id === b.me) ? b.me : null;
+  const user = JSON.stringify({ sentence: text, me: meId, today: b.today, weekday: String(b.weekday ?? "").slice(0, 12), timezone: "America/New_York", ...clean });
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: 700, system: TASK_SYS, messages: [{ role: "user", content: user }] }) });
   const j = await r.json();
