@@ -59,7 +59,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh171c1206';</script><script src="config.js?vh165c1206"></script>
+<script>window.EX_VER='vh172c1206';</script><script src="config.js?vh165c1206"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vh165c1206"></script>
 <script src="extras.js?vh165c1206"></script>
@@ -1540,13 +1540,22 @@ function mHush(){try{if(_mAud){_mAud.pause();mSetBtn(_mBtn,'play');_mAud=null;_m
 
 function mPlay(btn){if(recM)return;const src=btn.dataset.src;if(_mAud&&_mBtn===btn){if(_mAud.paused){_mAud.play();mSetBtn(btn,'pause');}else{_mAud.pause();mSetBtn(btn,'play');}return;}
   if(_mAud){_mAud.pause();mSetBtn(_mBtn,'play');}try{if(window.speechSynthesis)speechSynthesis.cancel();}catch(e){}document.querySelectorAll('video').forEach(v=>{try{v.pause();}catch(x){}});
-  const a=new Audio();a.preload='auto';a.src=src;_mAud=a;_mBtn=btn;const bar=btn.parentElement.querySelector('.mprog'),dl=btn.parentElement.querySelector('.mdur');const tot=+btn.dataset.dur||0;
+  const a=new Audio();a.preload='auto';_mAud=a;_mBtn=btn;const bar=btn.parentElement.querySelector('.mprog'),dl=btn.parentElement.querySelector('.mdur');const tot=+btn.dataset.dur||0;
   a.ontimeupdate=()=>{const d=isFinite(a.duration)&&a.duration>0?a.duration:tot;if(bar&&d)bar.style.width=Math.min(100,a.currentTime/d*100)+'%';if(dl)dl.textContent=fmtDur(a.currentTime);};
   a.onended=()=>{mSetBtn(btn,'play');if(bar)bar.style.width='0%';if(dl)dl.textContent=fmtDur(tot);_mAud=null;_mBtn=null;};
   const why=x=>{try{console.warn('voice note',x,src);}catch(e){}return ' ('+x+')';};
   a.onerror=()=>{mSetBtn(btn,'play');if(_mAud===a){_mAud=null;_mBtn=null;}toast('⚠ '+t('Could not play this voice note')+why('E'+((a.error&&a.error.code)||0)));};
   EX_aud('playback');try{a.volume=1;a.muted=false;}catch(e){}
-  mSetBtn(btn,'pause');a.play().catch(e=>{mSetBtn(btn,'play');if(_mAud===a){_mAud=null;_mBtn=null;}toast('⚠ '+t('Could not play this voice note')+why((e&&e.name)||'play'));});}
+  mSetBtn(btn,'pause');
+  /* 12/6 Shia (iPhone, error E4): the files are private and the phone's player could not open them through the background helper. The app now downloads the note itself with the sign-in pass and plays that copy. */
+  const go=u=>{if(_mAud!==a)return;a.src=u;a.play().catch(e=>{mSetBtn(btn,'play');if(_mAud===a){_mAud=null;_mBtn=null;}toast('⚠ '+t('Could not play this voice note')+why((e&&e.name)||'play'));});};
+  if(src.indexOf('/storage/v1/object/public/')<0||!window.EX_sb){go(src);return;}
+  if(mPlay.kept&&mPlay.kept[src]){go(mPlay.kept[src]);return;}
+  const oe=a.onerror;a.onerror=null;try{a.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';const pr=a.play();pr&&pr.catch&&pr.catch(()=>{});}catch(e){}   /* keeps the tap's permission to play while the note downloads */
+  (async()=>{let u=src;try{const ss=(await EX_sb.auth.getSession()).data.session;const C=window.EX_CFG||{};
+      const r=await fetch(src.replace('/storage/v1/object/public/','/storage/v1/object/authenticated/'),{headers:Object.assign({Authorization:'Bearer '+(ss?ss.access_token:'')},C.anonKey?{apikey:C.anonKey}:{})});
+      if(r.ok){const buf=await r.arrayBuffer();const ty=(r.headers.get('content-type')||'').split(';')[0];u=URL.createObjectURL(new Blob([buf],{type:/^audio\//.test(ty)?ty:'audio/mp4'}));(mPlay.kept=mPlay.kept||{})[src]=u;}else why('H'+r.status);}catch(e){why('F');}
+    try{a.pause();}catch(e){}a.onerror=oe;go(u);})();}
 // ---- recording
 function mPickMime(){const c=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'];for(const m of c){try{if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;}catch(e){}}return '';}
 async function mRecDown(ev,ctx){ev.preventDefault();if(recM)return;mHush();
@@ -5834,7 +5843,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh165c1206"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh165c1206"></script><script src="p11.js?vh171c1206"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh165c1206"></script><script src="p14.js?vh165c1206"></script><script src="p15.js?vh165c1206"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh165c1206"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh165c1206"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh165c1206"></script><script src="p22.js?vh165c1206"></script><script src="p23.js?vh165c1206"></script><script src="p24.js?vh165c1206"></script><script src="p26.js?vh165c1206"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh165c1206"></script><script src="p29.js?vh171c1206"></script><script src="p30.js?vh171c1206"></script><script src="yi_words.js?vh165c1206"></script><script src="yi.js?vh165c1206"></script>
+<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh165c1206"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh165c1206"></script><script src="p11.js?vh172c1206"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh165c1206"></script><script src="p14.js?vh165c1206"></script><script src="p15.js?vh165c1206"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh165c1206"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh165c1206"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh165c1206"></script><script src="p22.js?vh165c1206"></script><script src="p23.js?vh165c1206"></script><script src="p24.js?vh165c1206"></script><script src="p26.js?vh165c1206"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh165c1206"></script><script src="p29.js?vh172c1206"></script><script src="p30.js?vh172c1206"></script><script src="yi_words.js?vh165c1206"></script><script src="yi.js?vh165c1206"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
