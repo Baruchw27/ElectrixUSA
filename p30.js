@@ -481,7 +481,7 @@ TPN.key=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();TPN.send
 const sigNew=()=>{try{return [JF.to().join(),$('jSite').value,$('jDue').value,$('jDueAt').value,window._p10kind||'',$('jPri').classList.contains('on'),JF.rep.on].join('|');}catch(e){return '';}};
 TPN.ok=function(on){const dd=$('jDesc');if(dd&&dd.value){dd.style.height='auto';dd.style.height=Math.min(150,Math.max(48,dd.scrollHeight))+'px';}const o=$('tpOk');if(!o)return;o.hidden=!on;if(on){const b=o.querySelector('.tpbulb');if(b){b.classList.remove('once');void b.getBoundingClientRect();b.classList.add('once');}}};
 TPN.send=function(){const ta=$('tpnTxt');const v=(ta.value||'').trim();if(!v)return;const d=$('jDesc');
-  /* every piece said or typed for this new task goes to the AI together, so a name in the first piece and an address in the second both count; the box then shows only the cleaned work */JF.said=((JF.said||'')+' '+v).trim();d.value=JF.said;ta.value='';TPN.typing(ta);try{d.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}
+  /* every piece said or typed for this new task goes to the AI together, so a name in the first piece and an address in the second both count; the box then shows only the cleaned work */JF.said=((JF.said||'')+'\n'+v).trim();d.value=JF.said;ta.value='';TPN.typing(ta);try{d.dispatchEvent(new Event('input',{bubbles:true}));}catch(e){}
   try{JF.run(JF.said);}catch(e){console.error(e);}};
 TPN.talk=function(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const ta=$('tpnTxt');
   if(!SR){try{ta.focus();}catch(e){}return;}                                  // no dictation in this browser: the red button shows the keyboard
