@@ -24,7 +24,7 @@ const L30={'Task':'Tarea','New':'Nueva','Say it or type it':'Dilo o escríbelo',
  'moved the due date to':'cambió la fecha a','changed the job to':'cambió el trabajo a','changed the type to':'cambió el tipo a','sent this task on to':'pasó esta tarea a','marked it priority':'la marcó prioritaria','removed the priority':'quitó la prioridad','You':'Tú','you':'ti',
  'due':'para el','From':'De','Crew · tap to see the men':'Cuadrilla · toca para ver','crew only':'solo por la cuadrilla','{n} men':'{n} hombres','Stop repeating':'Dejar de repetir','Repeats until you stop it':'Se repite hasta que lo detengas','Waiting for a reply…':'Esperando respuesta…','Cancel task — not needed':'Cancelar tarea — no hace falta','Move to top':'Mover arriba','Back in order':'Volver al orden',
  'Mic not available here — type it, or use the keyboard mic':'El micrófono no está disponible aquí — escríbelo o usa el micrófono del teclado','Listening…':'Escuchando…','Voice note':'Nota de voz','Talk':'Hablar','Send task':'Enviar tarea','Back':'Atrás','Text':'Texto','Show less':'Ver menos','Show all':'Ver todo','Photos':'Fotos','Nothing found':'No se encontró nada',
- 'Type a name or crew to add…':'Escriba un nombre o cuadrilla…','Untick who should not get it':'Quite a quien no debe recibirlo','Me':'Yo','Pick at least one person':'Elige al menos una persona','Book it':'Reservar','Task updated':'Tarea actualizada','Yes — task for Matty':'Sí — tarea para Matty','No temp service':'Sin servicio temporal','Done':'Hecho','Photo':'Foto','Cancelled by':'Cancelada por','Undo':'Deshacer','Back now':'Volver ya','back on':'vuelve el'};
+ 'Type a name or crew to add…':'Escriba un nombre o cuadrilla…','Untick who should not get it':'Quite a quien no debe recibirlo','Me':'Yo','Pick at least one person':'Elige al menos una persona','Book it':'Reservar','Task updated':'Tarea actualizada','Yes — task for Matty':'Sí — tarea para Matty','No temp service':'Sin servicio temporal','Done':'Hecho','Photo':'Foto','Cancelled by':'Cancelada por','Yesterday':'Ayer','yourself':'ti mismo','and':'y','You made this task for {x}':'Hiciste esta tarea para {x}','You sent this task to {x}':'Enviaste esta tarea a {x}','Show details':'Ver detalles','Hide details':'Ocultar detalles','Attach':'Adjuntar','Photo or camera':'Foto o cámara','Video':'Video','File':'Archivo','Message':'Mensaje','Cancelled by ':'Cancelada por ','Undo':'Deshacer','Back now':'Volver ya','back on':'vuelve el'};
 try{if(typeof ES==='object')Object.keys(L30).forEach(k=>{if(!(k in ES))ES[k]=L30[k];});}catch(e){}
 const T=s=>{try{return (typeof lang==='function'&&lang()==='es'&&L30[s])||tt(s);}catch(e){return s;}};
 const TF=(k,v)=>String(T(k)).replace(/\{(\w+)\}/g,(a,n)=>v&&v[n]!=null?v[n]:'');
@@ -91,27 +91,42 @@ function statusTxt(j,m){
 /* ───── the grey lines in the chat: ONLY from data that already exists + the stored "what changed" entries ───── */
 function sysText(x,m){const you=x.by===m.id;const n=you?T('You'):first(x.by);const v=x.val||'';
   if(x.sys==='pri')return n+' '+T(v==='1'?'marked it priority':'removed the priority');
+  if(x.sys==='who'){const ids=String(v).split(',').filter(Boolean);const ok=ids.length&&ids.every(id=>(D.crews||[]).some(c=>c.id===id)||(D.emps||[]).some(e=>e.id===id));
+    if(ok)return n+' '+T('sent this task on to')+' '+nameListFor(ids,x.by,m);}
   const key={due:'moved the due date to',site:'changed the job to',kind:'changed the type to',who:'sent this task on to'}[x.sys];
   if(!key)return String(x.text||'');
   let show=v;if(x.sys==='site')show=v?String(siteName(v)).split(',')[0]:T('None');else if(x.sys==='kind')show=typeLab(v)||v;
   return n+' '+T(key)+' '+show;}
 function events(j,m){const E=[];const nm=id=>id===m.id?T('You'):first(id);
-  const ppl=taskPeople(j);const toN=tos(j).map(id=>{const c=(D.crews||[]).find(x=>x.id===id);return c?c.name:(id===m.id?T('you'):first(id));}).join(', ');
-  E.push({ts:j.ts||0,k:'sent',text:TF('{n} sent this task to {x}',{n:nm(j.from),x:toN})});
+  const ppl=taskPeople(j);
+  E.push({ts:j.ts||0,k:'sent',text:sentTxt(j,m)});
   try{if(seesTicks(j,m))ppl.forEach(id=>{const s=j['seen_'+id];if(s&&id!==m.id)E.push({ts:s,k:'seen'+id,text:TF('{n} saw it',{n:first(id)})});});}catch(e){}
-  const ph={};(j.photos||[]).forEach(p=>{if(!p||!p.ts)return;if(p.by===j.from&&Math.abs(p.ts-(j.ts||0))<6000)return;const k=(p.by||'')+':'+Math.floor(p.ts/300000);(ph[k]=ph[k]||{by:p.by,ts:p.ts,n:0}).n++;});
+  const imgMsgs=chatMsgs(j).filter(x=>x.kind==='file'&&x.fk==='img');   // a photo added from the bar is ALSO a chat picture: no second grey line for it
+  const ph={};(j.photos||[]).forEach(p=>{if(!p||!p.ts)return;if(p.by===j.from&&Math.abs(p.ts-(j.ts||0))<6000)return;if(imgMsgs.some(x=>x.by===p.by&&Math.abs((x.ts||0)-p.ts)<90000))return;const k=(p.by||'')+':'+Math.floor(p.ts/300000);(ph[k]=ph[k]||{by:p.by,ts:p.ts,n:0}).n++;});
   Object.keys(ph).forEach(k=>{const p=ph[k];E.push({ts:p.ts,k:'ph'+k,text:TF('{n} added {c} photo(s)',{n:nm(p.by),c:p.n}).replace('(s)',p.n>1?'s':'')});});
   Object.keys(j).forEach(k=>{if(k.startsWith('done_')&&j[k]&&j.each){const id=k.slice(5);E.push({ts:j[k],k:k,text:TF('{n} did their part',{n:nm(id)})});}});
   if(j.status==='done'&&j.doneAt)E.push({ts:j.doneAt,k:'done',text:TF(j.cancel?'{n} cancelled it':'{n} marked it done',{n:nm(j.cancel&&j.cancelBy?j.cancelBy:j.doneBy)})});
   if(j.chk==='ok'&&j.chkAt)E.push({ts:j.chkAt,k:'chk',text:TF('{n} checked it',{n:nm(j.chkBy)})});
   return E.map(e=>Object.assign(e,{text:e.text}));}
-const evHtml=(txt,ts)=>'<div class="tpev">'+esc(txt)+(ts?' · '+esc(hhmm(ts)):'')+'</div>';
+/* grey-line time: today -> time only; yesterday -> "Yesterday 6:20 PM"; older -> "Dec 2" */
+function whenTxt(ts){if(!ts)return '';const d=new Date(ts),n=new Date();const day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();const diff=Math.round((day(n)-day(d))/86400000);
+  if(diff<=0)return fmtT(ts);if(diff===1)return T('Yesterday')+' '+fmtT(ts);try{return d.toLocaleDateString(LOC(),{month:'short',day:'numeric'});}catch(e){return '';}}
+const evHtml=(txt,ts)=>'<div class="tpev">'+esc(txt)+(ts?' · '+esc(whenTxt(ts)):'')+'</div>';
+/* "you and Shia": the viewer first; when the viewer is also the sender he is "yourself", never "Me"/"you" in the middle of a list */
+function nameListFor(ids,actor,m){const out=[];let me_=false;(ids||[]).forEach(id=>{const c=(D.crews||[]).find(x=>x.id===id);if(c)out.push(c.name);else if(id===m.id)me_=true;else out.push(first(id));});
+  if(me_)out.unshift(actor===m.id?T('yourself'):T('you'));
+  return out.length>1?out.slice(0,-1).join(', ')+' '+T('and')+' '+out[out.length-1]:(out[0]||'');}
+function sentTxt(j,m){const x=nameListFor(tos(j),j.from,m);
+  if(j.from===m.id)return tos(j).includes(m.id)?TF('You made this task for {x}',{x}):TF('You sent this task to {x}',{x});
+  return TF('{n} sent this task to {x}',{n:first(j.from),x});}
 const live=j=>S.id&&j&&j.id===S.id&&$('m-jobd')&&!$('m-jobd').classList.contains('hid');
 {const _cl=window.chatListHtml||chatListHtml;
  const f=function(j){if(!live(j))return _cl.apply(this,arguments);const m=ME();const group=chatPeople(j).length>2;const it=[];
-   chatMsgs(j).forEach(x=>{if(x.task)return;it.push({ts:x.ts||0,h:x.sys?evHtml(sysText(x,m),x.sys==='who'?x.ts:0):bubbleHtml(j,x,group)});});
+   chatMsgs(j).forEach(x=>{if(x.task)return;it.push({ts:x.ts||0,w:x.sys==='who'?x.by:'',h:x.sys?evHtml(sysText(x,m),x.sys==='who'?x.ts:0):bubbleHtml(j,x,group)});});
    events(j,m).forEach(e=>it.push({ts:e.ts,h:evHtml(e.text,e.ts)}));
-   return it.sort((a,b)=>a.ts-b.ts).map(x=>x.h).join('');};
+   it.sort((a,b)=>a.ts-b.ts);
+   const out=[];it.forEach(x=>{const p=out[out.length-1];if(x.w&&p&&p.w===x.w&&x.ts-p.ts<=120000)out[out.length-1]=x;else out.push(x);});   // "sent on" again within 2 minutes by the same person = ONE line, the final recipients
+   return out.map(x=>x.h).join('');};
  window.chatListHtml=f;try{chatListHtml=f;}catch(e){}}
 {const _cs=window.chatSig||chatSig;
  const f=function(j){const r=_cs.apply(this,arguments);if(!live(j))return r;const m=ME();return r+'|'+events(j,m).map(e=>e.k+e.ts+e.text).join(',')+'|'+(j.chk||'')+(j.cancel?'c':'');};
@@ -139,15 +154,40 @@ function row(k,icon,label,val,edit){const inner=ico(icon)+'<span class="l">'+esc
 const mut=x=>'<span class="mut">'+esc(x)+'</span>';
 function photosHtml(j){const L=(j.photos||[]).filter(Boolean);if(!L.length)return '';
   return '<div class="tpph">'+L.map((p,i)=>p.d?'<img src="'+esc(safeSrc(p.d))+'" alt="" data-a="ph" data-i="'+i+'">':'<button type="button" class="tpfile" data-a="ph" data-i="'+i+'">'+ico(/pdf/i.test(p.kind||p.name||'')?'pdf':'clip')+'<b>'+esc(String(p.name||'file').slice(0,18))+'</b></button>').join('')+'</div>';}
+function btnsHtml(j,m,o){let h='<div class="tpbtns">';
+  if(o.open){h+='<button type="button" class="tpbtn p" data-a="done">'+ico('check',15)+esc(tt('Done'))+'</button>'+(o.MV?'<button type="button" class="tpbtn" data-a="sendon">'+ico('who',15)+esc(T('Send on'))+'</button>':'')+(j.insp?'<button type="button" class="tpbtn" data-a="book">'+ico('due',15)+esc(T('Book it'))+'</button>':'');}
+  else if(!j.cancel){
+    if(j.check&&j.chk==='wait'&&j.from===m.id)h+='<button type="button" class="tpbtn p" data-a="ok">'+ico('check',15)+esc(T('Check it'))+'</button><button type="button" class="tpbtn" data-a="notyet">'+esc(T('Not done yet'))+'</button>';
+    else if(!o.worker||has(j,m.id)||has(j,m.crew)||j.doneBy===m.id)h+='<button type="button" class="tpbtn" data-a="reopen">'+esc(T('Reopen'))+'</button>';}
+  return h+'</div>';}
+const chevBtn=open=>'<button type="button" class="tpchev'+(open?' up':'')+'" data-a="cex" aria-expanded="'+(open?'true':'false')+'" aria-label="'+esc(T(open?'Hide details':'Show details'))+'">'+ico('chev',16)+'</button>';
+/* tags that must stay visible on the collapsed card */
+function tagsFor(j,m){const t=[];const open=j.status!=='done'&&!j.cancel;
+  if(j.cancel)t.push(['',tt('Cancelled')]);
+  else if(j.status==='done'||j.each)t.push([j.status==='done'&&j.check&&j.chk==='wait'&&j.from===m.id?'hot':'',statusTxt(j,m)]);
+  if(j.rep)t.push(['',T('Repeats')]);
+  if(j.pri&&open)t.push(['hot',T('Priority')]);
+  if(j.needPhoto&&open&&!(j.photos||[]).filter(Boolean).length&&!j.photo)t.push(['hot',T('Photo needed')]);
+  return t.map(x=>'<span class="tpt'+(x[0]?' '+x[0]:'')+'">'+esc(x[1])+'</span>').join('');}
 function cardHtml(j,m){
   const worker=m.role==='worker',ro=RO(),open=j.status!=='done',E=!ro&&canEditTask(j,m),MV=!ro&&canMove(j,m);
   const closed=j.status==='done'&&j.chk==='ok'&&!j.cancel;
-  if(closed&&!S.exp){const ph=(j.photos||[]).length;
+  const expanded=!!(S.exp||S.ed);
+  if(closed&&!expanded){const ph=(j.photos||[]).length;
     return '<div class="tpcard sum" data-a="exp"><div class="tpstat">'+bulb(16,'line')+'<span class="tpk">'+esc(T('Task'))+'</span><span class="tpsv">'+esc(statusTxt(j,m))+'</span></div>'
       +'<div class="tpsumv">'+esc([j.doneBy?first(j.doneBy):'',j.site?String(siteName(j.site)).split(',')[0]:'',j.doneAt?chatWhen(j.doneAt):'',ph?ph+' '+tt('photos'):''].filter(Boolean).join(' · '))+'</div></div>';}
-  let h='<div class="tpcard"><div class="tpstat">'+bulb(16,'line')+'<span class="tpk">'+esc(T('Task'))+'</span><span class="tpsv">'+esc(statusTxt(j,m))+'</span></div>';
+  const full=String(jobText(j)||'');
+  if(!expanded){   // ── the short card: words, one grey line, chevron, buttons ──
+    const where=j.site?String(siteName(j.site)).split(',')[0]:'';
+    const grey=(worker?[where,dueLabel(j)]:[nameList(j),dueLabel(j)]).filter(Boolean).join(' · ');
+    let h='<div class="tpcard tpc" data-a="cex"><div class="tpt1"><div class="tptext tpname c2">'+(full?fmtText(full):esc(T('Task')))+'</div>'+chevBtn(false)+'</div>';
+    const tg=tagsFor(j,m);if(grey||tg)h+='<div class="tpgl"><span class="tpg1">'+esc(grey)+'</span>'+tg+'</div>';
+    try{h+=orrBar(j,m);}catch(e){}
+    if(!ro)h+=btnsHtml(j,m,{open,MV,worker});
+    return h+'</div>';}
+  let h='<div class="tpcard"><div class="tpstat">'+bulb(16,'line')+'<span class="tpk">'+esc(T('Task'))+'</span><span class="tpsv">'+esc(statusTxt(j,m))+'</span>'+chevBtn(true)+'</div>';
   // the task's own words: always shown, first thing in the card (the red bar no longer carries them)
-  const full=String(jobText(j)||'');const orig=j.descTr&&j.descLang&&j.descLang!==(typeof lang==='function'?lang():'')?String(j.desc||''):'';
+  const orig=j.descTr&&j.descLang&&j.descLang!==(typeof lang==='function'?lang():'')?String(j.desc||''):'';
   if(full||orig){const long=full.length>180||full.split(/\n/).length>4;
     h+='<div class="tptext tpname'+(long&&!S.txt?' clamp':'')+'">'+fmtText(full)+(orig?'<div class="tporig">'+fmtText(orig)+'</div>':'')+'</div>'+(long?'<button type="button" class="tplink" data-a="txt">'+esc(S.txt?T('Show less'):T('Show all'))+'</button>':'');}
   h+=photosHtml(j);
@@ -171,13 +211,8 @@ function cardHtml(j,m){
   try{const rl=window.P29&&P29.repLine(j);if(rl)h+='<div id="p29rep" class="p29rep"><span>'+esc(rl)+'</span>'+(!ro&&canEditTask(j,m)||(!ro&&(boss(m)||m.role==='office'||j.from===m.id))?'<button type="button" data-a="stop">'+esc(T('Stop repeating'))+'</button>':'')+'</div>';}catch(e){}
   // O&R bar / "temp service?" question
   try{h+=orrBar(j,m);}catch(e){}
-  // buttons
-  if(!ro){h+='<div class="tpbtns">';
-    if(open){h+='<button type="button" class="tpbtn p" data-a="done">'+ico('check',15)+esc(tt('Done'))+'</button><button type="button" class="tpbtn" data-a="photo">'+ico('photo',15)+esc(tt('Photo'))+'</button>'+(MV?'<button type="button" class="tpbtn" data-a="sendon">'+ico('who',15)+esc(T('Send on'))+'</button>':'')+(j.insp?'<button type="button" class="tpbtn" data-a="book">'+ico('due',15)+esc(T('Book it'))+'</button>':'');}
-    else if(!j.cancel){
-      if(j.check&&j.chk==='wait'&&j.from===m.id)h+='<button type="button" class="tpbtn p" data-a="ok">'+ico('check',15)+esc(T('Check it'))+'</button><button type="button" class="tpbtn" data-a="notyet">'+esc(T('Not done yet'))+'</button>';
-      else if(!worker||has(j,m.id)||has(j,m.crew)||j.doneBy===m.id)h+='<button type="button" class="tpbtn" data-a="reopen">'+esc(T('Reopen'))+'</button>';}
-    h+='</div>';
+  // buttons (Done · Send on — a photo is added with the attach icon in the bar)
+  if(!ro){h+=btnsHtml(j,m,{open,MV,worker});
     const mi=moreItems(j,m);
     if(mi.length)h+='<button type="button" class="tplink more" data-a="more">'+ico('more',16)+esc(S.more?T('Less'):T('More'))+'</button>'+(S.more?'<div class="tpmore">'+mi.join('')+'</div>':'');}
   return h+'</div>';}
@@ -191,7 +226,6 @@ function orrBar(j,m){let h='';const staff=!!m&&(m.role==='owner'||m.role==='mana
   return h;}
 function moreItems(j,m){const o=[];const open=j.status!=='done';
   if(open&&window.P14&&officeL(m)&&isMine(j,m)){const pk=j.park&&String(j.park)>'';o.push(pk?'<button type="button" class="tpl2" data-a="unpark">'+ico('clock')+esc(tt('Waiting for a reply'))+' · '+esc(tt('back on'))+' '+esc(j.park)+' — '+esc(tt('Back now'))+'</button>':'<button type="button" class="tpl2" data-a="park">'+ico('clock')+esc(T('Waiting for a reply…'))+'</button>');}
-  if(open&&m.role!=='worker')o.push('<button type="button" class="tpl2" data-a="top">'+ico('up')+esc(j.top?T('Back in order'):T('Move to top'))+'</button>');
   if(j.status==='done'&&!j.cancel&&j.check&&j.chk==='wait'&&j.from===m.id)o.push('<button type="button" class="tpl2" data-a="reopen">'+esc(T('Reopen'))+'</button>');
   try{if(typeof canSpeak==='function'&&canSpeak())o.push('<span class="tpl2">'+speakBtn('task:'+j.id)+'</span>');}catch(e){}
   try{const jt=open?jtHtml(j):'';if(jt)o.push('<div class="tpjt">'+jt+'</div>');}catch(e){}
@@ -251,13 +285,13 @@ function wBind(){const q=$('tpWhoQ');if(!q)return;q.addEventListener('input',wDr
 
 /* ───── applying edits (the same stored fields the old Edit / Send buttons set) ───── */
 function stamp(j){j.editedBy=ME().id;j.editedAt=Date.now();}
-function afterEdit(j){save();try{renderJobs();}catch(e){}S.ed=null;draw(true);try{chatRefresh(true);}catch(e){}}
+function afterEdit(j){save();try{renderJobs();}catch(e){}S.ed=null;draw(true);S.noJump=true;try{chatRefresh(true);}catch(e){}S.noJump=false;}
 async function applyWho(j,sel){if(!sel.length){toast(tt('Pick at least one person'));return false;}
   const before=tos(j).slice();if(before.slice().sort().join()===sel.slice().sort().join()){S.ed=null;draw(true);return true;}
-  const names=sel.map(whoLabel).join(' + ');
+  const names=sel.map(id=>{const c=(D.crews||[]).find(x=>x.id===id);return c?c.name:first(id);});const namesTxt=names.length>1?names.slice(0,-1).join(', ')+' and '+names[names.length-1]:names[0];
   const pk=$('rePick');if(!pk)return false;reId=j.id;pk.innerHTML=sel.map(v=>'<input type="checkbox" checked value="'+esc(v)+'">').join('');
   await doRe();
-  const k=J(j.id);if(k&&tos(k).slice().sort().join()!==before.slice().sort().join()){sysAdd(k,'who',names,names);save();}
+  const k=J(j.id);if(k&&tos(k).slice().sort().join()!==before.slice().sort().join()){sysAdd(k,'who',sel.join(','),namesTxt);save();}
   S.ed=null;draw(true);try{chatRefresh(true);}catch(e){}return true;}
 const U_=()=>JF.U;
 function edSave(){const j=J(S.id),m=ME();if(!j||!S.ed)return;const k=S.ed.k;
@@ -270,7 +304,7 @@ function edSave(){const j=J(S.id),m=ME();if(!j||!S.ed)return;const k=S.ed.k;
     if(old!==j.due+'|'+j.dueAt){stamp(j);sysAdd(j,'due',lab,lab);}afterEdit(j);toast('✓ '+tt('Task updated'),'green');return;}
   if(k==='rep'){const e=S.ed,U=U_();const dd=/^\d{4}-\d{2}-\d{2}$/.test(j.dueDate||'')?j.dueDate:(j.dueAt?U.Y(new Date(j.dueAt)):U.dueYmdFor(j.due||'Today'));
     j.dueDate=dd;j.rep=e.kind;if(['w','w2','w4'].includes(e.kind))j.repDays=(e.days&&e.days.length?e.days:[U.U(dd).getUTCDay()]).slice();else delete j.repDays;if(e.kind==='m')j.repDay=U.U(dd).getUTCDate();else delete j.repDay;delete j.repStop;stamp(j);afterEdit(j);return;}}
-function edOpen(k){const j=J(S.id),m=ME();if(!j||!m)return;
+function edOpen(k){const j=J(S.id),m=ME();if(!j||!m)return;S.exp=true;
   if(k==='who'){wInit(j);S.ed={k};}
   else if(k==='due'){const q=(JF.U.QUICK.includes(j.due)&&!j.dueAt)?j.due:'';let at='';if(j.dueAt){const d=new Date(j.dueAt);const p=n=>String(n).padStart(2,'0');at=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}S.ed={k,q,at,pickOpen:false};}
   else if(k==='type')S.ed={k,kind:j.kind||typeOf(j)};
@@ -289,13 +323,14 @@ function act(a,d,el){const j=J(S.id),m=ME();if(!j||!m)return;const I=j.id;
   case 'cancel':S.ed=null;draw(true);break;
   case 'save':edSave();break;
   case 'exp':S.exp=true;draw(true);break;
+  case 'cex':if(S.ed)break;S.exp=!S.exp;draw(true);break;
   case 'txt':S.txt=!S.txt;draw(true);break;
   case 'men':S.men=true;draw(true);break;
   case 'more':S.more=!S.more;draw(true);break;
   case 'done':markDone(I);break;
   case 'photo':addPhoto(I);break;
   case 'sendon':edOpen('who');break;
-  case 'ok':P10.ok(I);break;
+  case 'ok':S.exp=false;S.ed=null;P10.ok(I);break;
   case 'notyet':P10.bad(I);break;
   case 'reopen':undoDone(I);break;
   case 'pri':{togglePri(I);const k=J(I);if(k){sysAdd(k,'pri',k.pri?'1':'0','');save();}draw(true);try{chatRefresh(true);}catch(e){}break;}
@@ -304,7 +339,6 @@ function act(a,d,el){const j=J(S.id),m=ME();if(!j||!m)return;const I=j.id;
   case 'stop':P29.stop(I);break;
   case 'park':P14.park(I);break;case 'unpark':P14.unpark(I);break;
   case 'cx':P14.cancel(I);break;case 'uncx':P14.uncancel(I);break;
-  case 'top':pinTop(I);draw(true);break;
   case 'book':openInspBook(j.insp);break;
   case 'tq1':P14.tempq(I,true);break;case 'tq0':P14.tempq(I,false);break;
   case 'orr':{const x=j.orr&&(D.orr||[]).find(y=>y&&y.id===j.orr);try{hide('m-jobd');}catch(e){}x?ORR.open(x.id):ORR.add(j.site,j.orrAuto==='meter'?'meter':j.orrAuto==='tempout'?'tempout':undefined);break;}
@@ -322,11 +356,11 @@ function act(a,d,el){const j=J(S.id),m=ME();if(!j||!m)return;const I=j.id;
 /* ───── drawing ───── */
 function draw(force){const j=J(S.id),m=ME();if(!j||!m)return;
   const head=$('tpHead'),card=$('tpCard');if(!head||!card)return;
-  const keep=$('m-jobd')&&$('m-jobd').querySelector('.md');const st=keep?keep.scrollTop:0;
+  const keep=$('tpScroll');const st=keep?keep.scrollTop:0;
   head.innerHTML=headHtml(j,m);card.innerHTML=cardHtml(j,m);fillIcons(card);
   const q=$('tpDueChips');if(q)dueChipsDraw();
   if(S.ed&&S.ed.k==='who'){wBind();wDraw();}
-  if(keep&&!force)keep.scrollTop=st;
+  if(keep)keep.scrollTop=st;
   S.sig=sigOf(j);}
 const SIGF=['status','to','site','due','dueAt','kind','pri','rep','repDays','needPhoto','check','chk','doneAt','doneBy','cancel','park','top','each','descTr','desc','from','repNext','repStop'];
 function sigOf(j){let s=SIGF.map(k=>JSON.stringify(j[k])).join('|');s+='|'+(j.photos||[]).length;Object.keys(j).forEach(k=>{if(k.startsWith('done_')||k.startsWith('seen_'))s+='|'+k+j[k];});return s;}
@@ -338,18 +372,21 @@ TP.refresh=refresh;
 function quickHtml(j,m){if(m.role!=='worker'||j.status==='done'||!canChat(j,m)||RO())return '';
   return '<div class="tpqa"><span class="tpqal">'+esc(T('Quick answers'))+'</span>'+QA.map((x,i)=>'<button type="button" class="tpchip" data-a="qa" data-i="'+i+'">'+esc(T(x))+'</button>').join('')+'</div>';}
 function open(id,o){const j=J(id),m=ME();if(!j||!m||j.deleted)return false;o=o||{};
-  S.id=id;S.ed=null;S.more=false;S.men=false;S.exp=false;S.txt=false;S.sig='';
+  const again=S.id===id&&live(j);const exp0=S.exp;   // the same task opened again (e.g. after Stop repeating) keeps its card as the person left it
+  S.userScrolled=false;S.id=id;S.ed=null;S.more=false;S.men=false;S.txt=false;S.sig='';S.chatDict=false;
+  S.exp=again?exp0:!!(m&&j.from!==m.id&&!j['seen_'+m.id]&&isMine(j,m));   // short card every time, except a task that is brand new to this person: he sees the details once
   try{markChatRead(j);markSeen([j.id]);}catch(e){}
   jdOpen=j.id;jdSig='';jdReply=null;
   const body=$('jobdBody');
-  const comp=canChat(j,m)?composerHtml(j).replace('placeholder="'+tt('Message')+'"','placeholder="'+esc(T('Message about this task'))+'"'):'';
-  body.innerHTML='<div class="tph" id="tpHead"></div><div class="tpbody"><div id="tpCard"></div><div class="tpnote" id="tpNote">'+esc(T('Only messages about this task'))+'</div><div class="chat tpchat" id="jdChat"></div></div>'
-    +'<div class="tpcmp" id="tpCmp">'+quickHtml(j,m)+comp+'</div>';
+  const comp=canChat(j,m)&&!RO()?barHtml({ctx:j.id,txt:'jdTxt',send:'jdSend',mic:'jdMic',tray:'tpTray',ph:T('Message about this task')}):'';
+  body.innerHTML='<div class="tph" id="tpHead"></div><div class="tpscroll" id="tpScroll"><div class="tpbody"><div id="tpCard"></div><div class="tpnote" id="tpNote">'+esc(T('Only messages about this task'))+'</div><div class="chat tpchat" id="jdChat"></div></div></div>'
+    +'<div class="tpbar" id="tpCmp" data-ctx="'+esc(j.id)+'">'+(comp?quickHtml(j,m)+comp:'')+'</div>';
   const ov=$('m-jobd');ov.classList.add('chatmode');
   draw(true);
   if(o.fromNew){try{lastHid=null;}catch(e){}}
   show('m-jobd');lift(ov);fit();
-  try{chatRefresh(true);}catch(e){console.error(e);}
+  S.jump=true;try{chatRefresh(true);}catch(e){console.error(e);}S.jump=false;
+  setTimeout(()=>{const sc=$('tpScroll');if(sc&&S.id===id&&!S.userScrolled)sc.scrollTop=sc.scrollHeight;},350);
   return true;}
 TP.open=open;
 function lift(ov){let z=0;document.querySelectorAll('.ov:not(.hid)').forEach(o=>{if(o!==ov){const n=parseInt(getComputedStyle(o).zIndex,10)||100;if(n>z)z=n;}});ov.style.zIndex=z?String(z+1):'';}
@@ -358,7 +395,66 @@ function fit(){const vv=window.visualViewport;const r=document.documentElement;c
   if(!vv||!on){r.style.removeProperty('--tpvh');r.style.removeProperty('--tpvt');return;}
   r.style.setProperty('--tpvh',Math.round(vv.height)+'px');r.style.setProperty('--tpvt',Math.round(vv.offsetTop)+'px');}
 if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit);}
-document.addEventListener('focusin',e=>{const t0=e.target;if(!t0||!t0.closest)return;if(t0.closest('.tpcmp')){setTimeout(()=>{fit();const md=t0.closest('.md');if(md)md.scrollTop=md.scrollHeight;},250);}});
+document.addEventListener('focusin',e=>{const t0=e.target;if(!t0||!t0.closest)return;if(t0.closest('.tpbar')){setTimeout(()=>{fit();const sc=$('tpScroll');if(sc&&t0.closest('#m-jobd'))sc.scrollTop=sc.scrollHeight;},250);}});
+
+/* the old chatRefresh scrolls the overlay; on this page the chat lives in #tpScroll: keep the newest message in view
+   (on open, when you were already at the end, or when a message of yours was just added) */
+{const _cr=window.chatRefresh||chatRefresh;
+ const f=function(force){const sc=$('tpScroll'),j=J(jdOpen);const on=sc&&j&&live(j);
+   if(!on)return _cr.apply(this,arguments);
+   const box=$('jdChat');const was=sc.scrollHeight-sc.scrollTop-sc.clientHeight<90;const n0=box?box.children.length:0;
+   const r=_cr.apply(this,arguments);
+   try{const n1=box.children.length;const last=box.querySelector('.cb:last-child');const mineNew=n1>n0&&last&&last.classList.contains('me');
+     if(S.jump||was||mineNew)sc.scrollTop=sc.scrollHeight;}catch(e){}
+   return r;};
+ window.chatRefresh=f;try{chatRefresh=f;}catch(e){}}
+document.addEventListener('scroll',e=>{if(e.target&&e.target.id==='tpScroll'){const sc=e.target;S.userScrolled=sc.scrollHeight-sc.scrollTop-sc.clientHeight>90;}},true);
+
+/* ───── ONE bottom bar: [attach] [rounded input] [round red button = mic when empty, arrow when there is text] — same on New task and on an opened task ───── */
+function barHtml(o){const isNew=o.ctx==='new';const c=esc(o.ctx);
+  const tray=isNew
+    ?['<button type="button" class="tptb" onclick="JF.pick(\'img\');TPB.hide()">'+ico('photo',20)+'<span>'+esc(tt('Photo'))+'</span></button>',
+      '<button type="button" class="tptb" onclick="mVideoPick(\'new\');TPB.hide()">'+ico('video',20)+'<span>'+esc(tt('Video'))+'</span></button>',
+      '<button type="button" class="tptb" onclick="JF.pick(\'pdf\');TPB.hide()">'+ico('pdf',20)+'<span>PDF</span></button>',
+      '<button type="button" class="tptb mrec" onpointerdown="TPB.vn(event,\'new\')">'+ico('mic',20)+'<span>'+esc(T('Voice note'))+'</span></button>']
+    :['<button type="button" class="tptb" onclick="TPB.photo()">'+ico('photo',20)+'<span>'+esc(tt('Photo'))+'</span></button>',
+      '<button type="button" class="tptb" onclick="mVideoPick(\''+c+'\');TPB.hide()">'+ico('video',20)+'<span>'+esc(tt('Video'))+'</span></button>',
+      '<button type="button" class="tptb" onclick="chatFilePick(\''+c+'\');TPB.hide()">'+ico('pdf',20)+'<span>'+esc(T('File'))+' · PDF</span></button>',
+      '<button type="button" class="tptb mrec" onpointerdown="TPB.vn(event,\''+c+'\')">'+ico('mic',20)+'<span>'+esc(T('Voice note'))+'</span></button>'];
+  return (isNew?'':'<div class="mlive" id="mlive_'+c+'" hidden></div><div class="cqbar" id="jdQuote" hidden></div>')
+    +'<div class="tptray" id="'+o.tray+'" hidden>'+tray.join('')+'</div>'
+    +'<div class="tpbrow"><button type="button" class="tpci" aria-label="'+esc(T('Attach'))+'" onclick="TPB.tray(\''+o.tray+'\')">'+ico('clip',22)+'</button>'
+    +'<textarea id="'+o.txt+'" class="tpbta" data-nomic="1" rows="1" placeholder="'+esc(o.ph)+'" oninput="TPB.typing(this)" onkeydown="TPB.key(event)" enterkeyhint="send"></textarea>'
+    +'<button type="button" class="tpsend" id="'+o.send+'" hidden onclick="TPB.send(this)" aria-label="Send">'+ico('up',22)+'</button>'
+    +'<button type="button" class="tpmic" id="'+o.mic+'" onclick="TPB.talk(this)" aria-label="'+esc(T('Talk'))+'">'+ico('mic',22)+'</button></div>';}
+const TPB=window.TPB={};
+const isNewEl=el=>!!(el&&el.closest&&el.closest('#m-job'));
+TPB.typing=function(el){el.style.height='auto';el.style.height=Math.min(120,el.scrollHeight)+'px';let rec_=false;try{rec_=!!recOn;}catch(e){}const has_=!!el.value.trim()&&!rec_;
+  const nw=isNewEl(el);const sd=$(nw?'tpnSend':'jdSend'),mc=$(nw?'tpnMic':'jdMic');if(sd)sd.hidden=!has_;if(mc)mc.hidden=has_;};
+TPB.key=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();TPB.send(e.target);}};
+TPB.send=function(el){if(isNewEl(el)){TPN.send();return;}const j=J(S.id);if(!j)return;try{chatSend(j.id);}catch(e){console.error(e);}TPB.hide();};
+TPB.talk=function(el){if(isNewEl(el)){TPN.talk();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const ta=$('jdTxt');if(!ta)return;
+  if(!SR){try{ta.focus();}catch(e){}return;}                                  // no dictation here: the red button shows the keyboard
+  let on=false;try{on=!!recOn;}catch(e){}
+  if(on){toggleRec();return;}
+  ta.value='';TPB.typing(ta);$('trans').textContent='';S.chatDict=true;try{toggleRec();}catch(e){S.chatDict=false;}TPN.listen();};
+TPB.tray=function(id){const t0=$(id);if(!t0)return;t0.hidden=!t0.hidden;};
+TPB.hide=function(){['tpTray','tpnTray'].forEach(i=>{const t0=$(i);if(t0)t0.hidden=true;});};
+TPB.vn=function(ev,ctx){const t0=ev.currentTarget&&ev.currentTarget.closest('.tptray');if(t0)t0._vn=true;mRecDown(ev,ctx);};
+TPB.photo=function(){let i=$('tpPhIn');if(!i){i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.id='tpPhIn';i.style.display='none';document.body.appendChild(i);}
+  const id=S.id;i.value='';i.onchange=async()=>{const L=[...(i.files||[])].slice(0,6);for(const f of L)await chatFileSend(id,f);};i.click();TPB.hide();};
+setInterval(()=>{try{const t0=$('tpTray');if(t0&&t0._vn&&!recM){t0._vn=false;t0.hidden=true;}}catch(e){}},600);
+/* a picture sent from the bar of THIS page is also the task's photo — the same j.photos entry the old Photo button made (shrunk jpeg, j.photo=true) */
+function taskPhoto(j,f){if(!j||!f||!/^image\//.test(f.type||''))return;if(f.size>CF_MAX_MB*1048576)return;
+  const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const max=900;let w=img.width,h2=img.height;if(w>h2&&w>max){h2=h2*max/w;w=max;}else if(h2>max){w=w*max/h2;h2=max;}
+    const c=document.createElement('canvas');c.width=w;c.height=h2;c.getContext('2d').drawImage(img,0,0,w,h2);
+    const data=c.toDataURL('image/jpeg',0.72);(j.photos=j.photos||[]).push({d:data,by:ME().id,ts:Date.now()});j.photo=true;
+    try{save();}catch(e){j.photos.pop();return;}
+    try{renderJobs();}catch(e){}};img.src=r.result;};r.readAsDataURL(f);}
+{const _cf=window.chatFileSend||chatFileSend;
+ const f=function(jid,file){try{const j=J(jid);if(j&&live(j)&&file&&/^image\//.test(file.type||''))taskPhoto(j,file);}catch(e){console.error(e);}return _cf.apply(this,arguments);};
+ window.chatFileSend=f;try{chatFileSend=f;}catch(e){}}
 
 /* ───── wiring ───── */
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#m-jobd [data-a]');if(!b)return;const a=b.dataset.a;
@@ -378,7 +474,7 @@ setInterval(()=>{try{refresh();fit();}catch(e){}},1200);
 
 /* ═════════ THE NEW TASK PAGE ═════════ */
 const TPN=window.TPN={};
-TPN.typing=function(el){el.style.height='auto';el.style.height=Math.min(120,el.scrollHeight)+'px';let rec_=false;try{rec_=!!recOn;}catch(e){}const has_=!!el.value.trim()&&!rec_;$('tpnSend').hidden=!has_;$('tpnMic').hidden=has_;};
+TPN.typing=function(el){TPB.typing(el);};
 TPN.key=function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();TPN.send();}};
 const sigNew=()=>{try{return [JF.to().join(),$('jSite').value,$('jDue').value,$('jDueAt').value,window._p10kind||'',$('jPri').classList.contains('on'),JF.rep.on].join('|');}catch(e){return '';}};
 TPN.ok=function(on){const dd=$('jDesc');if(dd&&dd.value){dd.style.height='auto';dd.style.height=Math.min(150,Math.max(48,dd.scrollHeight))+'px';}const o=$('tpOk');if(!o)return;o.hidden=!on;if(on){const b=o.querySelector('.tpbulb');if(b){b.classList.remove('once');void b.getBoundingClientRect();b.classList.add('once');}}};
@@ -391,13 +487,14 @@ TPN.talk=function(){const SR=window.SpeechRecognition||window.webkitSpeechRecogn
   if(on){toggleRec();return;}
   ta.value='';TPN.typing(ta);$('trans').textContent='';try{toggleRec();}catch(e){}TPN.listen();};
 let obs=null;
-TPN.listen=function(){const tr=$('trans');if(!tr)return;if(!obs)obs=new MutationObserver(()=>{let on=false;try{on=!!recOn;}catch(e){}if(!on)return;const ta=$('tpnTxt');ta.value=tr.textContent.replace(/^\s+/,'');TPN.typing(ta);});
+TPN.listen=function(){const tr=$('trans');if(!tr)return;if(!obs)obs=new MutationObserver(()=>{let on=false;try{on=!!recOn;}catch(e){}if(!on)return;const ta=$(S.chatDict?'jdTxt':'tpnTxt');if(!ta)return;ta.value=tr.textContent.replace(/^\s+/,'');TPB.typing(ta);});
   obs.disconnect();obs.observe(tr,{childList:true,characterData:true,subtree:true});};
 TPN.dueRow=function(){const row=$('jDueRow');if(row.hidden)JF.dueTog();else row.hidden=true;TPN.rows();};
 TPN.rows=function(){const v=$('tpnDueV');if(!v)return;const at=$('jDueAt').value,q=$('jDue').value;let s='';
   if(at){try{s=new Date(at).toLocaleString(LOC(),{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});}catch(e){s=at;}}else if(q)s=tt(q);
   const h=s?esc(s):'<span class="mut">'+esc(T('No date'))+'</span>';if(v.dataset.h!==h){v.dataset.h=h;v.innerHTML=h;}
   const mic=$('tpnMic');if(mic){let on=false;try{on=!!recOn;}catch(e){}mic.classList.toggle('on',on);}};
+setInterval(()=>{try{const mc=$('jdMic');if(mc){let on=false;try{on=!!recOn&&S.chatDict;}catch(e){}mc.classList.toggle('on',on);}}catch(e){}},400);
 function fixLabels(){const ov=$('m-job');if(!ov||ov.classList.contains('hid'))return;const sl=$('jSiteLab');if(sl&&sl.textContent!==T('Where'))sl.textContent=T('Where');const jt=$('jobTitle');if(jt&&jt.textContent!==tt('New task'))jt.textContent=tt('New task');
   const sb=document.querySelector('#m-job button.btn:not(.sec2)');if(sb&&sb.textContent!==tt('Send task'))sb.textContent=tt('Send task');}
 {const _oj=window.openJob;
@@ -411,23 +508,24 @@ function fixLabels(){const ov=$('m-job');if(!ov||ov.classList.contains('hid'))re
    const ta=$('tpnTxt');if(ta){ta.value='';TPN.typing(ta);}TPN.ok(false);fillIcons($('m-job'));fixLabels();TPN.rows();
    const ov=$('m-job');lift(ov);fit();ov.querySelector('.md').scrollTop=0;
    // the first lines of the card: what to say
-   const d=$('jDesc');if(d){d.placeholder=T('Say it or type it');d.style.height='';}
+   const d=$('jDesc');if(d){d.placeholder=T('Say it or type it');d.style.height='';}const tn=$('tpnTxt');if(tn)tn.placeholder=T('Say it or type it');TPB.hide();
    [...$('jSite').options].forEach(o=>{if(o.value&&o.textContent.indexOf(' — ')>0)o.textContent=o.textContent.split(' — ')[0];});
  }catch(e){console.error('p30 openJob',e);}return r;};
  window.openJob=w;try{openJob=w;}catch(e){}}
 /* what the AI / the offline parser filled: "Understood. Check it and send." with the bulb, never sends */
 {const _run=JF.run;JF.run=function(text,fv){const s0=sigNew();const p=_run.apply(JF,arguments);
    Promise.resolve(p).then(()=>{if(sigNew()!==s0)TPN.ok(true);}).catch(()=>{});return p;};}
-{const _pv=window.parseVoice;if(typeof _pv==='function'){const w=function(text,keep){const s0=sigNew();const r=_pv.apply(this,arguments);try{if(!keep){const ta=$('tpnTxt');if(ta){ta.value='';TPN.typing(ta);}
+{const _pv=window.parseVoice;if(typeof _pv==='function'){const w=function(text,keep){if(S.chatDict){S.chatDict=false;const ta=$('jdTxt');if(ta&&text){ta.value=String(text).trim();TPB.typing(ta);}return;}const s0=sigNew();const r=_pv.apply(this,arguments);try{if(!keep){const ta=$('tpnTxt');if(ta){ta.value='';TPN.typing(ta);}
       setTimeout(()=>{if($('jAi')&&$('jAi').hidden&&sigNew()!==s0)TPN.ok(true);},60);}}catch(e){}return r;};window.parseVoice=w;try{parseVoice=w;}catch(e){}}}
 /* the keyboard instead of the "mic blocked" note */
-{const _mf=window.micFallback;if(typeof _mf==='function'){const w=function(target){if(target==='jDesc'&&$('m-job')&&!$('m-job').classList.contains('hid')){const ta=$('tpnTxt');try{ta.focus();}catch(e){}try{toast(T('Mic not available here — type it, or use the keyboard mic'));}catch(e){}return;}return _mf.apply(this,arguments);};window.micFallback=w;try{micFallback=w;}catch(e){}}}
+{const _mf=window.micFallback;if(typeof _mf==='function'){const w=function(target){if(S.chatDict){S.chatDict=false;const ta=$('jdTxt');try{ta.focus();}catch(e){}try{toast(T('Mic not available here — type it, or use the keyboard mic'));}catch(e){}return;}if(target==='jDesc'&&$('m-job')&&!$('m-job').classList.contains('hid')){const ta=$('tpnTxt');try{ta.focus();}catch(e){}try{toast(T('Mic not available here — type it, or use the keyboard mic'));}catch(e){}return;}return _mf.apply(this,arguments);};window.micFallback=w;try{micFallback=w;}catch(e){}}}
 /* after Send task: the same page turns into that task's page */
 {const _s0=window.saveJob0;if(typeof _s0==='function'){const w=function(){const id0=(D.jobs[0]||{}).id;const r=_s0.apply(this,arguments);try{const nj=D.jobs[0];if(nj&&nj.id!==id0){setTimeout(()=>{try{open(nj.id,{fromNew:true});}catch(e){console.error(e);}},0);}}catch(e){}return r;};window.saveJob0=w;try{saveJob0=w;}catch(e){}}}
 setInterval(()=>{const ov=$('m-job');if(ov&&!ov.classList.contains('hid')){try{TPN.rows();fixLabels();fit();}catch(e){}}},400);
 
 /* ───── init: icons + bulbs in the static markup ───── */
 {const d=$('jDueBtn');if(d)d._jf=1;}
+{const nb=$('tpnCmp');if(nb){nb.className='tpbar tpnbar';nb.innerHTML=barHtml({ctx:'new',txt:'tpnTxt',send:'tpnSend',mic:'tpnMic',tray:'tpnTray',ph:T('Say it or type it')});}}
 fillIcons(document);
 {const ai=$('jAi');if(ai&&!ai._p30){ai._p30=1;}}
 
@@ -439,38 +537,44 @@ html[data-theme=dark] #m-jobd,html[data-theme=dark] #m-job{--tpbg:#000;--tpcard:
 #m-jobd>.md,#m-job>.md{max-width:640px;width:100%;height:100%;max-height:none;margin:0 auto;padding:0!important;border-radius:0;background:var(--tpbg)!important;color:var(--tpink)!important;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-shadow:none;display:flex;flex-direction:column;font-weight:400}
 #m-jobd .mback,#m-job .mback,#m-job .hd,#m-jobd .hd{display:none!important}
 #m-pick,#m-photo,#m-ask,#m-src{z-index:150}
-#jobdBody{display:flex;flex-direction:column;min-height:100%;flex:1}
-.tph{position:sticky;top:0;z-index:6;flex:none;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px 10px;background:var(--tpred);color:#fff}
+#m-jobd>.md{overflow:hidden}
+#jobdBody{display:flex;flex-direction:column;height:100%;min-height:0;flex:1}
+.tpscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.tph{flex:none;z-index:6;display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px 14px 10px;background:var(--tpred);color:#fff}
 .tph .tpback{border:0;background:none;color:#fff;font-size:28px;line-height:1;padding:0 4px 3px 4px;min-width:30px;min-height:38px;cursor:pointer;font-family:inherit}
-.tph h1{margin:0;font-size:17px;font-weight:600;color:#fff;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tpht{flex:1;min-width:0}.tps{font-size:12px;font-weight:400;color:#ffe3e0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.tph h1{margin:0;font-size:18px;font-weight:600;color:#fff;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpht{flex:1;min-width:0}.tps{font-size:13px;font-weight:400;color:#ffe3e0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
 .tph .tpbl,.tpbl{display:inline-flex;flex:none}
-.tpbody{padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px;flex:1;min-width:0}
-.tpcard{width:100%;box-sizing:border-box;background:var(--tpcard);border:1.5px solid var(--tpbord);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;color:var(--tpink)}
-.tpcard.sum{cursor:pointer;gap:4px}.tpsumv{font-size:13px;color:var(--tpmut)}
+.tpbody{padding:8px 10px 8px;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:100%;box-sizing:border-box}
+.tpcard{width:100%;box-sizing:border-box;background:var(--tpcard);border:1.5px solid var(--tpbord);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px;color:var(--tpink);flex:none}
+.tpcard.tpc{cursor:pointer}.tpt1{display:flex;align-items:flex-start;gap:6px}.tpt1 .tptext{flex:1;min-width:0}
+.tpchev{flex:none;border:0;background:none;color:var(--tpmut);width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer;margin:-4px -6px -4px 0}.tpchev svg{transform:rotate(90deg);transition:transform .15s}.tpchev.up svg{transform:rotate(-90deg)}.tpstat .tpchev{margin:-6px -6px -6px 0}
+.tpgl{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-size:12.5px;color:var(--tpmut);line-height:1.35}.tpg1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tpt{font-size:11.5px;color:var(--tpmut);border:1px solid var(--tpline);border-radius:999px;padding:1px 7px;white-space:nowrap}.tpt.hot{color:var(--tpredt);border-color:var(--tpredt);font-weight:600}
+.tpcard.sum{cursor:pointer;gap:2px}.tpsumv{font-size:13px;color:var(--tpmut)}
 .tpstat{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--tpredt);font-weight:400}.tpstat .tpk{flex:1;min-width:0}.tpstat .tpsv{color:var(--tpmut);text-align:right}
 .tpi{flex:none;color:var(--tpmut)}
-.tptext{font-size:15px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}.tptext.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tptext.tpname{font-size:17px;font-weight:600;line-height:1.3}.tptext.tpname .tporig{font-weight:400}.tporig{font-size:12.5px;color:var(--tpmut);margin-top:4px}
+.tptext{font-size:14.5px;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}.tptext.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.tptext.tpname{font-size:15.5px;font-weight:600;line-height:1.3}.tptext.tpname.c2{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}.tptext.tpname .tporig{font-weight:400}.tporig{font-size:12.5px;color:var(--tpmut);margin-top:4px}
 .tpstat .tplink{font-size:12px}
-#m-jobd .tpbtn{white-space:nowrap;padding-left:8px;padding-right:8px}#m-jobd #jdTxt,#m-job #tpnTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#m-jobd #jdTxt::placeholder,#m-job #tpnTxt::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#m-jobd .tpbtn{white-space:nowrap;padding-left:8px;padding-right:8px}
 .tplink{border:0;background:none;color:var(--tpmut);font:inherit;font-size:13px;padding:2px 0;text-align:left;cursor:pointer;display:inline-flex;gap:6px;align-items:center;align-self:flex-start}.tplink.more{padding:4px 0}
 .tpph{display:flex;gap:6px;overflow-x:auto;padding:2px 0}.tpph img{width:64px;height:64px;object-fit:cover;border-radius:10px;flex:none;border:1px solid var(--tpline)}
 .tpfile{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--tpline);background:none;color:var(--tpink);border-radius:10px;padding:0 10px;height:64px;font:inherit;font-size:12px;flex:none;max-width:150px}.tpfile b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tprows{display:flex;flex-direction:column}
-.tprow{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:9px 0;border:0;border-bottom:1px solid var(--tpline);background:none;color:var(--tpink);font:inherit;text-align:left;cursor:default}
+.tprow{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;padding:6px 0;min-height:36px;border:0;border-bottom:1px solid var(--tpline);background:none;color:var(--tpink);font:inherit;text-align:left;cursor:default}
 .tprow.ed{cursor:pointer}.tprows>.tprow:last-child{border-bottom:0}
 .tprow .l{font-size:12px;color:var(--tpmut);width:70px;flex:none;white-space:nowrap}.tprow .v{font-size:14px;flex:1;min-width:0;overflow-wrap:anywhere}.mut{color:var(--tpmut)}
 .tpmen{display:flex;flex-direction:column;padding:4px 0 6px 78px;border-bottom:1px solid var(--tpline)}.tpm{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:3px 0}.tpm b{font-weight:400;flex:1}.tpm .mut{font-size:12px}
 .tpm .dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--tpmut);flex:none;box-sizing:border-box}.tpm .dot.on{background:var(--tpred);border-color:var(--tpred)}
-.tptg{display:flex;flex-wrap:wrap;gap:0 11px}.tptg button,.tptg .on{border:0;background:none;color:var(--tpmut);font:inherit;font-size:12.5px;display:inline-flex;gap:5px;align-items:center;padding:6px 0;cursor:pointer}.tptg button.on,.tptg span.on{color:var(--tpredt);font-weight:600}.tptg .tpi{color:inherit}
+.tptg{display:flex;flex-wrap:wrap;gap:0 11px}.tptg button,.tptg .on{border:0;background:none;color:var(--tpmut);font:inherit;font-size:12.5px;display:inline-flex;gap:5px;align-items:center;padding:4px 0;cursor:pointer}.tptg button.on,.tptg span.on{color:var(--tpredt);font-weight:600}.tptg .tpi{color:inherit}
 .p29rep{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--tpmut)}.p29rep button{border:0;background:none;color:var(--tpmut);text-decoration:underline;font:inherit;font-size:12.5px;padding:2px 4px;cursor:pointer}
-.tpbtns{display:flex;gap:6px;flex-wrap:wrap}
-.tpbtn{font:inherit;font-size:13px;font-weight:600;padding:9px 12px;border-radius:10px;display:inline-flex;gap:6px;align-items:center;justify-content:center;flex:1;min-width:0;background:none;color:var(--tpink);border:1px solid var(--tpline);cursor:pointer;min-height:40px}
+.tpbtns{display:flex;gap:6px;flex-wrap:wrap}.tpbtns:empty{display:none}
+.tpbtn{font:inherit;font-size:13px;font-weight:600;padding:5px 10px;border-radius:9px;display:inline-flex;gap:6px;align-items:center;justify-content:center;flex:1;min-width:0;background:none;color:var(--tpink);border:1px solid var(--tpline);cursor:pointer;min-height:34px}
 .tpbtn .tpi{color:var(--tpmut)}.tpbtn.p{background:var(--tpred);color:#fff;border-color:var(--tpred)}.tpbtn.p .tpi{color:#fff}.tpbtn.sm{flex:none;padding:6px 10px;min-height:0}
 .tpmore{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--tpline);padding-top:4px}.tpl2{border:0;background:none;color:var(--tpink);font:inherit;font-size:13.5px;display:flex;gap:8px;align-items:center;padding:8px 0;text-align:left;cursor:pointer}.tpl2.red{color:var(--tpredt)}.tpl2 .bs{margin:0}.tpjt .bs{margin:0 6px 6px 0}
 .tporr{display:flex;align-items:center;gap:8px;border:1px solid var(--tpline);background:none;border-radius:10px;padding:9px 10px;color:var(--tpink);font:inherit;font-size:13px;cursor:pointer}.tporr b{font-weight:600;color:var(--tpredt)}.tporr svg{display:none}
 .tpnote2{display:flex;align-items:center;gap:8px;background:var(--tpbg);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--tpink)}.tpnote2 span{flex:1}
-.tped{border:1px solid var(--tpline);border-radius:12px;padding:10px;margin:6px 0;display:flex;flex-direction:column;gap:8px;background:var(--tpbg)}
+.tped{border:1px solid var(--tpline);border-radius:12px;padding:10px;margin:4px 0;display:flex;flex-direction:column;gap:8px;background:var(--tpbg)}
 .tpedh{display:flex;gap:8px;align-items:center}.tpedh .l{font-size:12px;color:var(--tpmut)}
 .tpedb{display:flex;gap:6px;flex-wrap:wrap}.tpedb .tpbtn{flex:1}
 .tpch{display:flex;flex-wrap:wrap;gap:6px}
@@ -489,23 +593,30 @@ html[data-theme=dark] .tped input[type=datetime-local]{color-scheme:dark}
 .jmr{margin:7px 0 0 2px;padding:0 0 0 10px;border-left:1px solid var(--tpline)}.jml{font-size:11.5px;color:var(--tpmut);margin:2px 0 5px}
 .jmc{font:inherit;font-size:13px;line-height:1.2;padding:6px 10px;border-radius:999px;border:1px solid var(--tpline);background:none;color:var(--tpmut);margin:0;text-decoration:line-through;cursor:pointer}.jmc.dis{opacity:.5;text-decoration:none;cursor:default}.jmc.on{background:var(--tpsoft);border-color:var(--tpredt);color:var(--tpredt);text-decoration:none;font-weight:600}
 .jwd{display:flex;gap:4px}.jwd button{width:32px;height:32px;padding:0;border-radius:50%;border:1px solid var(--tpline);background:none;color:var(--tpink);font:inherit;font-size:12px;cursor:pointer}.jwd button.on{background:var(--tpsoft);border-color:var(--tpredt);color:var(--tpredt);font-weight:600}
-.tpnote{font-size:12px;color:var(--tpmut);text-align:center}
-#m-jobd .chat{background:none;padding:0;margin:0;gap:6px;border-radius:0;min-height:0;flex:1}
-#m-jobd .cb .cbx{border-radius:16px 16px 16px 4px;background:var(--tpcard);color:var(--tpink);border:1px solid var(--tpline);box-shadow:none;max-width:78%;padding:9px 12px 6px;font-size:14px;line-height:1.35}
+.tpnote{font-size:11.5px;color:var(--tpmut);text-align:center;line-height:1.2}
+#m-jobd .chat{background:none;padding:0 0 6px;margin:0;gap:4px;border-radius:0;min-height:0;flex:1;display:flex;flex-direction:column;justify-content:flex-end}
+#m-jobd .cb .cbx{border-radius:16px 16px 16px 4px;background:var(--tpcard);color:var(--tpink);border:1px solid var(--tpline);box-shadow:none;max-width:82%;padding:6px 10px 4px;font-size:14px;line-height:1.3}
 #m-jobd .cb.me .cbx{background:var(--tpred);color:#fff;border-color:var(--tpred);border-radius:16px 16px 4px 16px}
 #m-jobd .cwho{color:var(--tpmut);font-weight:600;font-size:11px}#m-jobd .cmeta{color:var(--tpmut);font-size:11px}#m-jobd .cb.me .cmeta{color:#ffe3e0}#m-jobd .cb.me .tick svg{stroke:#fff}
 #m-jobd .cb.me .cq{background:rgba(255,255,255,.18);color:#fff}
-.tpev{align-self:center;max-width:92%;text-align:center;font-size:12px;color:var(--tpmut);padding:2px 8px}
-.tpqa{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 0 8px}.tpqal{font-size:12px;color:var(--tpmut);width:100%}
-.tpcmp{position:sticky;bottom:0;z-index:5;flex:none;background:var(--tpbg);padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--tpline)}
-.tpcmp .cmp{position:static;margin:0;padding:0;background:none;border:0}
-.tpcmp .crow{border:1px solid var(--tpline);background:var(--tpcard);border-radius:24px;padding:4px 4px 4px 6px;align-items:center;gap:2px}
-.tpcmp .crow textarea{border:0!important;background:none!important;min-height:36px;padding:8px 6px!important;color:var(--tpink)!important;box-shadow:none!important}
-.tpcmp .cvid{color:var(--tpmut);width:34px;height:34px;margin:0}.tpcmp .crow .cclip{margin-right:0}
-.tpcmp .csend{background:var(--tpred)!important;color:#fff;width:40px!important;height:40px!important}.tpcmp .cmic{background:none!important;color:var(--tpmut);width:40px!important;height:40px!important}.tpcmp .cmic.on{background:var(--tpred)!important;color:#fff}
-.tpcmp .cqbar{margin-bottom:6px}
+.tpev{align-self:center;max-width:92%;text-align:center;font-size:11.5px;color:var(--tpmut);padding:1px 8px}
+.tpqa{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 0 6px}.tpqal{font-size:11.5px;color:var(--tpmut);width:100%}
+/* ONE bottom bar (New task and an opened task): no box behind the pill — the bar is the page colour */
+.tpbar{flex:none;z-index:5;background:var(--tpbg);padding:6px 10px calc(8px + env(safe-area-inset-bottom));border:0;box-shadow:none;position:relative}
+.tpbar:empty{display:none}#m-job .tpbar{position:sticky;bottom:0}
+.tpbar .mlive{margin:0 0 6px}.tpbar .cqbar{margin:0 0 6px}
+.tpbrow{display:flex;align-items:flex-end;gap:6px}
+.tpbar .tpci{flex:none;width:40px;height:44px;border:0;background:none;color:var(--tpmut);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;-webkit-appearance:none;appearance:none;box-shadow:none}
+.tpbar .tpbta{flex:1;min-width:0;height:44px;min-height:44px;max-height:120px;resize:none;border-radius:22px;border:1px solid var(--tpline);background:var(--tpcard);color:var(--tpink);padding:11px 14px;font:inherit;font-size:16px;line-height:1.25;margin:0;box-sizing:border-box;outline:0;box-shadow:none;-webkit-appearance:none;appearance:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpbar .tpbta:focus{white-space:pre-wrap;overflow-y:auto;text-overflow:clip}
+.tpbar .tpbta::placeholder{color:var(--tpmut);opacity:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tpbar .tpmic,.tpbar .tpsend{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--tpred);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(217,47,35,.35);-webkit-appearance:none;appearance:none}
+.tpbar .tpmic .tpi,.tpbar .tpsend .tpi{color:#fff}.tpbar [hidden]{display:none!important}
+.tpbar .tpmic.on{animation:tprec 1.1s ease-in-out infinite}
+.tptray{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 8px}
+.tptb{font:inherit;font-size:13px;display:inline-flex;gap:6px;align-items:center;border:1px solid var(--tpline);background:var(--tpcard);color:var(--tpink);border-radius:999px;padding:6px 12px;min-height:34px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}.tptb .tpi{color:var(--tpmut)}.tptb.mrec{touch-action:none}.tptb.mrec.on{color:var(--tpredt);border-color:var(--tpredt)}
 /* the New task page */
-#m-job .tpbody{padding-bottom:12px}
+#m-job .tpbody{padding-bottom:12px;flex:1 0 auto}
 #m-job .jtx{position:relative}
 #m-job #jDesc{display:block;width:100%;box-sizing:border-box;height:48px;min-height:48px!important;max-height:150px;overflow-y:auto;margin:0;padding:4px 0;font:inherit;font-size:15px;line-height:1.4;border:0!important;border-radius:0!important;background:transparent!important;color:var(--tpink);resize:none;outline:0;box-shadow:none!important}
 #m-job .jai,#m-job .tpok{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--tpredt);padding:0}#m-job .jai[hidden],#m-job .tpok[hidden]{display:none}
@@ -551,15 +662,8 @@ html[data-theme=dark] .tped input[type=datetime-local]{color-scheme:dark}
 #m-job .btn.jgo{display:block;width:100%;height:46px;margin:0;padding:0;border-radius:12px;font-size:15px;font-weight:600;background:var(--tpred);color:#fff;border:0}
 #m-job .jc.jfill>span::after,#m-job .jwc.jfill::after{content:'';display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--tpredt);margin-left:6px;animation:jdot 5s forwards}
 #m-job #jSite.jfill,#m-job #jDesc.jfill,#m-job #jDueRow.jfill,#m-job #jRepRow.jfill{animation:jul 5s forwards}
-.tpcmp.tpncmp .tprow2,#tpnCmp .tprow2{display:flex;align-items:flex-end;gap:6px}
-#tpnCmp{border-top:1px solid var(--tpline)}
-#tpnCmp .tpci{flex:none;width:42px;height:42px;border:0;background:none;color:var(--tpmut);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-#tpnCmp textarea{flex:1;min-width:0;min-height:44px;max-height:120px;resize:none;border-radius:22px;border:1px solid var(--tpline);background:var(--tpcard);color:var(--tpink);padding:11px 14px;font:inherit;font-size:16px;line-height:1.25;margin:0;box-sizing:border-box;outline:0}
-#tpnCmp .tpmic,#tpnCmp .tpsend{flex:none;width:46px;height:46px;border-radius:50%;border:0;background:var(--tpred);color:#fff;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(217,47,35,.35)}
-#tpnCmp .tpmic .tpi,#tpnCmp .tpsend .tpi{color:#fff}#tpnCmp [hidden]{display:none!important}
-#tpnCmp .tpmic.on{animation:tprec 1.1s ease-in-out infinite}
 @keyframes tprec{0%,100%{box-shadow:0 0 0 0 rgba(217,47,35,.55)}50%{box-shadow:0 0 0 10px rgba(217,47,35,0)}}
-body.exro #m-jobd .tpbtns,body.exro #m-jobd .tptg button,body.exro #m-jobd .tpcmp,body.exro #m-jobd .tpmore,body.exro #m-jobd .tplink.more{display:none!important}
+body.exro #m-jobd .tpbtns,body.exro #m-jobd .tptg button,body.exro #m-jobd .tpbar,body.exro #m-jobd .tpmore,body.exro #m-jobd .tplink.more{display:none!important}
 /* the logo bulb glows softly (CSS only) */
 @keyframes jul{0%,80%{box-shadow:0 1.5px 0 var(--tpredt,#d92f23)}100%{box-shadow:0 1.5px 0 transparent}}@keyframes jdot{0%,80%{opacity:1}100%{opacity:0}}
 @keyframes tplit{0%,100%{filter:drop-shadow(0 0 0 rgba(255,196,84,0))}50%{filter:drop-shadow(0 0 4px rgba(255,208,120,.95)) drop-shadow(0 0 12px rgba(255,160,70,.55))}}
@@ -567,7 +671,7 @@ body.exro #m-jobd .tpbtns,body.exro #m-jobd .tptg button,body.exro #m-jobd .tpcm
 @keyframes tponce{0%{filter:drop-shadow(0 0 0 rgba(255,196,84,0))}35%{filter:drop-shadow(0 0 5px rgba(255,208,120,1)) drop-shadow(0 0 12px rgba(255,160,70,.7))}100%{filter:drop-shadow(0 0 0 rgba(255,196,84,0))}}
 .tpbulb.lit{animation:tplit 2.6s ease-in-out infinite}.tpbulb .tpg{animation:tpglass 2.6s ease-in-out infinite}
 .tpbulb.line.lit{animation:none}.tpbulb.line.once{animation:tponce 1.8s ease-out 1}
-@media (prefers-reduced-motion:reduce){.tpbulb,.tpbulb *{animation:none!important}#tpnCmp .tpmic.on{animation:none}}
+@media (prefers-reduced-motion:reduce){.tpbulb,.tpbulb *{animation:none!important}.tpbar .tpmic.on{animation:none}}
 `;
 document.head.appendChild(st);
 })();
