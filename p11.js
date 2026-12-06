@@ -17,6 +17,8 @@ const E=s=>{try{return esc(String(s==null?'':s))}catch(e){return String(s==null?
 const J=s=>{try{return jsq(String(s))}catch(e){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}};
 const isMen=m=>!!m&&m.role==='office'&&m.title==='Material';
 const ON=m=>{m=m||M();try{return !!m&&!isMen(m)&&seesMat(m);}catch(e){return false}};
+/* 12/6 Baruch: Menachem keeps his own Material page, but makes his own requests with the same new form as everyone */
+const FORM=m=>{m=m||M();try{return ON(m)||(isMen(m)&&canRequestMat(m));}catch(e){return false}};
 const num=v=>{try{return mcNum(v)}catch(e){const n=+v;return isNaN(n)?null:n}};
 const fmt=n=>{try{return mcFmt(n)}catch(e){return String(n)}};
 const unitL=u=>{try{return mcUnitL(u)}catch(e){return u||'pc'}};
@@ -213,7 +215,8 @@ function whoName(id){const m=M();if(m&&id===m.id)return L('You');try{return name
 function reqCard(r){const its=(()=>{try{return liItems(r)}catch(e){return []}})();const p=pillOf(r);const h=hintOf(r);
   return '<button class="p11card p11rq" onclick="P11.track(\''+J(r.id)+'\')"><div class="p11rt"><b>'+E(sName(r.site)||r.addr||L('No job picked'))+'</b><span class="p11pill '+p[1]+'">'+E(L(p[0]))+'</span></div>'
    +'<div class="p11meta">'+its.length+' '+E(L(its.length===1?'item':'items'))+' · '+E(whoName(r.from))+' · '+E((()=>{try{return when(r.ts)}catch(e){return ''}})())+'</div>'+prog(stepIx(r))+'<div class="p11hint">'+h[0]+'<span>'+h[1]+'</span></div></button>';}
-function home(){const m=M();const pg=$('pg-mat');if(!pg)return;pg.classList.add('p11on','p11');let el=$('p11home');if(!el){el=document.createElement('div');el.id='p11home';pg.appendChild(el);}
+function home(){const m=M();const pg=$('pg-mat');if(!pg)return;if(!ON(m)){try{renderMat();}catch(e){}return;}   /* Menachem: back to his own page */
+  pg.classList.add('p11on','p11');let el=$('p11home');if(!el){el=document.createElement('div');el.id='p11home';pg.appendChild(el);}
   esLoad();const L0=mineList(m);const op=L0.filter(r=>!isDone(r)),dn=L0.filter(isDone);const list=(tabA==='open'?op:dn).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
   let h='<div class="p11seg"><button class="'+(tabA==='open'?'on':'')+'" onclick="P11.tab(\'open\')">'+E(L('Open'))+' · '+op.length+'</button><button class="'+(tabA==='done'?'on':'')+'" onclick="P11.tab(\'done\')">'+E(L('Done'))+'</button></div>';
   if(canHandleMat(m))h+='<div class="p11seg p11seg2"><button class="'+(whoA==='mine'?'on':'')+'" onclick="P11.who(\'mine\')">'+E(L('Mine'))+'</button><button class="'+(whoA==='all'?'on':'')+'" onclick="P11.who(\'all\')">'+E(L('Everyone'))+'</button></div>';
@@ -429,7 +432,7 @@ P11.send=function(){const m=M();if(!m)return;if(!cartN()&&!PHOTOS.length){toast(
     D.mats.unshift(r);const n=liItems(r).length;const where=sName(JOB.site)||JOB.addr;const wl=WHEN,sl=SRC;
     try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
     save();clearCart();bq='';closeAll();tabA='open';home();try{renderMat();}catch(e){}
-    toast('📦 '+L('Sent to Menachem')+' — '+n+' '+L('items'),'green');}catch(e){if(b)b.disabled=false;toast('⚠ '+(e&&e.message||e));}};
+    toast('📦 '+(isMen(m)?L('Request saved'):L('Sent to Menachem'))+' — '+n+' '+L('items'),'green');}catch(e){if(b)b.disabled=false;toast('⚠ '+(e&&e.message||e));}};
 
 /* ---------- Garage stock (Baruch 10/30): see what's on the shelves; Took / Put back keep the count; office fixes the count ---------- */
 function gq(s){const n=+((s&&s.qty)||0);return n>0?n:0;}
@@ -523,9 +526,9 @@ P11.mSend=function(){const r=(D.mats||[]).find(x=>x.id===missSel.id);if(!r)retur
 /* ---------- hooks into the app ---------- */
 function hook(){
   if(typeof renderMat==='function'&&!renderMat.__p11){const _rm=renderMat;const f=function(){if(ON()){try{home();}catch(e){console.warn('p11 home',e);}return;}const pg=$('pg-mat');if(pg)pg.classList.remove('p11on');return _rm.apply(this,arguments);};f.__p11=1;renderMat=f;window.renderMat=f;}
-  if(typeof openMat==='function'&&!openMat.__p11){const _om=openMat;const f=function(){if(ON()){if(Date.now()-rAt<400)return;/* the Material tab no longer jumps into the form */P11.newReq();return;}return _om.apply(this,arguments);};f.__p11=1;openMat=f;window.openMat=f;}
+  if(typeof openMat==='function'&&!openMat.__p11){const _om=openMat;const f=function(){if(FORM()){if(ON()&&Date.now()-rAt<400)return;/* the Material tab no longer jumps into the form */P11.newReq();return;}return _om.apply(this,arguments);};f.__p11=1;openMat=f;window.openMat=f;}
   if(typeof openList==='function'&&!openList.__p11){_openList=openList;const f=function(coll,id){if(coll==='mats'&&ON()){const r=(D.mats||[]).find(x=>x.id===id);const m=M();let prep=false;try{prep=mcPrep(r,m);}catch(e){}if(r&&!(prep&&r.from!==m.id)){P11.track(id);return;}}return _openList.apply(this,arguments);};f.__p11=1;openList=f;window.openList=f;}
-  if(window.P2&&P2.newMat&&!P2.newMat.__p11){const _nm=P2.newMat;P2.newMat=function(items,site){if(!ON())return _nm.apply(this,arguments);try{closeSheet();}catch(e){}if(site)JOB={site,addr:'',sub:''};if(items){FOUND=[];SPOKEN=String(items).replace(/\n/g,', ');eMode='say';P11.newReq();drawE(true);P11.readText(SPOKEN);return;}P11.newReq();};P2.newMat.__p11=1;}
+  if(window.P2&&P2.newMat&&!P2.newMat.__p11){const _nm=P2.newMat;P2.newMat=function(items,site){if(!FORM())return _nm.apply(this,arguments);try{closeSheet();}catch(e){}if(site)JOB={site,addr:'',sub:''};if(items){FOUND=[];SPOKEN=String(items).replace(/\n/g,', ');eMode='say';P11.newReq();drawE(true);P11.readText(SPOKEN);return;}P11.newReq();};P2.newMat.__p11=1;}
   /* Menachem's checklist shows the note, "all here" and "missing" from the new screens */
   if(typeof liDraw==='function'&&!liDraw.__p11){const _ld=liDraw;const f=function(){const out=_ld.apply(this,arguments);try{if(liCur&&liCur.coll==='mats'){const r=(D.mats||[]).find(x=>x.id===liCur.id);const box=$('liBox');if(r&&box&&(r.note||r.got||r.miss)){const d=document.createElement('div');d.className='p11 p11inj';
       d.innerHTML=(r.note?'<div class="p11note">'+I('note',16)+'<span><b>'+E(tt('Note'))+':</b> '+E(r.note)+'</span></div>':'')+(r.miss&&!r.got?'<div class="p11card p11bad">'+I('alert',18)+'<div class="p11w"><b>'+E(L('Missing at the job'))+' — '+E(nameOf(r.miss.by))+'</b><small>'+E((r.miss.items||[]).map(k=>r[k]&&r[k].t).filter(Boolean).join(', ')+(r.miss.note?' — '+r.miss.note:''))+'</small></div></div>':'')+(r.got?'<div class="p11note p11okn">'+I('chk',16,2.4)+'<span>'+E(L('Arrived — all here'))+' — '+E(nameOf(r.got.by))+'</span></div>':'');
