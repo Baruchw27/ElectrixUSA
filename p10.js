@@ -173,12 +173,11 @@ P10.bad=id=>{const j=(D.jobs||[]).find(x=>x.id===id);const m=M();if(!j||!m)retur
     save();render();toast('↩ '+tt('Sent back'),'green');});};
 
 /* ── new task: the 3 new options ── */
-const OPTS=[['needPhoto','📷 Photo needed'],['check','✅ I check it when done'],['each','👥 Each one ticks his part']];
+const OPTS=[['needPhoto','Photo needed'],['check','I check it when done'],['each','Each one ticks his part']];
 if(typeof window.openJob==='function'){const _oj=window.openJob;window.openJob=function(){const r=_oj.apply(this,arguments);try{
-    let box=$('p10opts');if(!box){const pri=$('jPri');const tog=pri&&pri.closest('.tog');if(tog){box=document.createElement('div');box.id='p10opts';box.className='p10opt';tog.parentNode.insertBefore(box,tog.nextSibling);}}
-    if(box)box.innerHTML=OPTS.map(([k,l])=>'<button type="button" data-k="'+k+'" onclick="this.classList.toggle(\'on\')">'+esc(tt(l))+'</button>').join('');
-    let tb=$('p10newtype');if(tb)tb.remove();window._p10kind='';window._p10kindHand=false;
-    if(officeList(M())&&box){tb=document.createElement('div');tb.id='p10newtype';tb.innerHTML='<label>'+esc(tt('Type'))+'</label>'+typeChips('', 'P10.pickNew');box.parentNode.insertBefore(tb,box.nextSibling);
+    const box=$('p10opts');if(box){box.className='p10opt';box.innerHTML=OPTS.map(([k,l])=>'<button type="button" data-k="'+k+'"'+(k==='each'?' hidden':'')+' onclick="this.classList.toggle(\'on\')">'+esc(tt(l))+'</button>').join('');}
+    const tb=$('p10newtype');window._p10kind='';window._p10kindHand=false;
+    if(tb){tb.innerHTML=typeChips('', 'P10.pickNew');
       const ds=$('jDesc');const upd=()=>{if(window._p10kindHand)return;const g=guessType(ds.value);window._p10kind=g==='other'?'':g;tb.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===window._p10kind));};
       if(ds&&!ds._p10t){ds._p10t=1;ds.addEventListener('input',upd);}upd();}}catch(e){}return r;};try{openJob=window.openJob;}catch(x){}}
 if(typeof window.saveJob==='function'){const _sj=window.saveJob;window.saveJob=function(){const before=(D.jobs[0]||{}).id;const on={};document.querySelectorAll('#p10opts button.on').forEach(b=>on[b.dataset.k]=true);

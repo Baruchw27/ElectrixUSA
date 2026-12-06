@@ -60,11 +60,12 @@ Deno.serve(async (req) => {
   let key = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
   if (!key) { const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!); const { data } = await adm.from("server_config").select("v").eq("k", "anthropic_key").maybeSingle(); key = data?.v ?? ""; }
   if (!key) return new Response(JSON.stringify({ error: "AI is not switched on yet" }), { status: 503, headers: cors });
-  const body = await req.json();
-  if (body?.action === "task") {   // fill the New task form from one sentence
-    const res = await taskAction(body, key); return new Response(JSON.stringify(res.body), { status: res.status, headers: { ...cors, "Content-Type": "application/json" } });
+  let reqBody: any; try { reqBody = await req.json(); } catch { return new Response(JSON.stringify({ error: "bad request" }), { status: 400, headers: cors }); }
+  if (reqBody?.action === "task") {   // fill the New task form from one sentence
+    const res = await taskAction(reqBody, key); return new Response(JSON.stringify(res.body), { status: res.status, headers: { ...cors, "Content-Type": "application/json" } });
   }
-  const { messages, images, system, tier } = body;
+  const { messages, images, system, tier } = reqBody ?? {};
+  if (!Array.isArray(messages) || !messages.length) return new Response(JSON.stringify({ error: "bad request" }), { status: 400, headers: cors });
   const content: unknown[] = [];
   for (const im of images ?? []) content.push({ type: "image", source: { type: "base64", media_type: im.type, data: im.data } });
   const last = messages[messages.length - 1];

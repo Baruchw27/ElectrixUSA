@@ -324,9 +324,7 @@ P14.outAsk=()=>{const ppl=(D.emps||[]).filter(e=>!e.inactive&&e.role!=='worker'|
 const RCH=(cur,fn)=>'<div class="p14seg">'+[['','Never'],['d','Every day'],['w','Every week'],['m','Every month']].map(([k,l])=>'<button type="button" data-v="'+k+'" class="'+(cur===k?'on':'')+'" onclick="'+fn+'(\''+k+'\',this)">'+esc(tt(l))+'</button>').join('')+'</div>';
 P14.pickRep=(v,btn)=>{window._p14rep=v;try{btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));}catch(e){}};
 const onList=()=>{try{return window.P10_officeList&&window.P10_officeList(M());}catch(e){return false;}};
-if(typeof window.openJob==='function'){const _oj=window.openJob;window.openJob=function(){const r=_oj.apply(this,arguments);try{
-    let b=$('p14newrep');if(b)b.remove();window._p14rep='';
-    if(onList()){const after=$('p10newtype')||$('p10opts');if(after){b=document.createElement('div');b.id='p14newrep';b.innerHTML='<label>'+esc(tt('Repeat'))+'</label>'+RCH('','P14.pickRep');after.parentNode.insertBefore(b,after.nextSibling);}}}catch(e){}return r;};try{openJob=window.openJob;}catch(x){}}
+// (the Repeat choice now lives in the New task form itself — p29)
 if(typeof window.saveJob==='function'){const _sj=window.saveJob;window.saveJob=function(){const before=(D.jobs[0]||{}).id;const rep=window._p14rep||'';const r=_sj.apply(this,arguments);
   try{const j=D.jobs[0];if(j&&j.id!==before){let ch=false;
       if(REP[rep]){j.rep=rep;if(!j.dueDate)j.dueDate=today();ch=true;}
