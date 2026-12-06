@@ -255,7 +255,7 @@ JF.payload=function(text){const me0=ME();let tg=assignTargets();const crewIds=ne
   crewsAll().filter(c=>JF.tmap[c.id]).forEach(c=>menOf(c).forEach(e=>{if(!ppl.some(p=>p.id===e.id))ppl.push({id:e.id,name:e.name,nicknames:nick(e.name)});}));
   const crews=crewsAll().filter(c=>JF.tmap[c.id]).map(c=>({id:c.id,name:c.name,men:menOf(c).map(e=>e.id)}));
   const openBy={};(D.jobs||[]).forEach(j=>{if(j.site&&j.status!=='done')openBy[j.site]=(openBy[j.site]||0)+1;});
-  const sites=liveSites().filter(s=>!['done','lost'].includes(s.stage||'active')).sort((a,b)=>(openBy[b.id]||0)-(openBy[a.id]||0)).slice(0,600).map(s=>({id:s.id,addr:String(s.name||'').split(',')[0].trim().slice(0,40)}));
+  /* 12/6: finished jobs go to the AI too (billing, service calls and add-ons are on finished jobs) — open jobs first */const sites=liveSites().filter(s=>(s.stage||'active')!=='lost').sort((a,b)=>((a.stage==='done')-(b.stage==='done'))||((openBy[b.id]||0)-(openBy[a.id]||0))).slice(0,600).map(s=>({id:s.id,addr:String(s.name||'').split(',')[0].trim().slice(0,40)}));
   const n=NYFMT();
   return {action:'task',me:me0.id,text:String(text).slice(0,1200),today:n.today,weekday:n.weekday,tz:'America/New_York',people:ppl,crews,sites,types:TYPE_IDS.map(id=>({id}))};};
 async function aiCall(payload,ms){const C=window.EX_CFG||{};const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
