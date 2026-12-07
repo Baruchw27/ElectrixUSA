@@ -159,6 +159,8 @@ window.EX_jobPhase=jobPhase;window.EX_workHours=workHours;
 // Baruch 11/22: a man's own day — his real hours (booked start → go-home time) and the jobs still to come today
 // Baruch 12/2: the man's Home card follows the same ONE list as his Schedule page (crew jobs + his own, in the order he does them)
 const dayL=(m,k)=>{try{if(window.P23&&P23.dayList){const M=P23.dayList(m,k);if(M&&M.length)return M;}}catch(e){}return null;};
+const myItem=(m,k,site)=>{try{return (dayL(m,k)||[]).find(a=>a&&a.site===site)||empTimeline(m.id,k).find(a=>a&&a.site===site)||null;}catch(e){return null;}};
+const myMates=(m,k,site)=>{try{if(typeof jobMates==='function'){const it=myItem(m,k,site)||{};const g=jobMates(m.id,k,site,it.start,it.end);if(g.some(e=>e.id===m.id))return g;}}catch(e){}return (D.emps||[]).filter(e=>e.crew===m.crew&&!e.inactive);};
 window.EX_myCur=function(m,k){const L=dayL(m,k);if(!L)return null;if(k!==dkey(new Date()))return {site:L[0].site};const td=new Date().toDateString();
   const P=(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&p.who===m.id&&new Date(p.in).toDateString()===td);const open=P.filter(p=>!p.out).pop();if(open&&L.some(a=>a.site===open.site))return {site:open.site};
   const done=new Set(P.filter(p=>p.out).map(p=>p.site));const nx=L.find(a=>!done.has(a.site));return {site:(nx||L[L.length-1]).site};};
@@ -167,7 +169,7 @@ window.EX_myPlan=function(m,k){const M=dayL(m,k);let L=M||[];if(!M){try{L=empTim
   const d=new Date();const isT=k===dkey(d);const nm=d.getHours()*60+d.getMinutes();let cur=null;try{const s=(M&&EX_myCur(m,k))||mySchedDay(m,k);cur=s&&s.site;}catch(e){}
   const ci=L.findIndex(a=>a.site===cur);const later=(ci>=0?L.slice(ci+1):(isT?L.filter(a=>a.start>nm):L.slice(1))).filter(a=>a.site!==cur);   // Baruch 12/1: by the order of the list, not by made-up times
   const es=typeof lang==='function'&&lang()==='es';
-  const st0=L.reduce((x,a)=>Math.min(x,a.start),1e9);let hrs=fMin(st0)+' – '+fMin(end);if(isT){const g=(D.goHomeLog||[]).filter(x=>x&&x.who===m.id&&new Date(x.ts).toDateString()===d.toDateString()).sort((a,b)=>b.ts-a.ts)[0];if(g&&g.kind==='late')hrs=fMin(st0)+' – '+(g.until!=null?fMin(+g.until):(es?'se quedan más tarde':'staying late'));}
+  const st0=L.reduce((x,a)=>Math.min(x,a.start),1e9);const mh=typeof manHrs==='function'?manHrs(m.id,k):null;let hrs=mh?fMin(mh.st)+' – '+fMin(mh.en):fMin(st0)+' – '+fMin(end);if(isT){const g=(D.goHomeLog||[]).filter(x=>x&&x.who===m.id&&new Date(x.ts).toDateString()===d.toDateString()).sort((a,b)=>b.ts-a.ts)[0];if(g&&g.kind==='late')hrs=fMin(st0)+' – '+(g.until!=null?fMin(+g.until):(es?'se quedan más tarde':'staying late'));}
   return {hrs,later:later.map(a=>(es?'Después':'Then')+': '+String(siteName(a.site)||'').split(',')[0]+(a.timed?' '+(es?'a las':'at')+' '+fMin(a.start):'')+(a.until&&a.end!=null?' · '+(es?'hasta las':'until')+' '+fMin(a.end):''))};};
 
 function card(k,icon,col,title,n,rows,lim,extra,red){if(!rows.length&&!extra)return '';const show=open_(k)?rows:rows.slice(0,lim);
@@ -189,19 +191,28 @@ function tasksCard(m){let L=[];try{L=myTasks(m);}catch(e){}const td=new Date();t
   if(wait)h=h.replace(/<\/div><\/div>$/,wait+'</div></div>');
   return h;}
 function crewCard(day){const k=dkey(day);const isT=day.toDateString()===new Date().toDateString();const td=new Date().toDateString();const me_=M();const own=me_&&me_.role==='worker';
-  const rows=[];let out=0;(own?[(D.crews||[]).find(c=>c.id===me_.crew)||(me_.crew?{id:me_.crew,name:tt('My crew')}:null)].filter(Boolean):(D.crews||[])).forEach(c=>{const guys=(D.emps||[]).filter(e=>e.crew===c.id&&!e.inactive);if(!guys.length)return;const sl=schedDay(c.id+'|'+k);
-    if(!sl){if(day.getDay()!==0&&day.getDay()!==6)rows.push('<div class="p7r one" onclick="goTab(\'sched\')"><div class="w"><b>'+esc(c.name)+'</b><small>'+guys.map(e=>esc(e.name.split(' ')[0])).join(', ')+'</small></div><span class="pill bad">'+esc(tt('No job'))+'</span></div>');return;}
-    out++;const inN=isT&&!fieldOff()?guys.filter(e=>(D.punches||[]).some(p=>p.who===e.id&&!p.out&&!p.away&&new Date(p.in).toDateString()===td)).length:null;
-    rows.push('<div class="p7r one" onclick="'+(own?'goTab(\'sched\')':'openCrew(\''+jsq(c.id)+'\')')+'"><div class="w"><b>'+esc(own?short(siteName((((window.EX_myCur&&EX_myCur(me_,k))||mySchedDay(me_,k)||sl).site)||'')):c.name)+'</b>'+(sl.time?' <span style="color:var(--g4);font-size:12.5px">'+esc(sl.time)+'</span>':'')+'<small>'+(own?guys.map(e=>esc(e.name.split(' ')[0])+(e.lead?' ★':'')).join(', '):esc(sl.split?sl.splitSites.map(x=>short(siteName(x))).join(' + '):sl.site?short(siteName(sl.site)):(tt('Several jobs'))))+'</small></div>'+(inN!=null?'<span class="pill '+(inN===guys.length?'ok':inN?'am':'bad')+'">'+inN+'/'+guys.length+'</span>':'')+'</div>');});
+  const rows=[];let out=0,tot=0;(own?[(D.crews||[]).find(c=>c.id===me_.crew)||(me_.crew?{id:me_.crew,name:tt('My crew')}:null)].filter(Boolean):(D.crews||[])).forEach(c=>{const guys=(D.emps||[]).filter(e=>e.crew===c.id&&!e.inactive);if(!guys.length)return;let sl=schedDay(c.id+'|'+k);let my=null;
+    if(own&&sl){try{my=(window.EX_myCur&&EX_myCur(me_,k))||mySchedDay(me_,k);}catch(e){}if(!my&&sl.split)sl=null;}   // he is not booked while his crew's men are booked one by one
+    if(!sl){if(day.getDay()!==0&&day.getDay()!==6){tot++;rows.push('<div class="p7r one" onclick="goTab(\'sched\')"><div class="w"><b>'+esc(c.name)+'</b><small>'+guys.map(e=>esc(e.name.split(' ')[0])).join(', ')+'</small></div><span class="pill bad">'+esc(tt('No job'))+'</span></div>');}return;}
+    out++;tot++;const inOf=g=>isT&&!fieldOff()?g.filter(e=>(D.punches||[]).some(p=>p.who===e.id&&!p.out&&!p.away&&new Date(p.in).toDateString()===td)).length:null;
+    const pill=(inN,n)=>inN!=null?'<span class="pill '+(inN===n?'ok':inN?'am':'bad')+'">'+inN+'/'+n+'</span>':'';
+    // a crew split up for the day (men booked on their own): one line per job with the men really going there
+    let lines=null;if(!own){try{const gs=guys.map(e=>({e,s:mySchedDay(e,k)})).filter(x=>x.s&&x.s.site);
+      if(gs.length&&(gs.length<guys.length||gs.some(x=>x.s.site!==sl.site))){const G={};const ord=[];gs.forEach(x=>{if(!G[x.s.site]){G[x.s.site]={site:x.s.site,time:x.s.time,men:[]};ord.push(G[x.s.site]);}G[x.s.site].men.push(x.e);});
+        lines=ord.filter(g=>g.site===sl.site).concat(ord.filter(g=>g.site!==sl.site));}}catch(e){lines=null;}}
+    if(lines){lines.forEach(g=>rows.push('<div class="p7r one" onclick="openCrew(\''+jsq(c.id)+'\')"><div class="w"><b>'+esc(c.name)+'</b>'+(g.time?' <span style="color:var(--g4);font-size:12.5px">'+esc(g.time)+'</span>':'')+'<small>'+esc(short(siteName(g.site)))+' — '+g.men.map(e=>esc(e.name.split(' ')[0])).join(', ')+'</small></div>'+pill(inOf(g.men),g.men.length)+'</div>'));return;}
+    const site_=own?((my||sl).site||''):'';const mm=own?myMates(me_,k,site_):guys;const it_=own?myItem(me_,k,site_):null;const mhr=own&&typeof manHrs==='function'?manHrs(me_.id,k):null;
+    const tm_=own?(mhr&&mhr.own?fMin(mhr.st)+' – '+fMin(mhr.en):(it_&&it_._own&&it_.start!=null?fMin(it_.start):sl.time)):sl.time;
+    rows.push('<div class="p7r one" onclick="'+(own?'goTab(\'sched\')':'openCrew(\''+jsq(c.id)+'\')')+'"><div class="w"><b>'+esc(own?short(siteName(site_)):c.name)+'</b>'+(tm_?' <span style="color:var(--g4);font-size:12.5px">'+esc(tm_)+'</span>':'')+'<small>'+(own?mm.map(e=>esc(e.name.split(' ')[0])+(e.lead?' ★':'')).join(', '):esc(sl.split?sl.splitSites.map(x=>short(siteName(x))).join(' + '):sl.site?short(siteName(sl.site)):(tt('Several jobs'))))+'</small></div>'+pill(inOf(guys),guys.length)+'</div>');});
   if(own&&isT){const c=(own?[(D.crews||[]).find(c=>c.id===me_.crew)]:[])[0]||{};const sl=(window.EX_myCur&&EX_myCur(me_,k))||mySchedDay(me_,k);const st=sl&&(D.sites||[]).find(x=>x.id===sl.site);
-    const guys=(D.emps||[]).filter(e=>e.crew===me_.crew&&!e.inactive);
+    const guys=sl&&st?myMates(me_,k,sl.site):[];
     const big=sl&&st?'<div class="p9job" onclick="openFolder(\''+jsq(st.id)+'\')"><div class="a">'+esc(st.name.split(',')[0])+'</div><div class="m">'+esc(tt(jobPhase(st,c)))+' · '+esc((window.EX_myPlan&&EX_myPlan(me_,k)||{}).hrs||workHours())+'</div>'+((window.EX_myPlan&&EX_myPlan(me_,k)||{}).later||[]).map(x=>'<div class="m">'+esc(x)+'</div>').join('')
         +'<div class="g">'+guys.map(e=>'<span>'+esc(e.name.split(' ')[0])+(e.lead?' ★':'')+'</span>').join('')+'</div>'
         +'<div class="b"><a href="'+esc(safeHref(gmapsDir(st)))+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(tt('Directions'))+'</a><button onclick="event.stopPropagation();openFolder(\''+jsq(st.id)+'\')">'+esc(tt('Open job'))+'</button></div></div>'
       :'<div class="p7empty">'+esc(tt(new Date().getDay()===6?'No work today.':'No job scheduled yet — ask your crew leader.'))+'</div>';
     return card('myjob',IC('pin')||tabIcon('sched'),'#9b51e0','My job today',null,[],0,big,false);}
   if(own)return card(isT?'myjob':'myjobT',IC('cal')||tabIcon('sched'),'#9b51e0',isT?'My job today':'My job tomorrow',null,rows,6,rows.length?'':'<div class="p7empty">'+esc(tt('No crew assigned.'))+'</div>',false);
-  return card(isT?'crews':'crewsT',IC('cal')||tabIcon('sched'),'#9b51e0',isT?'Crews today':'Crews tomorrow',out+'/'+rows.length,rows,6,'',rows.some(r=>r.includes('pill bad'))&&!isT);}
+  return card(isT?'crews':'crewsT',IC('cal')||tabIcon('sched'),'#9b51e0',isT?'Crews today':'Crews tomorrow',out+'/'+tot,rows,6,'',rows.some(r=>r.includes('pill bad'))&&!isT);}
 // Baruch 11/22: tap the job → the job; tap the men → payroll Today on that job (owner + Payroll)
 // Baruch 11/17: a man whose phone saw him LEAVE the job (p.away) is not "on the job now" — he is listed under it as left,
 // with the time his clock closes by itself (1 hour after he left) — the same as Today and the time cards show.

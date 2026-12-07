@@ -315,7 +315,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     const isOng=!sec&&!gm&&(()=>{try{return !!ruleFor(c.id,k)&&!D.sched[c.id+'|'+k];}catch(e){return false;}})();const canRep=!sec&&!gm&&asgs.length===1&&!(GR&&GR.length);
     const pv=info[i-1];const canUp=!!pv&&!cls&&!pv.cls&&(!!sec||(!gm&&!pv.gm));
     let o='';if(op){P.jx={cid:c.id,k,site:a.site,id:a.id,m:gm?gm[0].id:null,gm:!!gm};P.jo=key;P.ctx={cid:c.id,k,ref,gm:!!gm,sec:!!sec,ids:gm?gm.map(g=>g.id):[],site:a.site};o=exPanel(x,i,canUp,canRep,isOng);}
-    return '<div class="p23jr '+cls+'"'+(can?' onclick="event.stopPropagation();P23.jo(\''+jsq(key)+'\')"':(P.ro?' onclick="openFolder(\''+jsq(a.site)+'\')"':''))+'><span class="a"><b>'+ad.a+'</b><i>'+who+(who&&sub?' · ':'')+E(sub)+'</i>'+(sec&&sec.one&&a._own&&!/ (with|con) [^·]*$/.test(sub)?'<i class="oy">'+E(T('only you'))+'</i>':'')+(a.note?'<q>'+E(noteT(a))+'</q>':'')+'</span><span class="s">'+E(st)+(cls!=='dn'&&cls!=='now'&&a.timed?'<small class="at">'+E(T('at')+' '+fMin(a.start))+'</small>':'')+(cls!=='dn'&&a.until&&a.end!=null?'<small>'+E(T('till')+' '+fMin(a.end))+'</small>':'')+'</span></div>'+cfRow(c.id,k,a,sec)+o;});
+    return '<div class="p23jr '+cls+'"'+(can?' onclick="event.stopPropagation();P23.jo(\''+jsq(key)+'\')"':(P.ro?' onclick="openFolder(\''+jsq(a.site)+'\')"':''))+'><span class="a"><b>'+ad.a+'</b><i>'+who+(who&&sub?' · ':'')+E(sub)+'</i>'+(sec&&sec.one&&a._own&&!/ (with|con) [^·]*$/.test(sub)?'<i class="oy">'+E(((sec.oth&&sec.oth(a))||[]).join(', ')||T('only you'))+'</i>':'')+(a.note?'<q>'+E(noteT(a))+'</q>':'')+'</span><span class="s">'+E(st)+(cls!=='dn'&&cls!=='now'&&a.timed?'<small class="at">'+E(T('at')+' '+fMin(a.start))+'</small>':'')+(cls!=='dn'&&a.until&&a.end!=null?'<small>'+E(T('till')+' '+fMin(a.end))+'</small>':'')+'</span></div>'+cfRow(c.id,k,a,sec)+o;});
   // Baruch 12/1: the list follows the day as it really goes — a job the men clocked in at that was never planned shows by
   // itself (grey "not on the plan"), in the place where it happened
   if(!sec&&(isT||past)&&!P.ro){try{const known=new Set(items.map(it=>it.a.site));guys.forEach(g=>real(loansFor(g.id,k)).forEach(a=>known.add(a.site)));
@@ -605,10 +605,10 @@ window.P23={
     const none='<div class="card p23md" style="opacity:.65">'+head+'<span class="p23md-n">'+E(T('No job scheduled'))+'</span></div>';
     if(!c)return none;const asgs=real(slotAsgs(c.id+'|'+k)).slice().sort((a,b)=>a.start-b.start);const own=real(loansFor(m.id,k)).slice().sort((a,b)=>a.start-b.start);
     if(!asgs.length&&!own.length||isOff(k))return none;let h='';P.ro=true;try{
-    if(own.length){const AD=allDayOwn(c.id,own,k);const M=AD?own.map(a=>Object.assign({},a,{_own:true})):dayMerge(asgs,own);h+=jobList(c,M,k,false,'',null,{men:[m],hideNames:true,one:true});
+    if(own.length){const AD=allDayOwn(c.id,own,k);const M=AD?own.map(a=>Object.assign({},a,{_own:true})):dayMerge(asgs,own);h+=jobList(c,M,k,false,'',null,{men:[m],hideNames:true,one:true,oth:a=>{try{return jobMates(m.id,k,a.site,a.start,a.end).filter(e=>e.id!==m.id).map(e=>String(e.name||'').split(' ')[0]);}catch(e){return [];}}});
       if(!AD&&asgs.length&&M[M.length-1]._own&&!M[M.length-1].home)h+='<div class="p23jr bk"><span class="a"><b>'+E(M[M.length-1].open&&M[M.length-1].ret?T('Back to')+' '+scAddr(M[M.length-1].ret).a.replace(/&amp;/g,'&'):T('Back with your crew'))+'</b></span><span class="s"></span></div>';}
     else if(asgs.length)h+=jobList(c,asgs,k,false,'',[]);}finally{P.ro=false;}
-    let hrs='';try{const x=P26.manHours(c.id,k)[m.id]||P26.crewHours(c.id,k);hrs=fMin(x.st)+' – '+fMin(x.en);}catch(e){}
+    let hrs='';try{const x=manHrs(m.id,k)||P26.crewHours(c.id,k);hrs=fMin(x.st)+' – '+fMin(x.en);}catch(e){}
     const late=k===todayK()&&lateIds(c.id).includes(m.id);
     return '<div class="card p23md">'+head+h+'<div class="p23md-f">'+E(hrs)+(late?' · <b>'+E(T('Staying late'))+'</b>':'')+'</div></div>';},
   dayMenu:k=>{const y=addD(k,-1);sheet(new Date(k+'T12:00').toLocaleDateString(LOC(),{weekday:'long',month:'short',day:'numeric'}),[
