@@ -54,7 +54,7 @@ function fillIcons(root){(root||document).querySelectorAll('[data-i]').forEach(e
   (root||document).querySelectorAll('[data-bulb]').forEach(e=>{if(!e._bl){e._bl=1;e.innerHTML=bulb(+e.dataset.bulb||30,e.dataset.mode||'disc',e.dataset.anim||'');}});}
 
 /* ───── data helpers ───── */
-const TYPES=[['insp','Inspections'],['bill','Billing'],['mat','Material'],['orr','O&R'],['pay','Payroll'],['est','Estimates'],['coll','Collections'],['other','Other']];
+const TYPES=[['field','Field'],['insp','Inspections'],['bill','Billing'],['mat','Material'],['orr','O&R'],['pay','Payroll'],['est','Estimates'],['coll','Collections'],['other','Other']];
 const typeOf=j=>{try{return window.P10_typeOf?P10_typeOf(j):(j.kind||'other');}catch(e){return j.kind||'other';}};
 const typeLab=k=>{const x=TYPES.find(y=>y[0]===k);return x?tt(x[1]):'';};
 const officeL=m=>{try{return !!(window.P10_officeList&&P10_officeList(m));}catch(e){return false;}};
@@ -241,7 +241,7 @@ function edHtml(k,j,m){
   if(k==='site'){const Ls=liveSites();const cur=j.site&&!Ls.some(s=>s.id===j.site)?[D.sites.find(s=>s.id===j.site)].filter(Boolean):[];
     return '<div class="tped" id="tpEd" data-k="site"><div class="tpedh">'+ico('site')+'<span class="l">'+esc(T('Where'))+'</span></div><select id="tpSite"><option value="">— '+esc(T('None'))+' —</option>'+cur.concat(Ls).map(s=>'<option value="'+esc(s.id)+'"'+(s.id===j.site?' selected':'')+'>'+esc(s.name)+'</option>').join('')+'</select>'+edBtns()+'</div>';}
   if(k==='due')return '<div class="tped" id="tpEd" data-k="due"><div class="tpedh">'+ico('due')+'<span class="l">'+esc(T('Due'))+'</span></div><div class="tpch" id="tpDueChips"></div><input type="datetime-local" id="tpDueAt" step="300" hidden>'+edBtns()+'</div>';
-  if(k==='type')return '<div class="tped" id="tpEd" data-k="type"><div class="tpedh">'+ico('type')+'<span class="l">'+esc(T('Goes under'))+'</span></div><div class="tpch">'+TYPES.map(([id,l])=>'<button type="button" class="tpchip'+(S.ed.kind===id?' on':'')+'" data-a="tkind" data-v="'+id+'">'+esc(tt(l))+'</button>').join('')+'</div>'+edBtns()+'</div>';
+  if(k==='type')return '<div class="tped" id="tpEd" data-k="type"><div class="tpedh">'+ico('type')+'<span class="l">'+esc(T('Goes under'))+'</span></div><div class="tpch">'+(window.EX_typeOrd?window.EX_typeOrd(TYPES):TYPES).map(([id,l])=>'<button type="button" class="tpchip'+(S.ed.kind===id?' on':'')+'" data-a="tkind" data-v="'+id+'">'+esc(tt(l))+'</button>').join('')+'</div>'+edBtns()+'</div>';
   if(k==='rep'){const e=S.ed,weekly=['w','w2','w4'].includes(e.kind);const U=JF.U;
     return '<div class="tped" id="tpEd" data-k="rep"><div class="tpedh">'+ico('repeat')+'<span class="l">'+esc(T('Repeat'))+'</span></div><div class="tpch">'+U.REPK.map(([v,l])=>'<button type="button" class="tpchip'+(e.kind===v?' on':'')+'" data-a="rk" data-v="'+v+'">'+esc(T(l))+'</button>').join('')+'</div>'
       +(weekly?'<div class="jwd tpwd">'+U.WD.map((x,i)=>'<button type="button" class="'+((e.days||[]).includes(i)?'on':'')+'" data-a="rd" data-v="'+i+'">'+x+'</button>').join('')+'</div>':'')

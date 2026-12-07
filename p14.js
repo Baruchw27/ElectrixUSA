@@ -45,7 +45,8 @@ const P={insp:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0
  msg:'<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',cam:'<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
  away:'<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 9-5.2M16 16l5 5M21 16l-5 5"/>',undo:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'};
 const ic=(n,c)=>'<svg class="p14i'+(c?' '+c:'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(P[n]||'')+'</svg>';
-const TYPES=[['insp','insp','Inspections'],['bill','doc','Billing'],['mat','box','Material'],['orr','bolt','O&R'],['pay','clock','Payroll'],['est','plan','Estimates'],['coll','dollar','Collections'],['other','list','Other']];
+const T_OTHER=()=>TYPES.find(x=>x[0]==='other');const ordT=()=>window.EX_typeOrd?window.EX_typeOrd(TYPES):TYPES;
+const TYPES=[['field','pin','Field'],['insp','insp','Inspections'],['bill','doc','Billing'],['mat','box','Material'],['orr','bolt','O&R'],['pay','clock','Payroll'],['est','plan','Estimates'],['coll','dollar','Collections'],['other','list','Other']];
 const typeOf=j=>{try{return window.P10_typeOf(j);}catch(e){return 'other';}};
 const REP={d:'Every day',wd:'Every workday',w:'Every week',w2:'Every 2 weeks',w4:'Every 4 weeks',m:'Every month'};
 
@@ -237,7 +238,7 @@ function checkRow(j){const I=jsq(j.id);const ph=(j.photos||[]).filter(p=>p&&p.d)
 
 const sortT=(a,b)=>(late(b)-late(a))||((due(a)===null)-(due(b)===null))||((due(a)||0)-(due(b)||0))||((a.ts||0)-(b.ts||0));
 function groups(L,by,ts){const G={},order=[];const put=(k,lab,icon,j,rank)=>{if(!G[k]){G[k]={k,lab,icon,rank:rank||0,L:[]};order.push(k);}G[k].L.push(j);};
-  if(by==='type'){L.forEach(j=>{const k=typeOf(j);const T=TYPES.find(x=>x[0]===k)||TYPES[7];put('t_'+k,tt(T[2]),T[1],j,TYPES.indexOf(T));});}
+  if(by==='type'){L.forEach(j=>{const k=typeOf(j);const T=TYPES.find(x=>x[0]===k)||T_OTHER();put('t_'+k,tt(T[2]),T[1],j,ordT().indexOf(T));});}
   else if(by==='when'){const td=day0();L.forEach(j=>{const d=due(j);
       if(d!==null&&d<td)put('w_late',tt('Late'),'alert',j,0);else if(d===td||j.due==='ASAP')put('w_today',tt('Today'),'cal',j,1);
       else if(d!==null&&d<=td+D1)put('w_tom',tt('Tomorrow'),'cal',j,2);else if(d!==null&&d<=td+7*D1)put('w_week',tt('Next 7 days'),'cal',j,3);
@@ -316,11 +317,11 @@ function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclo
     +'<div class="in"><div class="hr"><div><div class="wd">'+esc(wd)+'</div><div class="dt">'+esc(mdn)+'</div></div>'
     +'<div class="rg" id="p14rg" data-pct="'+pct+'" style="background:conic-gradient(var(--harc) 0 '+pct+'%,var(--htrack) 0)"><i><b>'+doneN+'</b><span>'+esc(tt('of {n} done').replace('{n}',tot))+'</span></i></div></div>'
     +'<div class="sn" id="p14sent">'+sn+'</div></div></div>';
-  const types=TYPES.filter(x=>cnt[x[0]]);const showTf=types.length>1;
+  const types=ordT().filter(x=>cnt[x[0]]);const showTf=types.length>1;
   const BYL={job:'By job',type:'By type',when:'By when',from:'By who'};
   LASTMENU={
     by:[['job','Job'],['type','Type'],['when','When']].concat(W?[]:[['from','From']]).map(([k,l])=>({k,l:tt(l),on:by===k})),tf:[{k:'',l:tt('All'),n:X.mine.length,on:!tf}].concat(types.map(([k,icn,l])=>({k,l:tt(l),n:cnt[k],on:tf===k})))};
-  const tfL=tf?tt((TYPES.find(x=>x[0]===tf)||TYPES[7])[2]):tt('All');
+  const tfL=tf?tt((TYPES.find(x=>x[0]===tf)||T_OTHER())[2]):tt('All');
   h+='<div class="p14qb">'+(showTf?'<button class="p14w tf" onclick="P14.menu(\'tf\',this)" aria-haspopup="true">'+esc(tfL)+' ▾</button>':'')
     +'<button class="p14w by" onclick="P14.menu(\'by\',this)" aria-haspopup="true">⇅ '+esc(tt(BYL[by]))+'</button>'
     +(W?'':'<button class="p14w nw" onclick="openJob()">'+esc(tt('+ Task'))+'</button>')+'</div><div class="p14rl"></div>';

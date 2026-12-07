@@ -55,7 +55,7 @@ html[data-theme=dark] #m-job2,html[data-theme=dark] #m-j2s,html[data-theme=dark]
 .j2ph{position:relative;height:230px;background:#2a2c31;overflow:hidden}
 .j2gal{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:2px;height:100%}
 .j2gal.n1{grid-template-columns:1fr;grid-template-rows:1fr}.j2gal.n2{grid-template-columns:1fr 1fr;grid-template-rows:1fr}
-.j2gal>div{background-size:cover;background-position:center;cursor:pointer;background-color:#3a3c42}
+.j2gal>div{position:relative;background-size:cover;background-position:center;cursor:pointer;background-color:#3a3c42}
 .j2gal:not(.n1):not(.n2)>div:first-child{grid-row:span 2}
 .j2ph .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),transparent 32%);pointer-events:none}
 .j2cb{position:absolute;width:38px;height:38px;border-radius:50%;background:rgba(20,20,22,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;display:flex;align-items:center;justify-content:center;border:0;cursor:pointer}
@@ -126,6 +126,7 @@ html[data-theme=dark] .j2card{box-shadow:0 0 0 1px var(--j2line)}
 .j2in{width:100%;font-size:16px;padding:11px 12px;border-radius:11px;border:1px solid var(--j2line);background:var(--j2card);color:var(--j2ink);box-sizing:border-box}
 .j2grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}.j2grid div{aspect-ratio:1;background-size:cover;background-position:center;border-radius:6px;cursor:pointer;background-color:#3a3c42}
 .j2save{display:block;width:100%;height:46px;border-radius:13px;border:0;background:var(--j2ink);color:var(--j2card);font-size:15px;font-weight:600;cursor:pointer;margin-top:14px}
+.j2hm{position:absolute;left:8px;bottom:8px;width:26px;height:26px;border-radius:50%;background:rgba(20,20,22,.6);color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:1}.j2grid .j2hm{left:5px;bottom:5px;width:24px;height:24px}
 .j2more{position:absolute;right:5px;top:5px;width:28px;height:28px;border-radius:50%;border:0;background:rgba(20,20,22,.55);color:#fff;display:flex;align-items:center;justify-content:center;padding:0}.j2more2{width:32px;height:32px;border-radius:50%;border:0;background:none;color:var(--j2mut);display:flex;align-items:center;justify-content:center;flex:none;padding:0}
 .j2pick{display:block;width:100%;text-align:left;padding:13px 16px;font-size:15px;background:none;border:0;color:var(--j2ink);cursor:pointer}.j2pick+.j2pick{border-top:1px solid var(--j2line)}
 `;document.head.appendChild(css);
@@ -153,7 +154,11 @@ function photos(s){const m=M();const L=[];
   (s.files||[]).forEach(f=>{const ok=fVis(f,m);if(ok&&f.kind==='img'&&(f.d||f.url))L.push({src:f.d||f.url,ts:f.ts||0,fid:f.id});});
   (s.notes||[]).forEach(n=>{if(n&&n.photo)L.push({src:n.photo,ts:n.ts||0});});
   (D.jobs||[]).forEach(j=>{if(j.site!==s.id)return;(j.photos||[]).forEach(p=>{const src=typeof p==='string'?p:(p&&(p.d||p.url));if(src)L.push({src,ts:(p&&p.ts)||j.doneAt||j.ts||0});});if(typeof j.photo==='string'&&j.photo.length>20)L.push({src:j.photo,ts:j.doneAt||j.ts||0});});
-  L.sort((a,b)=>(b.ts||0)-(a.ts||0));return L;}
+  L.sort((a,b)=>(b.ts||0)-(a.ts||0));
+  /* Baruch 12/7: the picture the office marked as "the house picture" comes first (the big one); the rest keep their order */
+  try{const hf=typeof housePicFile==='function'?housePicFile(s):null;const i=hf?L.findIndex(x=>x.fid===hf.id):-1;if(i>=0){const x=L.splice(i,1)[0];x.house=true;L.unshift(x);}}catch(e){}
+  return L;}
+const HMARK=()=>'<span class="j2hm" role="img" aria-label="'+E(T('House picture'))+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></span>';
 function tasks(s){const m=M();let L=[];
   // Baruch 11/3: "see all tasks for this job" — office, managers and owner see every task on the job; workers see theirs and their crew's
   if(seesReports(m))L=(D.jobs||[]).filter(j=>j&&!j.deleted&&j.site===s.id&&!exFut(j));else{try{L=visibleJobs().filter(j=>j.site===s.id);}catch(e){L=[];}}
@@ -205,8 +210,8 @@ function draw(){
   const ph=photos(s),tk=tasks(s),nt=notes(s),fl=files(s),or=orrs(s),ins=insp(s),hn=hereNow(s),st=stageInfo(s);
   const canStage=can(m=>(typeof canMoveStage==='function'?canMoveStage:canEditFolder)(m)),canRough=can(canRoughDone),canAdd=can(isBoss)||isOffice(m),canMgr=can(canAssignMgr);
   let mgr=[];try{mgr=mgrIds(s);}catch(e){}
-  const g=ph.slice(0,3);P13._gal=ph.map(x=>x.src);
-  const gal=g.length?'<div class="j2gal n'+Math.min(g.length,3)+'">'+g.map((x,i)=>'<div style="background-image:url(\''+String(x.src).replace(/'/g,'%27')+'\')" onclick="P13.photo('+i+')"></div>').join('')+'</div>'
+  const g=ph.slice(0,3);P13._gal=ph.map(x=>x.src);P13._galF=ph.map(x=>x.fid||'');
+  const gal=g.length?'<div class="j2gal n'+Math.min(g.length,3)+'">'+g.map((x,i)=>'<div style="background-image:url(\''+String(x.src).replace(/'/g,'%27')+'\')" onclick="P13.photo('+i+')">'+(x.house?HMARK():'')+'</div>').join('')+'</div>'
     :'<div class="j2empty" onclick="P13.cam()">'+I('cam','l')+'<span>'+E(T('Add the first photo'))+'</span></div>';
   let mark='';if(canRough){if((s.stage||'active')==='active')mark='<button class="j2mark" onclick="P13.stage(\'roughdone\')">'+I('tick','s')+E(T('Mark rough done'))+'</button>';
     else if(s.stage==='roughdone')mark='<button class="j2mark" onclick="P13.stage(\'inspection\')">'+E(T('Ready for finishing'))+' →</button>';}
@@ -246,7 +251,7 @@ function fileTile(f){const k=f.kind;const sub=k==='LINK'?(String(f.url||'').repl
 /* ---------- actions ---------- */
 P13.back=()=>{close('m-job2');};
 P13.old=()=>{P13._legacy=true;try{const s=site();if(s)openFolder(s.id);}finally{P13._legacy=false;}const f=$('m-folder'),j=$('m-job2');if(f&&j){const z=parseInt(getComputedStyle(j).zIndex,10)||50;f.style.zIndex=String(z+1);}};
-P13.photo=i=>{try{viewPhotos(P13._gal,i);}catch(e){}};
+P13.photo=i=>{try{const s=site();viewPhotos(P13._gal,i,s?{site:s.id,fids:P13._galF||[]}:null);}catch(e){}};
 P13.cam=()=>{const s=site();if(!s)return;   // Baruch 11/3: let people pick many photos at once, not only take one
   sheet('m-j2t',T('Add photos'),String(s.name||'').split(',')[0],'<div class="j2body"><div class="j2card" style="padding:0">'
    +'<button class="j2pick" style="display:flex;align-items:center;gap:12px" onclick="P13.close(\'m-j2t\');P13.shoot()">'+I('cam','s')+E(T('Take a photo'))+'</button>'
@@ -299,8 +304,8 @@ P13.refresh=refresh;
 
 /* ---------- sheets ---------- */
 function sheet(id,title,sub,html,right){if(id==='m-j2s'){P13._cur=P13._next||null;P13._next=null;}const B=body(id);B.innerHTML='<div class="j2nav"><button class="bk" onclick="P13.close(\''+id+'\')" aria-label="Back">'+I('back')+'</button><div><b>'+E(title)+'</b><small>'+E(sub||'')+'</small></div>'+(right||'')+'</div>'+html;B.scrollTop=0;open(id);}
-P13.photos=()=>{const s=site();if(!s)return;P13._next='photos';const ph=photos(s);P13._gal=ph.map(x=>x.src);
-  sheet('m-j2s',T('Photos'),s.name+' · '+ph.length,'<div style="padding:4px 10px 30px"><div class="j2grid">'+ph.map((x,i)=>'<div style="position:relative;background-image:url(\''+String(x.src).replace(/'/g,'%27')+'\')" onclick="P13.photo('+i+')">'+(x.fid&&fileMenuOk()?'<button class="j2more" aria-label="'+E(T('More'))+'" onclick="event.stopPropagation();P13.fmenu(\''+J(x.fid)+'\')">'+I('more','s')+'</button>':'')+'</div>').join('')+'</div></div>','<button class="rt" onclick="P13.cam()">'+I('cam')+'</button>');};
+P13.photos=()=>{const s=site();if(!s)return;P13._next='photos';const ph=photos(s);P13._gal=ph.map(x=>x.src);P13._galF=ph.map(x=>x.fid||'');
+  sheet('m-j2s',T('Photos'),s.name+' · '+ph.length,'<div style="padding:4px 10px 30px"><div class="j2grid">'+ph.map((x,i)=>'<div style="position:relative;background-image:url(\''+String(x.src).replace(/'/g,'%27')+'\')" onclick="P13.photo('+i+')">'+(x.house?HMARK():'')+(x.fid&&fileMenuOk()?'<button class="j2more" aria-label="'+E(T('More'))+'" onclick="event.stopPropagation();P13.fmenu(\''+J(x.fid)+'\')">'+I('more','s')+'</button>':'')+'</div>').join('')+'</div></div>','<button class="rt" onclick="P13.cam()">'+I('cam')+'</button>');};
 P13.tasks=()=>{const s=site();if(!s)return;const tk=tasks(s);const canAdd=can(isBoss)||isOffice(M());
   sheet('m-j2s',T('Tasks'),s.name,'<div class="j2body"><div class="j2lb" style="margin-top:4px">'+E(T('Open tasks'))+' · '+tk.open.length+'</div><div class="j2card">'+(tk.open.length?tk.open.map(taskRow).join(''):'<div class="j2muted">'+E(T('No open tasks'))+'</div>')+'</div>'
    +(tk.done.length?'<div class="j2lb">'+E(T('Done tasks'))+' · '+tk.done.length+'</div><div class="j2card">'+tk.done.slice(0,40).map(taskRow).join('')+'</div>':'')+'</div>',canAdd?'<button class="rt" onclick="P13.addTask()">+ '+E(T('Add task'))+'</button>':'');};

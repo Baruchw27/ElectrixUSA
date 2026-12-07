@@ -23,8 +23,21 @@ const listView=m=>!!m&&(m.role==='worker'||officeList(m));
 window.P10_p14for=p14for;window.P10_listView=listView;window.P10_officeList=officeList;
 /* Baruch 11/4 23:01: "Show by: Job | Type" — Type = kind of work. Every task gets a type: the one picked on it (j.kind),
    else the app's own tasks (O&R, rough complete billing/inspection, inspections) and else a guess from the words. */
-const TYPES=[['insp','🏛','Inspections'],['bill','🧾','Billing'],['mat','📦','Material'],['orr','⚡','O&R'],['pay','⏱','Payroll'],['est','📐','Estimates'],['coll','💵','Collections'],['other','•','Other']];
+/* Baruch 12/7: new type "Field" = any hands-on work at a job (temp service, a customer's change or add-on). Picked by hand or by the AI fill only:
+   guessType never answers 'field', so tasks that exist keep the type they have. */
+const TYPES=[['field','🔧','Field'],['insp','🏛','Inspections'],['bill','🧾','Billing'],['mat','📦','Material'],['orr','⚡','O&R'],['pay','⏱','Payroll'],['est','📐','Estimates'],['coll','💵','Collections'],['other','•','Other']];
 const TYPE_IDS=TYPES.map(x=>x[0]);
+/* Baruch 12/7: Field is on top for the site managers, the men and the owner; for the office it sits lower, just before Other (Other is always last) */
+window.EX_typeOrd=L=>{try{const m=me();if(!m||m.role!=='office')return L;const f=L.find(x=>x[0]==='field');if(!f)return L;const R=L.filter(x=>x!==f);const i=R.findIndex(x=>x[0]==='other');R.splice(i<0?R.length:i,0,f);return R;}catch(e){return L;}};
+const ordT=()=>window.EX_typeOrd(TYPES);
+/* the NEW-task form only: hands-on words pick Field (old tasks never go through this, they keep their type) */
+const HANDS=/\b(?:(?:install|wire|rewire|fix|repair|replace|mount|hang|run|pull|add|change|move|relocate|rough|trim|troubleshoot|connect|disconnect|swap)(?:s|d|ed|es|ing)?\b|hook ?up|put in|set up|instal|arregl|repar|cambi|reemplaz|agreg|conect|colg)/;
+const OFFICEW=/request|\bsend|\bcall|e-?mail|follow|appl|schedul|\bbook|submit|solicit|llam|envi|mand/;
+function guessNew(txt){const s=' '+String(txt||'').toLowerCase()+' ';const g=guessType(txt);
+  if(g==='other')return HANDS.test(s)?'field':g;
+  if(g==='orr'&&!OFFICEW.test(s)&&(HANDS.test(s)||/\b(do|haz|hacer)\b/.test(s)))return 'field';   // "do the temp service at 14 Ibeck" = hands-on; "send the temp service request" = O&R
+  return g;}
+window.P10_guessNew=guessNew;
 function guessType(txt){const s=' '+String(txt||'').toLowerCase()+' ';
   if(/inspect|inspecci/.test(s))return 'insp';
   if(/collect|cobrar|cobro|\bpayment|\bpago/.test(s))return 'coll';
@@ -129,7 +142,7 @@ function render(){const m=M();const el=$('jobList');const pg=$('pg-jobs');if(!m|
   if(office)h='<div class="p10by"><span>'+esc(tt('Show by'))+'</span><button class="'+(byType?'':'on')+'" onclick="P10.by(\'job\')">'+esc(tt('Job'))+'</button><button class="'+(byType?'on':'')+'" onclick="P10.by(\'type\')">'+esc(tt('Type'))+'</button></div>'+h;
   if(pri.length)h+='<div class="p10sec r"><span>🔴 '+esc(tt('Urgent'))+'</span><span>'+pri.length+'</span></div><div class="p10pri">'+pri.map(j=>row(j,m,true,office)).join('')+'</div>';
   if(byType){const TG={};rest.forEach(j=>{const k=typeOf(j);(TG[k]=TG[k]||[]).push(j);});
-    TYPES.forEach(([k,ic,lab])=>{const g=(TG[k]||[]).sort(sortT);if(!g.length)return;const fk='t_'+k;const lateN=g.filter(late).length;
+    ordT().forEach(([k,ic,lab])=>{const g=(TG[k]||[]).sort(sortT);if(!g.length)return;const fk='t_'+k;const lateN=g.filter(late).length;
       h+='<div class="p10job'+(fold(fk)?' fold':'')+'" data-k="'+esc(fk)+'" onclick="P10.fold(\''+fk+'\')"><b>'+ic+' '+esc(tt(lab))+'</b><span>'+(lateN?'<span style="color:#d93a2b">'+lateN+' '+esc(tt('late'))+'</span> · ':'')+g.length+' ▾</span></div>'
         +'<div class="p10grp">'+g.map(j=>row(j,m,false,true)).join('')+'</div>';});
     if(!rest.length&&!pri.length&&!chk.length)h+='<div class="p10empty">✓ '+esc(tt('All caught up.'))+'</div>';
@@ -149,7 +162,7 @@ function render(){const m=M();const el=$('jobList');const pg=$('pg-jobs');if(!m|
 P10.render=render;
 P10.by=v=>{try{localStorage.setItem('p10by',v==='type'?'type':'job');}catch(e){}render();};
 // pick / change a task's type (new task form + task detail)
-const typeChips=(cur,fn)=>'<div class="p10types">'+TYPES.map(([k,ic,lab])=>'<button type="button" data-t="'+k+'" class="'+(cur===k?'on':'')+'" onclick="'+fn+'(\''+k+'\',this)">'+ic+' '+esc(tt(lab))+'</button>').join('')+'</div>';
+const typeChips=(cur,fn)=>'<div class="p10types">'+ordT().map(([k,ic,lab])=>'<button type="button" data-t="'+k+'" class="'+(cur===k?'on':'')+'" onclick="'+fn+'(\''+k+'\',this)">'+ic+' '+esc(tt(lab))+'</button>').join('')+'</div>';
 P10.setType=(id,k,btn)=>{const j=(D.jobs||[]).find(x=>x.id===id);if(!j||!TYPE_IDS.includes(k))return;j.kind=k;save();
   try{const box=btn&&btn.parentNode;if(box)box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===k));}catch(e){}try{render();}catch(e){}};
 P10.pickNew=(k,btn)=>{window._p10kind=k;window._p10kindHand=true;try{btn.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===k));}catch(e){}};
@@ -180,7 +193,7 @@ if(typeof window.openJob==='function'){const _oj=window.openJob;window.openJob=f
     const box=$('p10opts');if(box){box.className='p10opt';box.innerHTML=OPTS.map(([k,l])=>'<button type="button" data-k="'+k+'"'+(k==='each'?' hidden':'')+' onclick="this.classList.toggle(\'on\')">'+esc(tt(l))+'</button>').join('');}
     const tb=$('p10newtype');window._p10kind='';window._p10kindHand=false;
     if(tb){tb.innerHTML=typeChips('', 'P10.pickNew');
-      const ds=$('jDesc');const upd=()=>{if(window._p10kindHand)return;const g=guessType(ds.value);window._p10kind=g==='other'?'':g;tb.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===window._p10kind));};
+      const ds=$('jDesc');const upd=()=>{if(window._p10kindHand)return;const g=guessNew(ds.value);window._p10kind=g==='other'?'':g;tb.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===window._p10kind));};
       if(ds&&!ds._p10t){ds._p10t=1;ds.addEventListener('input',upd);}upd();}}catch(e){}return r;};try{openJob=window.openJob;}catch(x){}}
 if(typeof window.saveJob==='function'){const _sj=window.saveJob;window.saveJob=function(){const before=(D.jobs[0]||{}).id;const on={};document.querySelectorAll('#p10opts button.on').forEach(b=>on[b.dataset.k]=true);
   const kind=window._p10kind||'';const r=_sj.apply(this,arguments);try{const j=D.jobs[0];if(j&&j.id!==before&&kind&&TYPE_IDS.includes(kind)){j.kind=kind;save();render();}}catch(e){}window._p10kind='';
@@ -197,7 +210,7 @@ if(typeof window.saveJob==='function'){const _sj=window.saveJob;window.saveJob=f
 [data-theme=dark] .p10types button.on{background:#e5e7eb;color:#111;border-color:#e5e7eb}
 #p10newtype{margin-top:10px}#p10newtype label{display:block;margin-bottom:5px}
 `;document.head.appendChild(st);})();
-try{if(typeof ES==='object')Object.assign(ES,{"Show by":"Ver por","Job":"Trabajo","Type":"Tipo","Inspections":"Inspecciones","Billing":"Facturación","Material":"Material","O&R":"O&R","Payroll":"Nómina","Estimates":"Estimados","Collections":"Cobros","Other":"Otras"});}catch(e){}
+try{if(typeof ES==='object')Object.assign(ES,{"Show by":"Ver por","Job":"Trabajo","Type":"Tipo","Field":"Campo","Inspections":"Inspecciones","Billing":"Facturación","Material":"Material","O&R":"O&R","Payroll":"Nómina","Estimates":"Estimados","Collections":"Cobros","Other":"Otras"});}catch(e){}
 try{if(typeof ES==='object')Object.assign(ES,{"Check it":"Revisar","check it":"revísalo","finished":"terminó","OK":"Bien","Not done right":"No quedó bien","What needs fixing?":"¿Qué hay que arreglar?","Sent back":"Devuelto","Checked":"Revisado","Urgent":"Urgente","URGENT":"URGENTE","TODAY'S JOB":"TRABAJO DE HOY","Other tasks":"Otras tareas","late":"atrasadas","Late":"Atrasada","photo needed":"foto necesaria","This task needs a photo — take it first":"Esta tarea necesita una foto — tómala primero","Your part is done":"Tu parte está lista","📷 Photo needed":"📷 Foto necesaria","✅ I check it when done":"✅ Lo reviso al terminar","👥 Each one ticks his part":"👥 Cada uno marca su parte","All caught up.":"Todo al día.","Each one ticks his part":"Cada uno marca su parte","done":"listo","not yet":"todavía no","will be checked when done":"se revisa al terminar"});}catch(e){}
 // a crew task: each one ticks his part — who did, who didn't (#14); photo needed / check it shown on the task (#10, #17)
 if(typeof window.openJobDetail==='function'){const _oj2=window.openJobDetail;window.openJobDetail=function(id){const r=_oj2.apply(this,arguments);try{const j=(D.jobs||[]).find(x=>x.id===id);const ch=$('jdChat');if(!j||!ch)return r;

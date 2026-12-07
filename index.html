@@ -26,6 +26,11 @@ html[data-theme=dark]{--pnbg:#1c1c1e;--pnbg0:rgba(28,28,30,0);--pn-track:#2c2c2e
 .pn-ph img{width:100%;height:100%;object-fit:cover;display:block}
 .pn-ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--pnbg0) 35%,var(--pnbg) 100%)}
 .pn-ph+.pn-b{margin-top:-38px;position:relative;z-index:1}
+/* House picture (Baruch 12/7): one quiet button under an opened job picture — office/owner only */
+#pvHouseRow{text-align:center;padding:10px 14px 52px}   /* stays clear of the Saving… / Offline pill (sync.js, 64px from the bottom) */#pvHouseRow[hidden]{display:none}
+.pvhs{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font:600 14px/1.2 inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pvhs svg{flex:none;opacity:.9}.pvhs.on{background:#fff;color:#111;border-color:#fff}
+#pv:not([hidden])~#toastBox .toast{z-index:410}   /* the short "House picture set" note shows over the opened picture */
 .pn-b{padding:16px 16px 10px}
 .pn-k{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--g4);text-transform:uppercase}
 .pn-n{font-size:19px;font-weight:800;margin-top:3px;color:var(--g5);line-height:1.2}
@@ -59,7 +64,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh177c1207';</script><script src="config.js?vh165c1206"></script>
+<script>window.EX_VER='vh178c1207';</script><script src="config.js?vh165c1206"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vh165c1206"></script>
 <script src="extras.js?vh165c1206"></script>
@@ -678,6 +683,7 @@ body.exro #pg-jobs .acts button,body.exro #pg-jobs .bsel,body.exro #addJobTop,bo
 <div id="pv" hidden style="position:fixed;inset:0;background:#000;z-index:400;display:flex;flex-direction:column;touch-action:none;user-select:none;-webkit-user-select:none">
   <div style="display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 14px 8px;color:#fff;font-size:14px"><span id="pvN" style="opacity:.8"></span><div style="display:flex;gap:14px"><span id="pvDl" style="cursor:pointer;opacity:.9" onclick="pvSave()">⬇︎</span><span style="cursor:pointer;font-size:22px;line-height:14px" onclick="pvClose()">×</span></div></div>
   <div id="pvStage" style="flex:1;position:relative;overflow:hidden"><img id="pvImg" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;will-change:transform" draggable="false"></div>
+  <div id="pvHouseRow" hidden><button type="button" class="pvhs" id="pvHouse" onclick="pvHouseTap()"></button></div>
   <div id="pvDots" style="text-align:center;padding:8px 0 calc(14px + env(safe-area-inset-bottom));color:#fff;font-size:12px;opacity:.7"></div>
 </div>
 <div class="ov hid" id="m-photo" style="align-items:center;background:rgba(0,0,0,.85)" onclick="hide('m-photo')"><div style="width:100%;padding:12px;text-align:center"><div id="photoWrap" style="display:flex;gap:8px;overflow-x:auto;padding:8px 0"></div><div style="color:#fff;font-size:13px;margin-top:8px" data-i18n="Tap to close">Tap to close</div></div></div>
@@ -2505,10 +2511,23 @@ function pnTime(n){return (n.getHours()%12||12)+':'+String(n.getMinutes()).padSt
 function pnDur(ms){ms=Math.max(0,ms);const h=Math.floor(ms/36e5),mi=Math.floor(ms%36e5/6e4);return (h?h+' h ':'')+mi+' m';}
 function pnDayEdge(d){const x=new Date(d);const fri=x.getDay()===5;const a=new Date(x);a.setHours(8,0,0,0);const b=new Date(x);b.setHours(fri?13:19,fri?15:0,0,0);return [a.getTime(),b.getTime()];}
 function pnTodayMs(m){const a=new Date();a.setHours(0,0,0,0);return (D.punches||[]).filter(p=>p&&p.who===m.id&&p.in>=a.getTime()&&!p.voided&&!p.rejected).reduce((q,p)=>q+Math.max(0,((p.out||p.away||Date.now())-p.in)),0);}
+/* House picture (Baruch 12/7). A job's files keep their picture in f.d (inline, or the storage address once it is uploaded) or in f.url;
+   the rest of the app shows either one straight in an <img> (p13 photos(), p9, p23) and the background helper (sw.js) opens the private
+   file — the punch screen now does the same instead of only taking f.d. Trello addresses are not pictures an <img> can load: skipped.
+   s.housePic = the id of the ONE file the office picked as "the house picture" ('' / missing = none; a deleted file = none). */
+const PIC_NO=/^https:\/\/(?:api\.)?trello\.com\//;
+function picSrc(f){if(!f)return '';const u=typeof f==='string'?f:String(f.d||f.url||'');return PIC_NO.test(u)?'':safeSrc(u);}
+function housePicFile(s){if(!s||!s.housePic)return null;const f=(s.files||[]).find(x=>x&&x.id===s.housePic);return f&&f.kind==='img'&&picSrc(f)?f:null;}
+const canSetHouse=m=>{try{m=m||me();return !!m&&m.role!=='worker'&&canEditFolder(m);}catch(e){return false;}};   // the same people who may edit a job's files
+function setHousePic(siteId,fid){const m=me();if(!canSetHouse(m))return false;const s=(D.sites||[]).find(x=>x.id===siteId);if(!s)return false;
+  if(fid){const f=(s.files||[]).find(x=>x&&x.id===fid);if(!f||f.kind!=='img')return false;s.housePic=fid;}else s.housePic='';
+  save();toast(t(fid?'House picture set':'House picture removed'),'green');
+  try{renderSites();}catch(e){}try{if(window.P13&&P13._after)P13._after();}catch(e){}return true;}
 function pnPhoto(s){if(!s)return '';const m=me();let src='';
-  const fs=(s.files||[]).filter(f=>f&&f.kind==='img'&&f.d&&fileVisible(f,m));if(fs.length)src=safeSrc(fs[fs.length-1].d);
-  if(!src){const ph=[];(D.jobs||[]).forEach(j=>{if(j&&j.site===s.id)(j.photos||[]).forEach(x=>{if(x&&x.d)ph.push(x);});});ph.sort((a,b)=>(a.ts||0)-(b.ts||0));if(ph.length)src=safeSrc(ph[ph.length-1].d);}
-  return src?'<div class="pn-ph"><img src="'+src+'" alt=""></div>':'';}
+  const hf=housePicFile(s);if(hf)src=picSrc(hf);   // Baruch 12/7: pictures are open to the men (only other files are kept from them)
+  if(!src){const fs=(s.files||[]).filter(f=>f&&f.kind==='img'&&picSrc(f));if(fs.length)src=picSrc(fs[fs.length-1]);}
+  if(!src){const ph=[];(D.jobs||[]).forEach(j=>{if(j&&j.site===s.id)(j.photos||[]).forEach(x=>{const u=picSrc(x);if(u)ph.push({u,ts:(x&&x.ts)||0});});});ph.sort((a,b)=>(a.ts||0)-(b.ts||0));if(ph.length)src=ph[ph.length-1].u;}
+  return src?'<div class="pn-ph"><img src="'+esc(src)+'" alt="" onerror="this.parentNode.remove()"></div>':'';}
 function pnRing(ms,day){const h=Math.floor(ms/36e5),mi=Math.floor(ms%36e5/6e4);const frac=Math.max(0,Math.min(1,ms/Math.max(1,day[1]-day[0])));const C=2*Math.PI*52;
   return '<div class="pn-ring"><svg width="124" height="124" viewBox="0 0 124 124"><circle cx="62" cy="62" r="52" fill="none" stroke="var(--pn-track)" stroke-width="11"/><circle cx="62" cy="62" r="52" fill="none" stroke="#16a34a" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-frac)).toFixed(1)+'" transform="rotate(-90 62 62)"/></svg><div><b>'+h+':'+String(mi).padStart(2,'0')+'</b><span>'+t('hours today')+'</span></div></div>';}
 function pnSlide(act,label,ic){return '<div class="pn-sl" data-act="'+esc(act)+'"><i>'+ic+'</i><span>'+esc(label)+'</span></div>';}
@@ -2777,10 +2796,15 @@ let _ac=null;function tone(kind){try{_ac=_ac||new (window.AudioContext||window.w
   const seq=kind==='in'?[[660,0],[880,.09]]:kind==='out'?[[880,0],[660,.09]]:kind==='ok'?[[1040,0]]:[[520,0],[520,.12]];o.type='sine';seq.forEach(([f,at])=>o.frequency.setValueAtTime(f,now+at));g.gain.setValueAtTime(0.0001,now);g.gain.exponentialRampToValueAtTime(0.18,now+.015);g.gain.exponentialRampToValueAtTime(0.0001,now+.22);o.start(now);o.stop(now+.25);}catch(e){}}
 // ───────────── PHOTO VIEWER ─────────────
 let pvList=[],pvI=0,pvS=1,pvX=0,pvY=0,pvT=null;
-function viewPhotos(list,i){pvList=list;pvI=i||0;const el=document.getElementById('pv');el.hidden=false;pvShow();navPush&&navPush({m:'pv'});}
-function pvShow(){pvS=1;pvX=0;pvY=0;const im=document.getElementById('pvImg');im.src=pvList[pvI];pvApply();document.getElementById('pvN').textContent=pvList.length>1?(pvI+1)+' / '+pvList.length:'';document.getElementById('pvDots').textContent=pvList.length>1?pvList.map((_,k)=>k===pvI?'●':'○').join(' '):t('pinch to zoom');}
+let pvCtx=null;   // {site, fids[]} when the pictures are a job's files (p13) — lets the office mark the house picture
+const PV_HOUSE='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg>';
+function pvHouseFile(){if(!pvCtx||!pvCtx.site)return null;const s=(D.sites||[]).find(x=>x.id===pvCtx.site);if(!s)return null;const id=(pvCtx.fids||[])[pvI];const f=id?(s.files||[]).find(x=>x&&x.id===id):null;return f&&f.kind==='img'?{s,f}:null;}
+function pvHouseDraw(){const row=document.getElementById('pvHouseRow');if(!row)return;let x=null;try{x=canSetHouse(me())?pvHouseFile():null;}catch(e){}row.hidden=!x;if(!x)return;const on=x.s.housePic===x.f.id;const b=document.getElementById('pvHouse');b.className='pvhs'+(on?' on':'');b.setAttribute('aria-pressed',on?'true':'false');b.innerHTML=PV_HOUSE+'<span>'+esc(t(on?'House picture ✓':'Use as house picture'))+'</span>';}
+function pvHouseTap(){const x=pvHouseFile();if(!x)return;setHousePic(x.s.id,x.s.housePic===x.f.id?'':x.f.id);pvHouseDraw();}
+function viewPhotos(list,i,ctx){pvCtx=ctx||null;pvList=list;pvI=i||0;const el=document.getElementById('pv');el.hidden=false;pvShow();navPush&&navPush({m:'pv'});}
+function pvShow(){pvS=1;pvX=0;pvY=0;const im=document.getElementById('pvImg');im.src=pvList[pvI];pvApply();document.getElementById('pvN').textContent=pvList.length>1?(pvI+1)+' / '+pvList.length:'';document.getElementById('pvDots').textContent=pvList.length>1?pvList.map((_,k)=>k===pvI?'●':'○').join(' '):t('pinch to zoom');pvHouseDraw();}
 function pvApply(){document.getElementById('pvImg').style.transform='translate('+pvX+'px,'+pvY+'px) scale('+pvS+')';}
-function pvClose(){document.getElementById('pv').hidden=true;pvList=[];}
+function pvClose(){document.getElementById('pv').hidden=true;pvList=[];pvCtx=null;}
 function pvSave(){const src=pvList[pvI];if(!src)return;if(typeof dlPhoto==='function'){dlPhoto(src,'photo-'+(pvI+1)+'.jpg');return;}const a=document.createElement('a');a.href=src;a.download='photo.jpg';a.click();}
 (function(){const st=document.getElementById('pvStage');if(!st)return;let t0=null,d0=0,s0=1,x0=0,y0=0,moved=false,lastTap=0;
   const dist=(a,b)=>Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
@@ -5632,6 +5656,7 @@ function curPage(){const p=document.querySelector('.pg.on');return p?p.id.slice(
 function renderPage(n){if(!PAGE_R[n])return;_dirty.delete(n);try{PAGE_R[n]();}catch(e){console.warn('render '+n,e);}}
 function renderAll(){try{setTimeout(markGot,0);}catch(e){}const _sy=window.scrollY;   /* Baruch 12/3: a redraw no longer closes the keyboard, and keeps the page where it was */applyLang();renderBell();applyTabs();renderRoleSel();renderMyList();try{renderTravel();}catch(e){}renderMsgBadge();
   const cur=curPage();Object.keys(PAGE_R).forEach(n=>{if(n!==cur)_dirty.add(n);});if(cur==='home'||cur==='msg'||PAGE_R[cur])renderPage(cur);try{if(Math.abs(window.scrollY-_sy)>2)window.scrollTo(0,_sy);}catch(e){}}
+ES['Use as house picture']='Usar como foto de la casa';ES['House picture ✓']='Foto de la casa ✓';ES['House picture set']='Foto de la casa guardada';ES['House picture removed']='Foto de la casa quitada';ES['House picture']='Foto de la casa';   // Baruch 12/7
 ES['You were told to go home 15+ min ago and you\'re still punched in. Punch out now.']='Le dijeron que se fuera a casa hace más de 15 min y sigue con el reloj puesto. Marque salida ahora.';
 setInterval(()=>{try{const m=me();if(!m||!m.id)return;const p=D.punches.find(x=>x.who===m.id&&!x.out&&x.goHome);if(!p)return;const now=Date.now();if(now-p.goHome<15*60*1000||now-p.goHome>4*3600*1000)return;if(now-(window._ghNag||0)<15*60*1000)return;window._ghNag=now;try{navigator.vibrate&&navigator.vibrate([400,200,400]);}catch(e){}notify('⚠ '+t('You were told to go home 15+ min ago and you\'re still punched in. Punch out now.'));}catch(e){window.EXreport&&window.EXreport(e,'ghnag')}},60*1000);
 setInterval(()=>{const m=me();const mine=D.jobs.filter(j=>j.pri&&j.status!=='done'&&!exFut(j)&&(has(j,m.id)||has(j,m.crew)));if(mine.length)notify('🔴 '+t('PRIORITY')+' ('+mine.length+'): '+mine.map(j=>jobText(j).slice(0,40)).join(' · ')+' — '+t('please complete'));},60*60*1000);
@@ -5850,7 +5875,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh176c1207"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh177c1207"></script><script src="p11.js?vh176c1207"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh165c1206"></script><script src="p14.js?vh177c1207"></script><script src="p15.js?vh165c1206"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh165c1206"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh165c1206"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh177c1207"></script><script src="p22.js?vh165c1206"></script><script src="p23.js?vh177c1207"></script><script src="p24.js?vh165c1206"></script><script src="p26.js?vh177c1207"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh165c1206"></script><script src="p29.js?vh176c1207"></script><script src="p30.js?vh176c1207"></script><script src="yi_words.js?vh165c1206"></script><script src="yi.js?vh165c1206"></script>
+<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh176c1207"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh178c1207"></script><script src="p11.js?vh176c1207"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh178c1207"></script><script src="p14.js?vh178c1207"></script><script src="p15.js?vh165c1206"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh165c1206"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh165c1206"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh177c1207"></script><script src="p22.js?vh165c1206"></script><script src="p23.js?vh177c1207"></script><script src="p24.js?vh165c1206"></script><script src="p26.js?vh177c1207"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh165c1206"></script><script src="p29.js?vh178c1207"></script><script src="p30.js?vh178c1207"></script><script src="yi_words.js?vh165c1206"></script><script src="yi.js?vh165c1206"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
