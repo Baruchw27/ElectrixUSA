@@ -19,6 +19,7 @@ const L26={'Add a job':'Agregar un trabajo','It goes on the list after the last 
  'Not saved':'No se guardó','Someone else changed this day first. Open it again and try once more.':'Otra persona cambió este día primero. Ábralo otra vez e intente de nuevo.',
  'The server did not accept this change.':'El servidor no aceptó este cambio.','Saved on this phone — it will be sent automatically':'Guardado en este teléfono — se mandará automáticamente',
  '"Every workday" needs one job all day':'"Cada día de trabajo" necesita un solo trabajo todo el día','No job of its own':'Sin trabajo propio','Monday–Friday':'lunes a viernes','Back':'Atrás','Book':'Reservar','the men go back to the crew':'los hombres vuelven a la cuadrilla','the app sees if it is a new job, a change, or an added job':'la app ve si es un trabajo nuevo, un cambio o un trabajo añadido','This day is a day off.':'Este día es día libre.','Until done':'Hasta terminar','Back to first job':'Volver al primer trabajo','Stay until I move them':'Quedarse hasta que yo los mueva','Done':'Terminado','Done, back to':'Terminado, volver a','open until done':'abierto hasta terminar','No':'No','Tap the job to save':'Toque el trabajo para guardar','They stay there until you or they mark it done':'Se quedan allí hasta que usted o ellos lo marquen como terminado','Stay late (optional)':'Quedarse tarde (opcional)','optional':'opcional','Done, send somewhere else':'Terminado, mandar a otro trabajo','Close':'Cerrar','This job repeats every workday':'Este trabajo se repite cada día de trabajo','The days before stay as they were':'Los días anteriores quedan como estaban','Stop it from this day on':'Detenerlo desde este día','Stop':'Detener','every workday':'cada día de trabajo','on, this crew has no job of its own':'en adelante, esta cuadrilla no tiene trabajo propio','Stop it':'Detenerlo','Pick the job':'Elija el trabajo','Tap a job, then confirm':'Toque un trabajo y confirme','Change':'Cambiar','Back to first job at':'Vuelven al primer trabajo a las','every crew':'todas las cuadrillas','Cancel':'Cancelar','Booking':'Reservando','Changing':'Cambiando','replaces':'reemplaza','New job from':'Trabajo nuevo desde','until then':'hasta entonces','has no job':'no tiene trabajo','Who?':'¿Quién?','From':'Desde','Until':'Hasta','How long?':'¿Cuánto tiempo?','Start of day':'Inicio del día','Now':'Ahora','A time':'Una hora','Rest of the day':'El resto del día','Whole crew':'Toda la cuadrilla','Pick people':'Elegir personas','Note (optional)':'Nota (opcional)','Book or change a job':'Reservar o cambiar un trabajo','Pick a later time':'Elija una hora más tarde','Pick at least one man':'Elija por lo menos un hombre','men':'hombres'};
+Object.assign(L26,{'%1 is after the end of the day (%2).':'%1 es después del fin del día (%2).','%1 is more than 3 hours before the day starts (%2).':'%1 es más de 3 horas antes de que empiece el día (%2).','%1 is in the evening and the day has not started yet (it starts at %2). Did you mean the morning?':'%1 es de la tarde y el día todavía no empezó (empieza a las %2). ¿Quiso decir la mañana?','Use %1':'Usar %1'});
 const T=s=>{try{return (lang()==='es'&&L26[s])||t(s);}catch(e){return s;}};const E=s=>esc(s==null?'':String(s));
 const DAY_START=480,DAY_END=1140,FRI_END=795,MONFRI=[1,2,3,4,5];
 const isFri=k=>new Date(k+'T12:00').getDay()===5;const endOf=k=>isFri(k)?FRI_END:DAY_END;
@@ -132,7 +133,7 @@ function draw(){const b=document.getElementById('p26Body');if(!b||!S)return;let 
     const tin=(f,v,fn)=>'<div style="margin:8px 0 0"><input type="time" value="'+min2hhmm(v)+'" onchange="'+fn+'"></div>';
     h='<div class="p26one"><h2>'+title+'</h2><div class="stat" style="background:'+({'bg-accent':'#e3edff','bg-warning':'#fff1d0','bg-success':'#dff5e6'}[st[0]])+'">'+E(st[1])+'</div>'
      +sec('Who?',seg('who',[['crew',T('Whole crew')],['people',T('Pick people')]])+(S.who==='people'?'<div class="p21pp">'+men(S.cid).map(m=>'<button type="button" class="'+(S.picked.includes(m.id)?'on':'')+'" onclick="P26.pick(\''+jsq(m.id)+'\')">'+E(String(m.name).split(' ')[0])+'</button>').join('')+'</div>':''))
-     +sec('From',seg('from',[['day',T('Start of day')]].concat(isT?[['now',T('Now')]]:[]).concat([['at',T('A time')]]))+(S.from==='at'?tin('at',S.at==null?720:S.at,'P26.at(this.value)'):''))
+     +sec('From',seg('from',[['day',T('Start of day')]].concat(isT?[['now',T('Now')]]:[]).concat([['at',T('A time')]]))+(S.from==='at'?tin('at',atNow(),'P26.at(this.value)')+'<div id="p26tw">'+twH()+'</div>':''))
      +sec('Until',seg('until',[['day',T('Rest of the day')],['home',T('Go home at')],['done',T('Until done')]].concat(hasFirst()?[['back',T('Back to first job at')]]:[]))
         +(S.until==='done'&&crewDay(S.cid,S.k).some(a=>a.start<oneStart())?seg('then',[['back',T('Back to first job')],['stay',T('Stay until I move them')]]):'')
         +(S.until==='back'?tin('back',backAt(),"P26.tm('back',this.value)"):'')
@@ -152,7 +153,7 @@ function draw(){const b=document.getElementById('p26Body');if(!b||!S)return;let 
   else if(S.mode==='man'){const e=D.emps.find(x=>x.id===S.emp)||{};const isT=S.k===todayK();
     h='<h2>'+E(T('Move'))+' '+E(e.name||'')+' · '+E(fmtDay(S.k))+'</h2>'+(real(loansFor(S.emp,S.k)).length?'<button type="button" class="p26back" onclick="P26.manBack()">↩ '+E(T('Back to his crew'))+'</button>':'')
      +seg('when',[['all',T('All day')]].concat(isT?[['now',T('From now')]]:[]).concat([['at',T('From a time')]]))
-     +(S.when==='at'?'<div style="margin:4px 2px 6px"><input type="time" id="p26at" value="'+min2hhmm(S.at==null?720:S.at)+'" onchange="P26.at(this.value)"></div>':'')+search();}
+     +(S.when==='at'?'<div style="margin:4px 2px 6px"><input type="time" id="p26at" value="'+min2hhmm(atNow())+'" onchange="P26.at(this.value)"></div><div id="p26tw">'+twH()+'</div>':'')+search();}
   else if(S.mode==='next'){h='<h2>'+E(T('Add a job'))+' · '+title+'</h2><div class="p21s">'+E(T('It goes on the list after the last job — no time to pick'))+'</div>'+search();}
   else if(S.mode==='add'){if(!S.site){h='<h2>'+E(T('Add another job'))+' · '+title+'</h2>'+search();}
     else{const M=men(S.cid);h='<h2>'+E(crewName(S.cid))+' → '+E((siteName(S.site)||'').split(',')[0])+'</h2><div class="p21s">'+E(T('Who goes there?'))+'</div>'
@@ -162,7 +163,7 @@ function draw(){const b=document.getElementById('p26Body');if(!b||!S)return;let 
 
 // ───────── ONE screen for Book / Edit / Add another job — the app reads the situation ─────────
 // no job that day → Booking · a job already there and you start at the start of the day → Changing (it replaces) · a time or "now" or some men → a new job from then
-const oneStart=()=>S.from==='now'?Math.max(DAY_START,Math.floor(stampMin()/5)*5):S.from==='at'?(S.at==null?720:S.at):DAY_START;
+const oneStart=()=>S.from==='now'?Math.max(DAY_START,Math.floor(stampMin()/5)*5):S.from==='at'?atNow():DAY_START;
 const hasFirst=()=>crewDay(S.cid,S.k).some(a=>a.start<oneStart());
 const backAt=()=>S.back==null?Math.min(oneStart()+60,endOf(S.k)-30):S.back;
 const oneEnd=()=>S.until==='back'?backAt():S.late==='yes'&&S.k===todayK()&&S.until!=='home'?Math.max(endOf(S.k),oneStart()+30):S.until==='done'?endOf(S.k):S.until==='home'?(S.home==null?endOf(S.k)-60:S.home):endOf(S.k);
@@ -173,7 +174,7 @@ function oneStatus(){const ex=crewDay(S.cid,S.k);const nm=s=>(siteName(s)||'').s
   if(S.from==='day')return ex.length?['bg-warning',T('Changing')+' · '+T('replaces')+' '+ex.map(a=>nm(a.site)).join(', ')]:['bg-accent',T('Booking')+' · '+crewName(S.cid)+' '+T('has no job')];
   const before=ex.filter(a=>a.start<st).pop();return ['bg-success',T('New job from')+' '+fMin(st)+(S.late==='yes'?' · '+T('Stay late'):'')+(S.until==='back'&&hasFirst()?' · '+T('Back to first job at')+' '+fMin(backAt()):'')+(before?' · '+nm(before.site)+' '+T('until then'):'')+(S.until==='done'?' · '+(S.then==='back'&&before?T('Back to first job'):T('Stay until I move them')):'')];}
 function backPiece(st,k){if(S.until!=='back')return [];const b=crewDay(S.cid,k).filter(a=>a.start<st).pop();return b?[{site:b.site,start:backAt(),end:endOf(k),note:'',remind:true}]:[];}
-async function saveOne(site){const {cid,k}=S;if(D.daysOff&&D.daysOff[k]&&D.daysOff[k].off&&!D.daysOff[k].deleted){toast(T('This day is a day off.'));return;}
+async function saveOne(site){const {cid,k}=S;if(atGuard())return;if(D.daysOff&&D.daysOff[k]&&D.daysOff[k].off&&!D.daysOff[k].deleted){toast(T('This day is a day off.'));return;}
   const st=oneStart(),en=oneEnd(),isEnd=en===endOf(k),note=(S.note||'').trim(),rem=S.from==='at'&&(st>nowMin()+2||k!==todayK());
   if(en<=st){toast(T('Pick a later time'));return;}
   if(S.who==='people'){if(!S.picked.length){toast(T('Pick at least one man'));return;}
@@ -226,8 +227,8 @@ async function removeJob(cid,k,i){const key=cid+'|'+k;const W=crewDay(cid,k);con
   {let r0=null;try{r0=ruleOn(cid,k);}catch(e){}OFFONG=!!(r0&&W.length===1&&(r.ongoing||r.exception||r.id==='ong'||r.site===r0.site));}
   if(W[i-1])W[i-1].end=r.end;else if(W[i+1])W[i+1].start=r.start;W.splice(i,1);
   await put([key],()=>{D.sched[key]=dayRow(key,W,k);},T('Saved'));}
-async function saveMan(site){const {emp,k,cid}=S;const isT=k===todayK();const e=D.emps.find(x=>x.id===emp);
-  const st=S.when==='now'&&isT?Math.max(DAY_START,Math.floor(stampMin()/5)*5):S.when==='at'?(S.at==null?720:S.at):(crewDay(cid,k)[0]||{start:DAY_START}).start;
+async function saveMan(site){const {emp,k,cid}=S;if(atGuard())return;const isT=k===todayK();const e=D.emps.find(x=>x.id===emp);
+  const st=S.when==='now'&&isT?Math.max(DAY_START,Math.floor(stampMin()/5)*5):S.when==='at'?atNow():(crewDay(cid,k)[0]||{start:DAY_START}).start;
   const key=loanKey(emp,k);const keep=real(loansFor(emp,k)).filter(a=>a.start<st).map(a=>Object.assign({},a,{end:(a.end==null||a.end>st)?st:a.end,remind:false}));
   const back=e&&e.crew&&crewDay(e.crew,k).some(a=>a.site===site)&&S.when==='all';
   const L=back?keep:keep.concat([{site,start:st,end:endOf(k),note:'',remind:S.when==='at'&&(st>nowMin()+2||!isT)}]);
@@ -306,6 +307,32 @@ const ownBack=(emp,k)=>oPut(emp,k,[]);
 const hKey=(cid,k)=>'H:'+k+':'+cid;
 const manHours=(cid,k)=>{const r=D.sched[hKey(cid,k)];return (r&&!r.deleted&&r.men)||{};};
 const crewHours=(cid,k)=>{const W=crewDay(cid,k);const l=W[W.length-1];return {st:W.length?W[0].start:DAY_START,en:!l||l.end==null?endOf(k):(l.home?l.end:Math.max(endOf(k),l.end))};};
+// Baruch 12/7 (the 1 AM incident: the time wheel started at 1:30 AM, the hour was spun past 12 and 6:45 AM became 6:45 PM; the next job, after the end of the day, was dropped without a word).
+// winOf = the work day of a crew (or of one man with his own hours); atStart = where a new "At a time" wheel starts; atCheck = is the picked time outside the day
+// (blocks the save, offers the same clock time in the other half of the day) or a likely AM/PM slip (a hint, never blocks)
+const winOf=(cid,k,man)=>{const CH=crewHours(cid,k);let st=CH.st,en=CH.en;const mh=man?manHours(cid,k)[man]:null;if(mh){if(mh.st!=null)st=mh.st;if(mh.en!=null)en=mh.en;}const ds=Math.min(st,DAY_START);return {st,en,ds,lo:ds-180};};
+const atStart=(cid,k,man,skipId)=>{const w=winOf(cid,k,man);const nm=nowMin();const cap=Math.max(w.en-30,w.st);
+  if(k===todayK()&&nm>=w.st&&nm<w.en){const v=Math.min(Math.ceil((nm+30)/30)*30,23*60+30);return v>=w.en?cap:v;}   // the day is running: now + 30 as before
+  let L=man?real(loansFor(man,k)):[];if(!L.length)L=crewDay(cid,k);L=L.filter(a=>!a.with&&a.id!==skipId);
+  if(L.length)return Math.max(0,Math.min(Math.max.apply(null,L.map(a=>a.start))+60,cap));
+  return w.st;};
+const atCheck=(cid,k,man,m)=>{if(m==null||isNaN(m))return null;const w=winOf(cid,k,man);const twin=m>=720?m-720:m+720;const tw=(twin>=w.lo&&twin<w.en)?twin:null;
+  if(m>=w.en)return {block:true,kind:'late',m,twin:tw,en:w.en,ds:w.ds};if(m<w.lo)return {block:true,kind:'early',m,twin:tw,en:w.en,ds:w.ds};
+  const nm=nowMin(),t0=todayK();if(m>=720&&tw!=null&&(k>t0||(k===t0&&nm<w.ds)))return {block:false,kind:'pm',m,twin:tw,en:w.en,ds:w.ds};return null;};
+const atBlock=(cid,k,man,v)=>{const c=atCheck(cid,k,man,typeof v==='number'?v:hhmm2min(v));return c&&c.block?c:null;};
+const twFill=(x,a,b)=>x.replace('%1',a).replace('%2',b==null?'':b);
+function twCss(){if(document.getElementById('p26twcss'))return;const st=document.createElement('style');st.id='p26twcss';
+  st.textContent='.p26tw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 0 8px;padding:7px 10px;border-radius:9px;font-size:13px;font-weight:600;line-height:1.35;max-width:100%;box-sizing:border-box}.p26tw.blk{color:var(--red);background:var(--red-bg)}.p26tw.soft{color:var(--amber);background:var(--amber-bg)}.p26tw span{flex:1 1 170px;min-width:0}.p26tw button{font:inherit;font-size:13px;font-weight:700;color:#fff;background:#2563c9;border:0;border-radius:999px;padding:6px 14px;cursor:pointer;flex:none}';document.head.appendChild(st);}
+// fn = the JS the "Use …" button runs, with %v for the other time as HH:MM
+function twHtml(cid,k,man,val,fn){try{const m=typeof val==='number'?val:hhmm2min(val);const c=atCheck(cid,k,man,m);if(!c)return '';twCss();const tx=fMin(m);
+  const msg=c.kind==='late'?twFill(T('%1 is after the end of the day (%2).'),tx,fMin(c.en)):c.kind==='early'?twFill(T('%1 is more than 3 hours before the day starts (%2).'),tx,fMin(c.ds)):twFill(T('%1 is in the evening and the day has not started yet (it starts at %2). Did you mean the morning?'),tx,fMin(c.ds));
+  const btn=c.twin!=null?'<button type="button" onclick="event.stopPropagation();'+fn.replace('%v',min2hhmm(c.twin))+'">'+E(twFill(T('Use %1'),fMin(c.twin)))+'</button>':'';
+  return '<div class="p26tw '+(c.block?'blk':'soft')+'" data-tw role="alert" onclick="event.stopPropagation()"><span>'+E(msg)+'</span>'+btn+'</div>';}catch(e){return '';}}
+// the older one-screen forms (one / man): the warning lives in #p26tw under the time input
+const oneMan=()=>S.mode==='man'?S.emp:null;const atDef=()=>atStart(S.cid,S.k,oneMan());const atNow=()=>S.at==null?atDef():S.at;
+const twH=()=>twHtml(S.cid,S.k,oneMan(),atNow(),"P26.atUse('%v')");
+const twShow=()=>{const e=document.getElementById('p26tw');if(e){e.innerHTML=twH();try{e.scrollIntoView({block:'nearest'});}catch(x){}}};
+const atGuard=()=>{if(!S||!((S.mode==='one'&&S.from==='at')||(S.mode==='man'&&S.when==='at')))return false;if(atBlock(S.cid,S.k,oneMan(),atNow())){twShow();return true;}return false;};
 async function setHours(cid,k,st,en,sel){const CH=crewHours(cid,k);if(st==null)st=CH.st;if(en==null)en=CH.en;if(!(en>st)){toast(T('Go home must be after the start'));return;}
   const all=men(cid).map(m=>m.id);sel=(sel||[]).filter(id=>all.includes(id));
   if(!sel.length||sel.length===all.length){if(st===CH.st&&en===CH.en){closeJob();try{renderSched();}catch(e){}return;}
@@ -539,7 +566,7 @@ async function setMorning(cid,k,ref){if(!schedCanEdit())return;const g=gFind(cid
 // Baruch 12/3: on a man's own job — "All day here" (stay:true) or "Back to the crew when done" (stay:false); his Home, his schedule page and the card follow it
 async function setStay(cid,k,ref,v){if(!schedCanEdit())return;const g=gFind(cid,k,ref);if(!g)return;const fn=a=>Object.assign({},a,{stay:!!v});
   await done1(g.men.map(m=>loanKey(m,k)),()=>gApply(g,k,fn));try{renderSched();}catch(e){}}
-window.P26={saveEdit:(c,k,r,ch)=>applyEdit(c,k,r,ch),tellWho,keep:n=>{KEEP=n;},setDone:(c,k,i,m,a)=>setDone(c,k,i,m,a),setStay:(c,k,i,v)=>setStay(c,k,i,v),setMorning:(c,k,i)=>setMorning(c,k,i),setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
+window.P26={winOf,atStart,atCheck,atBlock,twHtml,saveEdit:(c,k,r,ch)=>applyEdit(c,k,r,ch),tellWho,keep:n=>{KEEP=n;},setDone:(c,k,i,m,a)=>setDone(c,k,i,m,a),setStay:(c,k,i,v)=>setStay(c,k,i,v),setMorning:(c,k,i)=>setMorning(c,k,i),setWith:(c,k,i,w)=>setWith(c,k,i,w),repeat:(c,k,i,h)=>repeatJob(c,k,i,h),stopAt:(c,k,kd)=>stopAt(c,k,kd),setAfter,
   edit:(cid,k)=>{ED={cid,k};renderSched();setTimeout(()=>{const c=document.querySelector('#todayBoard .p23card[data-crew="'+cid+'"]');if(c)try{c.scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}},50);},
   done:()=>{ED=null;renderSched();},
   editJob:i=>{const {cid,k}=ED;openSheet({mode:'job',cid,k,i,one:crewDay(cid,k).length<=1});},
@@ -551,7 +578,7 @@ window.P26={saveEdit:(c,k,r,ch)=>applyEdit(c,k,r,ch),tellWho,keep:n=>{KEEP=n;},s
   nextSite:(c,k,s)=>nextSite(c,k,s),rm:(c,k,i)=>rmJob(c,k,i),goNow:(c,k,i)=>goNow(c,k,i),setTimes:(c,k,i,f,u)=>setTimes(c,k,i,f,u),setNote:(c,k,i,v)=>setNote(c,k,i,v),up:(c,k,i)=>moveUp(c,k,i),ownAdd:(c,k,e,s2)=>ownAdd(c,k,e,s2),secAdd:(c,k,e,s2)=>secAdd(c,k,e,s2),ownBack:(e,k)=>ownBack(e,k),manHours,crewHours,setHours:(c,k,st,en,sel)=>setHours(c,k,st,en,sel),menFor:(c,k,r,sel,at)=>menFor(c,k,r,sel,at),addDraft:d=>addDraft(d),setTime:(c,k,i,v)=>setTime(c,k,i,v),
   pickMen:(cid,k,id)=>{const a=crewDay(cid,k).find(x=>x.id===id);if(a)openSheet({mode:'add',cid,k,site:a.site,picked:[],rmAfter:crewDay(cid,k).length>1?id:null});},
   recent:(cid,k)=>recent(cid,k),find:q=>D.sites.filter(s=>s&&!s.deleted&&!s.mergedInto&&!s.tgone&&String(s.name||'').toLowerCase().includes(q)),
-  set:(key,v)=>{if(key==='site'){S.site=v||null;S.picked=[];}else S[key]=v;if((key==='when'||key==='from')&&v==='at'&&S.at==null)S.at=720;if(key==='until'&&v==='home'&&S.home==null)S.home=endOf(S.k)-60;if(key==='who'&&v==='crew')S.picked=[];if(S.mode==='one'&&(S.who==='people'||S.from!=='day'))S.how='day';draw();},
+  set:(key,v)=>{if(key==='site'){S.site=v||null;S.picked=[];}else S[key]=v;if((key==='when'||key==='from')&&v==='at'&&S.at==null)S.at=atDef();if(key==='until'&&v==='home'&&S.home==null)S.home=endOf(S.k)-60;if(key==='who'&&v==='crew')S.picked=[];if(S.mode==='one'&&(S.who==='people'||S.from!=='day'))S.how='day';draw();},
   one:(cid,k)=>{if(!schedCanEdit())return;openSheet(Object.assign({mode:'one',cid,k,who:'crew',picked:[],at:null,until:'day',home:null,how:'day',note:'',then:'back',late:'no',back:null,site:null},oneDefaults(cid,k)));},
   note:v=>{S.note=v;},
   go:()=>{if(S&&S.mode==='one'&&S.site)return saveOne(S.site);},
@@ -562,7 +589,8 @@ window.P26={saveEdit:(c,k,r,ch)=>applyEdit(c,k,r,ch),tellWho,keep:n=>{KEEP=n;},s
   finish:(cid,k,send)=>{const now=Math.max(DAY_START,Math.floor(stampMin()/5)*5);const key=cid+'|'+k;const W=crewDay(cid,k);const o=W.find(a=>a.open);const ids=men(cid).map(m=>m.id).filter(id=>real(loansFor(id,k)).some(a=>a.open));
     const fix=L=>{const out=[];L.forEach(a=>{if(a.open){const r=send?null:a.ret;out.push(Object.assign({},a,{end:Math.max(a.start+5,now),open:false,ret:undefined,home:false}));if(r&&endOf(k)>now)out.push({site:r,start:Math.max(a.start+5,now),end:endOf(k),note:''});}else out.push(a);});return out;};
     put([key].concat(ids.map(id=>loanKey(id,k))),()=>{if(o)D.sched[key]=dayRow(key,fix(W),k);ids.forEach(id=>{const lk=loanKey(id,k);D.sched[lk]=loanRow(id,lk,fix(real(loansFor(id,k))),k);});},T('Saved')).then(ok=>{if(ok&&send)P21.send(cid,k,{when:'now'});});},
-  at:v=>{S.at=hhmm2min(v);},
+  at:v=>{S.at=hhmm2min(v);const e=document.getElementById('p26tw');if(e)e.innerHTML=twH();},
+  atUse:v=>{S.at=hhmm2min(v);const sc=document.querySelector('.p26sh');const t=sc?sc.scrollTop:0;draw();if(sc)sc.scrollTop=t;},
   q:v=>{S.q=v;const l=document.getElementById('p26list');if(l)l.innerHTML=jobList();},
   pick:id=>{const i=S.picked.indexOf(id);if(i>=0)S.picked.splice(i,1);else S.picked.push(id);draw();},
   job:id=>{if(S.mode==='one'){S.site=id;const sc=document.querySelector('.p26sh');const t=sc?sc.scrollTop:0;draw();if(sc)sc.scrollTop=t;return;}if(S.mode==='next')return saveNext(id);if(S.mode==='book')return saveBook(id);if(S.mode==='gjob')return saveGroup(S.g,a=>Object.assign(a,{site:id}));if(S.mode==='job')return saveJob(id);if(S.mode==='man')return saveMan(id);if(S.mode==='add'){S.site=id;S.q='';draw();}},

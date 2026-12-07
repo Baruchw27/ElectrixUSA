@@ -219,7 +219,11 @@ function dayMerge(asgs,own){const M=asgs.map(a=>Object.assign({},a));let last=-1
 const pnSame=(cid,k,a,gm)=>{const j=P.jx;return !!(P.jo&&j&&j.cid===cid&&j.k===k&&j.site===a.site&&(j.gm?(gm&&gm.some(g=>g.id===j.m)):(!gm&&a.id===j.id)));};
 const pnChip=(l,on,fn)=>'<span'+(on?' class="on"':'')+' onclick="'+fn+'">'+l+'</span>';
 const pnRow=(ic,lab,chips,more,right)=>'<div class="p23pr"><div class="p23pl">'+ic+E(T(lab))+(right||'')+'</div><div class="p23pc">'+chips+'</div>'+(more||'')+'</div>';
-const pnIn=(v,fn)=>{const f=fn.replace(/this\.value\)$/,"this.value,'~')");return '<div class="p23pi"><input type="time" value="'+E(v)+'" oninput="'+f+'" onchange="'+f+'" onblur="P23.pnB()"></div>';};
+const pnIn=(v,fn,warn)=>{const f=fn.replace(/this\.value\)$/,"this.value,'~')");return '<div class="p23pi"><input type="time" value="'+E(v)+'" oninput="'+f+'" onchange="'+f+'" onblur="P23.pnB()"></div>'+(warn||'');};
+// Baruch 12/7: which crew / day / man the open panel is about (a new job = the draft, a booked job = P.ctx) — for the time check under the "At a time" input
+const chkOf=()=>{const d=P.draft,x=P.ctx;if(d)return {cid:d.cid,k:d.k,man:d.sec&&String(d.sec).split(',').length===1?String(d.sec):null};return x?{cid:x.cid,k:x.k,man:x.man||null}:null;};
+const twOf=v=>{try{const c=chkOf();return c?P26.twHtml(c.cid,c.k,c.man,v,"P23.pn('f','%v')"):'';}catch(e){return '';}};
+const twBad=v=>{try{const c=chkOf();return !!(c&&P26.atBlock(c.cid,c.k,c.man,v));}catch(e){return false;}};
 function pnPanel(X){const open=P.po||'';const tm=X.tm,V=X.d;const tt=v=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');return m?fMin((+m[1])*60+(+m[2])):'';};const ad=s=>scAddr(s).a.replace(/&amp;/g,'&');
   // 1 · Time choices
   let c1='';if(X.tStart)c1+=pnChip(E(T('Start of day')),tm==='start',"P23.pn('t','start')");
@@ -227,7 +231,7 @@ function pnPanel(X){const open=P.po||'';const tm=X.tm,V=X.d;const tt=v=>{const m
   if(X.tLater)c1+=pnChip(E(T('Later')),tm==='later',"P23.pn('t','later')");
   (X.afters||[]).forEach(s=>{c1+=pnChip(E(T('After'))+' '+scAddr(s).a,tm==='after'&&X.afterOn===s,"P23.pn('t','after','"+jsq(s)+"')");});
   c1+=pnChip(E(T('At a time')),tm==='at',"P23.pn('t','at')");
-  const o1='<div class="p23pc">'+c1+'</div>'+(tm==='at'?pnIn(X.atVal,"P23.pn('f',this.value)"):'');
+  const o1='<div class="p23pc">'+c1+'</div>'+(tm==='at'?pnIn(X.atVal,"P23.pn('f',this.value)",twOf(X.atVal)):'');
   // 2 · Men
   let o2='';if(X.mShow){let m=X.noAll?'':pnChip(E(T('Whole crew')),X.mAll,"P23.pn('m','')");X.guys.forEach(g=>{m+=pnChip(E(fnm(g)),!X.mAll&&X.mSel.has(g.id),"P23.pn('m','"+jsq(g.id)+"')");});o2='<div class="p23pc">'+m+'</div>';}
   // 3 · When done
@@ -244,7 +248,7 @@ function pnPanel(X){const open=P.po||'';const tm=X.tm,V=X.d;const tt=v=>{const m
   if(X.canUp||X.upN)o4+='<div class="p23pc">'+(X.canUp?'<span aria-label="'+E(T('Move up'))+'" onclick="P23.pn(\'up\')">'+JIC.up+E(T('Up'))+'</span>':'')+(X.upN?'<em>'+E(T('Up'))+' ×'+X.upN+'</em>':'')+'</div>';
   // the grey line: the current answers in words (updates as choices are staged)
   const sm=[];if(X.mShow)sm.push(X.mAll?T('Whole crew'):X.guys.filter(g=>X.mSel.has(g.id)).map(fnm).join(', '));
-  sm.push(tm==='start'?T('Start of day').toLowerCase():tm==='now'?T('Now').toLowerCase():tm==='later'?T('Later').toLowerCase():tm==='at'?T('at')+' <i data-ta>'+tt(X.atVal)+'</i>':T('after')+' '+(X.afterOn?ad(X.afterOn):''));
+  sm.push(tm==='start'?T('Start of day').toLowerCase()+(X.stReal!=null?' ('+fMin(X.stReal)+')':''):tm==='now'?T('Now').toLowerCase():tm==='later'?T('Later').toLowerCase():tm==='at'?T('at')+' <i data-ta>'+tt(X.atVal)+'</i>':T('after')+' '+(X.afterOn?ad(X.afterOn):''));
   sm.push(V.cur==='done'?(V.next?T('Until done').toLowerCase()+', '+T('then')+' '+ad(V.next):T('All day').toLowerCase()):V.cur==='stays'?T('Stays at')+' '+ad(V.site):V.cur==='all'?T('All day').toLowerCase():V.cur==='until'?T('until')+' <i data-ua>'+tt(V.untilVal)+'</i>':V.cur==='back'?T('Back to')+' '+(V.ret?ad(V.ret):''):V.cur==='crew'?T('Back to crew').toLowerCase():T('with')+' '+(V.wcr?E(V.wcr.name):''));
   if(X.rep&&X.rep.cur==='week')sm.push(T('this week'));if(X.rep&&X.rep.cur==='ong')sm.push(T('every workday'));if(X.upN)sm.push(T('Up')+' ×'+X.upN);
   // which chips carry an answer that is not the default (a small dot)
@@ -291,7 +295,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     const ids0=gm?gm.map(g=>g.id):[];const msel=new Set(pe.men?pe.men:ids0);const toPart=!gm&&!!pe.men&&pe.men.length>0&&pe.men.length<guys.length;
     const ownB=sec?[...new Set(info.slice(0,i).map(y=>y.a.site).filter(z=>z!==a.site))].reverse():[];const secL=sec?[...new Set(ownB.concat(cs))]:[];   // a man's own part: his own earlier jobs first (latest first), then the crew job
     const afters=sec?secL:(gm||toPart)?cs:(pvS?[pvS]:[]);const afterOn0=a.after||(!gm&&tm0==='after'?pvS:'');
-    const atVal0=(a.timed||(!a.seq&&!a.after&&a.start>st0))?hh0(a.start):dflt;
+    const manX=gm?(gm.length===1?gm[0].id:null):(sec&&sec.men.length===1?sec.men[0].id:null);const atVal0=((a.seq||a.after)&&!a.timed)?hh0((()=>{try{return P26.atStart(c.id,k,manX,a.id);}catch(e){return 13*60;}})()):hh0(a.start);   // 12/7: a saved job shows its own time (the placeholder start of a 'then' job does not count)
     const wcr=gm?(a.with?D.crews.find(y=>y.id===a.with):D.crews.find(y=>y.id!==c.id&&real(slotAsgs(y.id+'|'+k)).some(z=>z.site===a.site))):null;
     const dvS=a.with?'follows':a.stay===true?'all':a.ret?'back':(a.until&&a.end!=null)?'until':a.stay===false?'crew':'done';
     const lastG=!!gm&&i===info.length-1;const dfD=lastG?(allDayOwn(c.id,real(loansFor(gm[0].id,k)),k)?'all':'crew'):'done';
@@ -303,9 +307,9 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     const earlier=sec?secL.slice(0,3):gm?cs.slice():[...new Set(info.slice(0,i).filter(y=>!y.gm&&y.a.site!==a.site).map(y=>y.a.site))];if(a.ret&&!earlier.includes(a.ret))earlier.push(a.ret);
     let upN=0;if(canUp){for(let j=i-1;j>=0&&!info[j].cls&&(sec||(!gm&&!info[j].gm));j--)upN++;}const upDone=pe.up||0;
     const note0=a.note||'';const rep0=isOng?'ong':'day';
-    P.ctx={cid:c.id,k,ref,gm:!!gm,sec:!!sec,ids:ids0,site:a.site,isOng,upMax:upN,cur:{tm:tm0,afterOn:afterOn0,atVal:atVal0,dv:dv0,ret:a.ret||'',untilVal:untilVal0,note:note0,rep:rep0,dflt}};
+    P.ctx={cid:c.id,k,man:manX,ref,gm:!!gm,sec:!!sec,ids:ids0,site:a.site,isOng,upMax:upN,cur:{tm:tm0,afterOn:afterOn0,atVal:atVal0,dv:dv0,ret:a.ret||'',untilVal:untilVal0,note:note0,rep:rep0,dflt}};
     const dirty=!!(pe.t||pe.men||pe.d||pe.note!=null||pe.rep||pe.up);
-    return pnPanel({tExpl:!!(a.after||pe.t),tStart:!!gm||i===0||toPart,tNow:live&&((cls!=='now'&&cls!=='go')||tm==='now'),tLater:tm==='later'&&!pe.t,afters,tm,afterOn,atVal,rm:'P26.rm('+A+",'"+jsq(ref)+"')",
+    return pnPanel({stReal:(tm==='start'&&tm0==='start'&&a.start!==DAY_START)?a.start:null,tExpl:!!(a.after||pe.t),tStart:!!gm||i===0||toPart,tNow:live&&((cls!=='now'&&cls!=='go')||tm==='now'),tLater:tm==='later'&&!pe.t,afters,tm,afterOn,atVal,rm:'P26.rm('+A+",'"+jsq(ref)+"')",
       mShow:guys.length>1,mAll:!sec&&(!msel.size||msel.size===guys.length),noAll:!!sec,mSet:sec?!!pe.men:null,mSel:msel,guys,
       d:{cur:dv,dflt:dfD,wcr,site:a.site,next:info[i+1]?info[i+1].a.site:'',all:!!gm&&i===info.length-1,earlier,ret,crewBack:!!gm,untilVal},
       note:pe.note!=null?pe.note:note0,rep:canRep?{cur:pe.rep||rep0,stop:isOng&&!(ruleFor(c.id,k)||{}).to,A,isT}:null,canUp:upN>upDone,upN:upDone,sv:{on:dirty,saving:P.sav,fn:"P23.pn('s')"}});};
@@ -347,7 +351,7 @@ function jobList(c,asgs,k,ed,extra,GR,sec){const cfRow=(cid,k,a,sc)=>{if(!cfMatc
     const timeTxt=d.tm==='at'?T('at')+' '+tt(d.from):d.tm==='after'&&afterOn&&!(empty)&&(d.af||sec||part)?T('after')+' '+scAddr(afterOn).a.replace(/&amp;/g,'&'):d.tm==='now'?T('Now'):d.tm==='start'&&!empty?T('Start of day'):'';
     const sub=[ad.b.replace(/&amp;/g,'&'),rp==='week'?T('this week'):rp==='ong'?T('every workday'):'',part?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', '):'',timeTxt].filter(Boolean).join(' · ');
     const wc=d.wf?wc0:null;let h='<div class="p23jr nw"><span class="a"><b>'+(wc?E(T('With')+' '+wc.name):ad.a)+'</b><i>'+E((sec?guys.filter(g=>sel.includes(g.id)).map(fnm).join(', ')+' · ':'')+(wc?ad.a.replace(/&amp;/g,'&')+' · ':'')+sub)+'</i>'+(d.note?'<q>'+E(d.note)+'</q>':'')+'</span><span class="s">'+E(T('New'))+(d.from?'<small class="at">'+E(T('at')+' '+tt(d.from))+'</small>':'')+(d.until?'<small>'+E(T('till')+' '+tt(d.until))+'</small>':'')+'</span></div>';
-    h+=pnPanel({tExpl:!!d.af,tStart:true,tNow:live,afters:cs,tm:d.tm,afterOn,atVal:d.from||dflt,rm:'P23.dX()',mShow:guys.length>1,mAll:!sec&&(!sel.length||sel.length===guys.length),noAll:!!sec,mSet:sec?!(sel.length===sec.men.length&&sec.men.every(g=>sel.includes(g.id))):null,mSel:new Set(sel),guys,
+    h+=pnPanel({tExpl:!!d.af,tStart:true,tNow:live,afters:cs,tm:d.tm,afterOn,atVal:d.from||(()=>{try{return hh0(P26.atStart(c.id,k,chkOf().man));}catch(e){return dflt;}})(),rm:'P23.dX()',mShow:guys.length>1,mAll:!sec&&(!sel.length||sel.length===guys.length),noAll:!!sec,mSet:sec?!(sel.length===sec.men.length&&sec.men.every(g=>sel.includes(g.id))):null,mSel:new Set(sel),guys,
       d:{cur:dv,dflt:dfD,wcr:wcrD,site:d.site,next:up>0&&info[info.length-up]?info[info.length-up].a.site:'',all:(part||!!sec)&&!up,earlier,ret:d.ret||'',crewBack:part||!!sec,untilVal:d.until||dflt},
       note:d.note||'',rep:empty?{cur:rp}:null,canUp:mu>up&&!d.with,upN:up,sv:{on:true,saving:P.sav,fn:'P23.dSave()'}});
     rows.splice(rows.length-up,0,h);}
@@ -542,7 +546,7 @@ window.P23={
       if(w==='t'){d.pu=false;if(a==='start'){d.tm='start';d.go=false;d.from='';d.t='';d.af='';d.w='start';d.up=(!d.sec&&d.hasJobs)?(d.maxUp||0):0;}
         else if(a==='now'){d.tm='now';d.go=true;d.from='';d.t='';d.af='';d.w='now';d.up=0;}
         else if(a==='after'){d.tm='after';d.af=b;d.go=false;d.from='';d.t='';d.w='after';d.a=b;d.up=d.sec?0:Math.min((d.upFor||{})[b]||0,d.maxUp||0);}
-        else if(a==='at'){d.tm='at';d.go=false;d.af='';d.w='at';if(!d.from)d.from=dflt;d.t=d.from;d.up=0;}}
+        else if(a==='at'){d.tm='at';d.go=false;d.af='';d.w='at';if(!d.from)d.from=(()=>{try{return hh0(P26.atStart(d.cid,d.k,chkOf().man));}catch(e){return dflt;}})();d.t=d.from;d.up=0;}}
       else if(w==='f'){d.from=a||'';d.t=a||'';}
       else if(w==='m'){if(d.sec){if(a!==''){d.sel=(d.sel||[]).slice();const i=d.sel.indexOf(a);if(i<0)d.sel.push(a);else if(d.sel.length>1)d.sel.splice(i,1);}}else if(a==='')d.sel=[];else{d.sel=(d.sel||[]).slice();const i=d.sel.indexOf(a);if(i<0)d.sel.push(a);else d.sel.splice(i,1);if(d.sel.length===n)d.sel=[];}}
       else if(w==='d'){if(a==='until'){d.pu=true;}else{d.pu=false;d.until='';d.ret='';d.done='';
@@ -566,12 +570,15 @@ window.P23={
     if(w==='r'){if(a==='day'&&x.isOng)return P26.repeat(x.cid,x.k,x.ref,'day');pe.rep=a;tidy();renderSched();return;}   // stopping a running "every workday" asks first, as before
     if(w==='up'){pe.up=Math.min((pe.up||0)+1,x.upMax||0);tidy();renderSched();return;}
     if(w==='s'){const ch={};if(pe.t)ch.t=pe.t;if(pe.d)ch.d=pe.d;if(pe.note!=null)ch.note=pe.note;if(pe.up)ch.up=pe.up;if(pe.rep)ch.rep=pe.rep;if(pe.men)ch.men=pe.men;if(!Object.keys(ch).length)return;
+      if(ch.t&&ch.t.kind==='at'&&twBad(ch.t.at)){P.po='t';renderSched();return;}   // 12/7: a time outside the day is asked about, not saved
       return P23.pnRun(x.cid,x.k,x.site,()=>P26.saveEdit(x.cid,x.k,x.ref,ch));}},
   pnSum:w=>{const pn=document.querySelector('.p23pn');if(!pn)return;const d=P.draft,pe=P.pe||{};
     const tt=m=>fMin(m);const hm=v=>{const q=/^(\d\d):(\d\d)$/.exec(v||'');return q?(+q[1])*60+(+q[2]):null;};
     let v=null;if(d)v=w==='f'?d.from:d.until;else v=w==='f'?(pe.t&&pe.t.at):(pe.d&&pe.d.at);
     if(v==null&&!d&&P.ctx)v=w==='f'?P.ctx.cur.atVal:P.ctx.cur.untilVal;
     const el=pn.querySelector(w==='f'?'i[data-ta]':'i[data-ua]');if(el&&hm(v)!=null)el.textContent=tt(hm(v));
+    if(w==='f'&&d&&hm(v)!=null){try{const row=document.querySelector('#todayBoard .p23jr.nw');if(row){const at=T('at')+' '+tt(hm(v));const sm=row.querySelector('small.at');if(sm)sm.textContent=at;const i=row.querySelector('.a i');if(i){const pp=i.textContent.split(' · ');if(pp.length&&pp[pp.length-1].indexOf(T('at')+' ')===0){pp[pp.length-1]=at;i.textContent=pp.join(' · ');}}}}catch(e){}}   // 12/7: the card's own "at …" follows the time being typed
+    if(w==='f'){const old=pn.querySelector('[data-tw]');if(old)old.remove();const pi=pn.querySelector('.p23pi');const h=hm(v)!=null?twOf(v):'';if(h&&pi)pi.insertAdjacentHTML('afterend',h);}
     const dirty=d?true:Object.keys(pe).length>0;let pf=pn.querySelector('.p23pf');
     if(dirty&&!pf){pf=document.createElement('div');pf.className='p23pf';pf.innerHTML='<span>'+E(T('Not saved yet'))+'</span><button type="button" class="p23pb" onclick="event.stopPropagation();P23.pn(\'s\')">'+E(T('Save'))+'</button>';pn.appendChild(pf);}
     else if(!dirty&&pf&&!d)pf.remove();},
@@ -583,7 +590,8 @@ window.P23={
     cf.shown=false;shut();P.conf=cf;renderSched();setTimeout(()=>{if(P.conf===cf){P.conf=null;const a=document.activeElement;if(!(a&&a.tagName==='INPUT'&&a.closest&&a.closest('.p23pn')))renderSched();}},cf.kind==='ok'?6000:10000);},
   dV:(f,v,draw)=>{if(P.draft){P.draft[f]=v||'';if(draw)renderSched();}},dX:()=>{P.draft=null;P.pmSel=[];renderSched();},dR:v=>{const d=P.draft;if(!d)return;d.rep=v;if(v!=='day'){d.sel=[];d.go=false;}renderSched();},
   dW:v=>{if(P.draft){P.draft.wf=!!v;renderSched();}},
-  dSave:()=>{const d=P.draft;if(!d)return;if(d.with&&!d.wf)d.with='';if(d.mp){d.sel=P.pmSel.slice();d.w=P.pmW;d.t=P.pmT;d.a=P.pmA;}if(d.with){const c=D.crews.find(x=>x.id===d.cid);const n=crewGuys(c||{id:d.cid}).length;if(!d.sel.length||d.sel.length>=n){toast(T('Pick the men who go with that crew'));return;}}const el=document.querySelector('#todayBoard .p23nt');if(el&&!d.tp&&!d.mp)d.note=el.value||'';P23.pnRun(d.cid,d.k,d.site,()=>P26.addDraft(d));},pmW:(w,d)=>{P.pmW=w;if(w==='at'&&!P.pmT)P.pmT=d;if(w==='after'&&!P.pmA)P.pmA=d;renderSched();},pmA:s=>{P.pmA=s;renderSched();},pmTm:v=>{P.pmT=v;},pmAt:()=>P.pmW==='at'?P.pmT:(P.pmW==='later'?'later':(P.pmW==='after'&&P.pmA?'after:'+P.pmA:null)),
+  dSave:()=>{const d=P.draft;if(!d)return;if(d.with&&!d.wf)d.with='';if(d.mp){d.sel=P.pmSel.slice();d.w=P.pmW;d.t=P.pmT;d.a=P.pmA;}if(d.with){const c=D.crews.find(x=>x.id===d.cid);const n=crewGuys(c||{id:d.cid}).length;if(!d.sel.length||d.sel.length>=n){toast(T('Pick the men who go with that crew'));return;}}{const tv=d.mp?(d.w==='at'?d.t:null):(d.tm==='at'?d.from:null);if(tv&&twBad(tv)){P.po='t';renderSched();return;}}   // 12/7: a time outside the day is asked about, not dropped
+    const el=document.querySelector('#todayBoard .p23nt');if(el&&!d.tp&&!d.mp)d.note=el.value||'';P23.pnRun(d.cid,d.k,d.site,()=>P26.addDraft(d));},pmW:(w,d)=>{P.pmW=w;if(w==='at'&&!P.pmT)P.pmT=d;if(w==='after'&&!P.pmA)P.pmA=d;renderSched();},pmA:s=>{P.pmA=s;renderSched();},pmTm:v=>{P.pmT=v;},pmAt:()=>P.pmW==='at'?P.pmT:(P.pmW==='later'?'later':(P.pmW==='after'&&P.pmA?'after:'+P.pmA:null)),
   man:key=>{const v=P.mn===key?null:key;shut();P.mn=v;renderSched();},
   hr:fk=>{const v=P.hr===fk?null:fk;shut();P.hr=v;renderSched();},hrV:(w,v)=>{const m=/^(\d\d):(\d\d)$/.exec(v||'');if(!m)return;const t=(+m[1])*60+(+m[2]);if(w==='s')P.hrS=t;else P.hrE=t;},
   hrGo:()=>{if(!P.hr)return;const x=P.hr.split('|');const own=(x[2]||'').split(/[,+]/).filter(Boolean);const c=D.crews.find(y=>y.id===x[0]);const n=crewGuys(c||{id:x[0]}).length;P26.setHours(x[0],x[1],P.hrS,P.hrE,x[3]==='s'&&own.length<n?own:(P.pmSel.length?P.pmSel.slice():(own.length&&own.length<n?own:[])));},
