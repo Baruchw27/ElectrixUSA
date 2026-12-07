@@ -89,7 +89,8 @@ const S_ES={"New request":"Nuevo pedido","Open":"Abiertos","Done":"Terminados","
 "Lighting & fans":"Luces y abanicos","Conduit & fittings":"Tubería y conectores","Low voltage":"Bajo voltaje","Tape & supplies":"Cinta y varios",
 "Wire":"Cable","Boxes":"Cajas","Devices":"Dispositivos","Breakers":"Breakers","Lights":"Luces","Conduit":"Tubería","Low volt":"Bajo volt.","Misc":"Varios",
 "pc":"pza","ft":"pies","coil":"rollo","roll":"rollo","reel":"carrete","spool":"carrete","box":"caja","pack":"paquete","bag":"bolsa","stick":"tramo","pair":"par","set":"juego","kit":"kit","tube":"tubo","bottle":"botella","can":"lata","sheet":"hoja",
-"custom":"especial","Something missing at":"Falta algo en","All here at":"Todo llegó en","Material request":"Pedido de material","Note":"Nota","Edit":"Editar"};
+"custom":"especial","Something missing at":"Falta algo en","All here at":"Todo llegó en","Material request":"Pedido de material","Note":"Nota","Edit":"Editar",
+"Only PDF files can be added here":"Aquí solo se pueden agregar archivos PDF","Remove this PDF":"Quitar este PDF","Add a PDF":"Agregar un PDF","PDF removed":"PDF quitado","Could not add the PDF":"No se pudo agregar el PDF"};
 const CAT_ES={"Rigid, IMC & large EMT":"Rígido, IMC y EMT grande","Strut, rod & hangers":"Strut, varilla y colgadores","MC & AC cable":"Cable MC y AC","Commercial wire & cord":"Cable y cordón comercial",
 "Commercial boxes & mud rings":"Cajas comerciales y mud rings","Commercial lighting, devices & controls":"Luces, dispositivos y controles comerciales","Surface raceway & cable tray":"Canaleta y bandeja de cable",
 "3-phase, panels & disconnects":"Trifásico, paneles y desconectadores","Conduit fittings & connectors":"Conectores y accesorios de tubería","Breakers":"Breakers",
@@ -159,11 +160,11 @@ function search(q,lim){lim=lim||40;q=String(q||'').trim();if(!q)return [];const 
   return [...out.values()].slice(0,lim);}
 
 /* ---------- state ---------- */
-let CART=[];let JOB={site:'',addr:''};let WHEN='Now';let SRC='deliver';let NOTE='';let PHOTOS=[];let SPOKEN='';let FOUND=[];
+let CART=[];let JOB={site:'',addr:''};let WHEN='Now';let SRC='deliver';let NOTE='';let PHOTOS=[];let PDFS=[],PDFS_BY='';let SPOKEN='';let FOUND=[];
 const ck=()=>'p11cart_'+((M()||{}).id||'x');
 function saveCart(){try{localStorage.setItem(ck(),JSON.stringify({c:CART,j:JOB,w:WHEN,s:SRC,n:NOTE,ts:Date.now()}));}catch(e){}}
 function loadCart(){try{const o=JSON.parse(localStorage.getItem(ck())||'null');if(o&&Date.now()-(o.ts||0)<3*86400000){CART=Array.isArray(o.c)?o.c:[];JOB=o.j||JOB;WHEN=o.w||WHEN;SRC=o.s||SRC;NOTE=o.n||'';return true;}}catch(e){}return false;}
-function clearCart(){CART=[];NOTE='';PHOTOS=[];WHEN='Now';SRC='deliver';try{localStorage.removeItem(ck());}catch(e){}}
+function clearCart(){CART=[];NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{localStorage.removeItem(ck());}catch(e){}}
 const cartN=()=>CART.length;
 function cartGet(sid,name){return sid?CART.find(c=>c.sid===sid):CART.find(c=>!c.sid&&norm(c.name)===norm(name));}
 function stepOf(s){return s&&isFt(s)?10:1;}
@@ -417,20 +418,22 @@ P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is 
    +'<div class="p11sec">'+E(L('Needed'))+'</div><div class="p11chips">'+WHENS.map(w=>'<button class="'+(WHEN===w[0]?'on':'')+'" onclick="P11.when(\''+w[0]+'\')">'+(w[2]?I(w[2],16):'')+E(L(w[1]))+'</button>').join('')+'</div>'
    +'<div class="p11sec">'+E(L('Get it'))+'</div><div class="p11chips">'+SRCS.map(w=>'<button class="'+(SRC===w[0]?'on':'')+'" onclick="P11.src(\''+w[0]+'\')">'+I(w[2],16)+E(L(w[1]))+'</button>').join('')+'</div>'
    +'<div class="p11srch p11ta" style="margin-top:16px">'+I('note',18)+'<textarea id="p11note" class="p11in" rows="1" placeholder="'+E(L('Note for Menachem'))+'" oninput="P11.note(this.value)">'+E(NOTE)+'</textarea></div>'
-   +'<button class="p11btn" id="p11send" style="margin-top:14px" onclick="P11.send()">'+E(L('Send to Menachem'))+'</button></div>';
+   +pdfNewH()
+   +'<button class="p11btn" id="p11send" style="margin-top:14px" onclick="P11.send()"'+(pdfBusy()?' disabled':'')+'>'+E(L('Send to Menachem'))+'</button></div>';
   open('m-p11f',h,true);};
 let fMore=false;P11.fMore=()=>{fMore=!fMore;P11.review(true);};
 P11.when=v=>{WHEN=v;saveCart();P11.review(true);};P11.src=v=>{SRC=v;saveCart();P11.review(true);};P11.note=v=>{NOTE=v;saveCart();};
 P11.rmPhoto=i=>{PHOTOS.splice(i,1);P11.review(true);};
-P11.send=function(){const m=M();if(!m)return;if(!cartN()&&!PHOTOS.length){toast(L('Your list is empty'));return;}if(!JOB.site&&!JOB.addr){toast('📍 '+L('Pick the job first'));P11.jobPick();return;}
+P11.send=function(){const m=M();if(!m)return;if(pdfBusy())return;if(!cartN()&&!PHOTOS.length){toast(L('Your list is empty'));return;}if(!JOB.site&&!JOB.addr){toast('📍 '+L('Pick the job first'));P11.jobPick();return;}
   const b=$('p11send');if(b)b.disabled=true;
   try{const lines=CART.map(c=>fmt(c.n)+' '+unitL(c.unit)+' '+c.name+(c.cu?' ('+tt('custom')+')':''));
     const items=(JOB.addr?'📍 '+JOB.addr+' ('+tt('new address')+')\n':'')+lines.join('\n')+(NOTE.trim()?'\n'+tt('Note')+': '+NOTE.trim():'');
     const mid=nid('m');const r={id:mid,from:m.id,addr:JOB.addr||'',site:JOB.site||'',items,when:WHEN,status:'open',st:'requested',ts:Date.now(),photos:PHOTOS.slice(),src:SRC,note:NOTE.trim()||'',v2:1};
+    {const pf=pdfNewEntries(m);if(pf.length)r.pdfs=pf;}
     CART.forEach(c=>liNew(r,Object.assign({t:c.name,q:fmt(c.n),u:c.unit||'pc'},c.sid?{sid:c.sid}:{cu:true},c.desc?{desc:c.desc}:{},c.img?{img:c.img}:{})));
     if(!CART.length)liNew(r,{t:tt('Photo of a list'),q:'1',u:'pc',cu:true});
     D.mats.unshift(r);const n=liItems(r).length;const where=sName(JOB.site)||JOB.addr;const wl=WHEN,sl=SRC;
-    try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
+    try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+((r.pdfs||[]).length?' 📄'+r.pdfs.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
     save();clearCart();bq='';closeAll();tabA='open';home();try{renderMat();}catch(e){}
     toast('📦 '+(isMen(m)?L('Request saved'):L('Sent to Menachem'))+' — '+n+' '+L('items'),'green');}catch(e){if(b)b.disabled=false;toast('⚠ '+(e&&e.message||e));}};
 
@@ -495,6 +498,7 @@ P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).fin
   h+='<div class="p11list">'+its.slice(0,gMore?999:3).map(i=>{const n=nmItem(i);const q=num(i.q);return '<div class="p11it"><div class="p11w"><b>'+E(n.a)+(i.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+'</div><b class="p11qty">'+E(q!==null?fmt(q):i.q||'')+'</b></div>';}).join('')
    +(its.length>3?'<div class="p11it"><button class="p11link p11l" onclick="P11.gMore()">'+E(gMore?L('Show less'):L('Show {n} more').replace('{n}',its.length-3))+'</button></div>':'')+'</div>';
   if(r.photos&&r.photos.length)h+='<div class="p11thumbs" onclick="viewMatPhotos(\''+J(r.id)+'\')">'+r.photos.slice(0,6).map(p=>'<span><img src="'+E(p.d)+'"></span>').join('')+'</div>';
+  h+=pdfBlock(r,m);
   const cs=(()=>{try{return liComments(r)}catch(e){return []}})();const ed=(()=>{try{return liCanEdit('mats',r,m)}catch(e){return r.from===m.id}})();const prep=(()=>{try{return mcPrep(r,m)}catch(e){return false}})();
   const canMsg=ed&&(prep||cs.some(c=>c.by!==m.id));
   h+='<div class="p11card p11msgs">'+(cs.length?cs.map(c=>'<div class="p11m'+(c.by===m.id?' me':'')+'"><small>'+I('msg',13)+E(c.by===m.id?L('You'):nameOf(c.by).split(' ')[0])+' · '+E(day(c.ts))+'</small><div>'+E(c.text||'')+'</div></div>').join(''):'<div class="p11meta" style="display:flex;gap:6px;align-items:center;margin:0">'+I('msg',14)+E(L('Menachem will message you here if he has a question.'))+'</div>')
@@ -523,6 +527,55 @@ P11.mSend=function(){const r=(D.mats||[]).find(x=>x.id===missSel.id);if(!r)retur
   try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('⚠ '+t('Something missing at')+' '+(sName(r.site)||r.addr)+': '+names.join(', ').slice(0,90)+(r.miss.note?' — '+r.miss.note.slice(0,60):'')+' ('+nameOf(m.id)+')'),'mat',{mat:r.id});}catch(e){}
   missSel=null;close('m-p11m');toast(L('Menachem knows what is missing.'),'green');P11.track(curT,true);home();};
 
+/* ---------- PDFs on a request (Baruch 12/7: "Menachem should be able to upload PDFs by material request") ----------
+   Who adds / removes: the people who handle material requests (canHandleMat: owner, site managers, Menachem). Everyone who can open
+   the request sees the rows and can open the PDF. Same path as the PDF button of the task form: storeMedia → EX_uploadBlob → private
+   storage 'files/media/…'; the record keeps only the address (r.pdfs = [{id,d:'',u,name,kind:'pdf',by,ts,size}], the task form's shape). */
+const PDF_MAX=(typeof MEDIA_MAX_MB==='number'?MEDIA_MAX_MB:50)*1048576;   // the job files' limit
+const canPdf=m=>{m=m||M();try{return !!m&&canHandleMat(m);}catch(e){return false}};
+const PUP={};   // PDFS (declared with the form's state) = new request: [{id,name,url,size,busy}] · PUP[request id] = files still uploading
+const pid=()=>'pf'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const isPdfFile=f=>!!f&&(/^application\/(x-)?pdf$/i.test(f.type||'')||(!/^(image|video|audio|text)\//i.test(f.type||'')&&/\.pdf$/i.test(f.name||'')));
+const pdfName=f=>String((f&&f.name)||'file.pdf').slice(0,120);
+function pdfBusy(){return PDFS.some(x=>x.busy);}
+function pdfMine(m){m=m||M();if(PDFS_BY!==(m&&m.id)){PDFS=[];PDFS_BY=(m&&m.id)||'';}return PDFS;}
+function pdfNewEntries(m){if(!canPdf(m))return [];return pdfMine(m).filter(x=>x.url&&!x.busy).map(x=>({id:x.id,d:'',u:x.url,name:x.name,kind:'pdf',by:m.id,ts:Date.now(),size:x.size||0}));}
+function pdfRow(rid,x,rm){const A="'"+J(rid)+"','"+J(x.id)+"'";
+  return '<div class="p11pdf'+(x.busy?' busy':'')+'"><button type="button" class="p11pdfo" onclick="P11.pdfOpen('+A+')"><em>PDF</em><span>'+E(x.name||'PDF')+'</span></button>'
+    +(x.busy?'<i class="p11spin"></i>':rm?'<button type="button" class="p11pdfx" aria-label="'+E(L('Remove this PDF'))+'" onclick="P11.pdfRm('+A+')">'+I('x',15,2.4)+'</button>':'')+'</div>';}
+const pdfBtn=rid=>'<button type="button" class="p11pdfb" aria-label="'+E(L('Add a PDF'))+'" onclick="P11.pdfPick(\''+J(rid)+'\')">'+I('plus',16,2.2)+'PDF</button>';
+function pdfNewIn(){return pdfMine().map(x=>pdfRow('',x,true)).join('')+pdfBtn('');}
+function pdfNewH(){return canPdf()?'<div class="p11pdfs" id="p11pdfN">'+pdfNewIn()+'</div>':'';}
+function pdfNewDraw(){const el=$('p11pdfN');if(el)el.innerHTML=pdfNewIn();const b=$('p11send');if(b)b.disabled=pdfBusy();}
+function pdfBlock(r,m){if(!r)return '';const can=canPdf(m);const L0=(Array.isArray(r.pdfs)?r.pdfs:[]).filter(x=>x&&(x.u||x.d));const up=can?(PUP[r.id]||[]):[];
+  if(!L0.length&&!up.length&&!can)return '';
+  return '<div class="p11pdfs" data-pdfs="'+E(r.id)+'">'+L0.map(x=>pdfRow(r.id,x,can)).join('')+up.map(x=>pdfRow(r.id,x,false)).join('')+(can?pdfBtn(r.id):'')+'</div>';}
+function pdfRedraw(rid){try{if(!rid){pdfNewDraw();return;}if(opened('m-p11x')&&curT===rid)P11.track(rid,true);if(typeof liCur!=='undefined'&&liCur&&liCur.coll==='mats'&&liCur.id===rid)liDraw();}catch(e){}}
+let pdfTo='';
+P11.pdfPick=function(rid){if(!canPdf())return;pdfTo=rid||'';let i=$('p11pdfIn');
+  if(!i){i=document.createElement('input');i.type='file';i.id='p11pdfIn';i.multiple=true;i.accept='application/pdf,.pdf';i.style.display='none';i.onchange=()=>{const fs=[...i.files].slice(0,10);i.value='';fs.forEach(f=>pdfAdd(f,pdfTo));};document.body.appendChild(i);}
+  i.click();};
+async function pdfAdd(f,rid){const m=M();if(!m||!canPdf(m)||!f)return;const name=pdfName(f);
+  if(!isPdfFile(f)){toast('⚠ '+name+' — '+L('Only PDF files can be added here'));return;}
+  if(f.size>PDF_MAX){toast('⚠ '+name+' — '+tt('File is too big')+' (max '+Math.round(PDF_MAX/1048576)+' MB)');return;}
+  const it={id:pid(),name,url:'',size:f.size||0,busy:true};const box=rid?(PUP[rid]=PUP[rid]||[]):pdfMine(m);box.push(it);pdfRedraw(rid);
+  let url='',why='';
+  try{const blob=/pdf/i.test(f.type||'')?f:new Blob([f],{type:'application/pdf'});url=await storeMedia(blob,'pdf');}catch(e){why=(e&&e.message)||'';}
+  it.busy=false;it.url=url||'';
+  if(rid){PUP[rid]=(PUP[rid]||[]).filter(x=>x!==it);if(!PUP[rid].length)delete PUP[rid];}
+  if(!url){if(!rid)PDFS=PDFS.filter(x=>x!==it);toast('⚠ '+name+': '+(why||L('Could not add the PDF')));pdfRedraw(rid);return;}
+  if(rid){const r=(D.mats||[]).find(x=>x.id===rid);   // the request itself is never touched unless the file is safely stored
+    if(r&&canPdf(M())){r.pdfs=(Array.isArray(r.pdfs)?r.pdfs:[]).concat([{id:it.id,d:'',u:url,name,kind:'pdf',by:m.id,ts:Date.now(),size:it.size}]);try{liTouch('mats',r);}catch(e){try{save();}catch(x){}}toast('📄 '+name,'green');}}
+  pdfRedraw(rid);}
+P11.pdfRm=function(rid,id){const m=M();if(!canPdf(m))return;
+  if(!rid){PDFS=pdfMine(m).filter(x=>x.id!==id);pdfNewDraw();return;}
+  const r=(D.mats||[]).find(x=>x.id===rid);if(!r||!Array.isArray(r.pdfs)||!r.pdfs.some(x=>x&&x.id===id))return;
+  r.pdfs=r.pdfs.filter(x=>x&&x.id!==id);try{liTouch('mats',r);}catch(e){try{save();}catch(x){}}toast(L('PDF removed'));pdfRedraw(rid);};
+P11.pdfOpen=function(rid,id){let x=null;if(rid){const r=(D.mats||[]).find(q=>q.id===rid);x=r&&(r.pdfs||[]).find(q=>q&&q.id===id);}else{const y=PDFS.find(q=>q.id===id);if(y&&!y.busy)x={u:y.url,name:y.name};}
+  const u=x&&String(x.u||x.d||'');if(!u)return;
+  if(typeof EX_view==='function'){EX_view(u,x.name,'pdf');return;}
+  try{const a=document.createElement('a');a.href=safeSrc(u);a.download=String(x.name||'file.pdf').replace(/[\\/:*?"<>|]/g,'_');a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();}catch(e){}};
+
 /* ---------- hooks into the app ---------- */
 function hook(){
   if(typeof renderMat==='function'&&!renderMat.__p11){const _rm=renderMat;const f=function(){if(ON()){try{home();}catch(e){console.warn('p11 home',e);}return;}const pg=$('pg-mat');if(pg)pg.classList.remove('p11on');return _rm.apply(this,arguments);};f.__p11=1;renderMat=f;window.renderMat=f;}
@@ -532,7 +585,11 @@ function hook(){
   /* Menachem's checklist shows the note, "all here" and "missing" from the new screens */
   if(typeof liDraw==='function'&&!liDraw.__p11){const _ld=liDraw;const f=function(){const out=_ld.apply(this,arguments);try{if(liCur&&liCur.coll==='mats'){const r=(D.mats||[]).find(x=>x.id===liCur.id);const box=$('liBox');if(r&&box&&(r.note||r.got||r.miss)){const d=document.createElement('div');d.className='p11 p11inj';
       d.innerHTML=(r.note?'<div class="p11note">'+I('note',16)+'<span><b>'+E(tt('Note'))+':</b> '+E(r.note)+'</span></div>':'')+(r.miss&&!r.got?'<div class="p11card p11bad">'+I('alert',18)+'<div class="p11w"><b>'+E(L('Missing at the job'))+' — '+E(nameOf(r.miss.by))+'</b><small>'+E((r.miss.items||[]).map(k=>r[k]&&r[k].t).filter(Boolean).join(', ')+(r.miss.note?' — '+r.miss.note:''))+'</small></div></div>':'')+(r.got?'<div class="p11note p11okn">'+I('chk',16,2.4)+'<span>'+E(L('Arrived — all here'))+' — '+E(nameOf(r.got.by))+'</span></div>':'');
-      const h2=box.querySelector('h2');if(h2&&h2.nextSibling)h2.parentNode.insertBefore(d,h2.nextSibling.nextSibling);else box.prepend(d);}}}catch(e){}return out;};f.__p11=1;liDraw=f;}
+      const h2=box.querySelector('h2');if(h2&&h2.nextSibling)h2.parentNode.insertBefore(d,h2.nextSibling.nextSibling);else box.prepend(d);}
+      /* PDFs on the request (Baruch 12/7): under the note, same rows as on the worker's screen */
+      if(r&&box){const ph=pdfBlock(r,M());if(ph){const d=document.createElement('div');d.className='p11 p11inj';d.innerHTML=ph;const prev=box.querySelector('.p11inj');const h2=box.querySelector('h2');
+        if(prev)prev.after(d);else if(h2&&h2.nextSibling)h2.parentNode.insertBefore(d,h2.nextSibling.nextSibling);else box.prepend(d);}}
+      }}catch(e){}return out;};f.__p11=1;liDraw=f;}
   /* sync: redraw what is open when data comes in */
   if(!window.__p11sync){window.__p11sync=1;const _ra=window.renderAll;if(typeof renderAll==='function'){const f=function(){const o=_ra?_ra.apply(this,arguments):undefined;try{if(ON()){if($('pg-mat')&&$('pg-mat').classList.contains('on'))home();if(opened('m-p11x')&&curT)P11.track(curT,true);}}catch(e){}return o;};renderAll=f;window.renderAll=f;}}
 }
@@ -684,6 +741,13 @@ select.p11box{width:auto}
 .p11ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--p11line)!important;flex:none;display:flex!important;align-items:center;justify-content:center;color:#fff}
 .p11ck.on{background:var(--p11btn)!important;border-color:var(--p11btn)!important;color:var(--p11btnInk)}.p11ck.on.red{background:var(--p11red)!important;border-color:var(--p11red)!important;color:#fff}
 .p11inj{margin:6px 0 10px}
+.p11pdfs{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px}.p11pdfs:empty{display:none}
+.p11pdf{display:flex;align-items:center;gap:4px;background:var(--p11soft);border:1px solid var(--p11line);border-radius:12px;padding:0 4px 0 0;min-width:0}
+.p11pdfo{flex:1;min-width:0;display:flex!important;align-items:center;gap:9px;padding:10px 6px 10px 12px!important;background:none!important;border:0!important;color:var(--p11ink)!important;font-size:14px;font-weight:600;text-align:left}
+.p11pdfo em{flex:none;font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.4px;color:var(--p11redInk);background:var(--p11redSoft);border-radius:6px;padding:3px 6px}.p11pdfo span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p11pdfx{flex:none;width:34px;height:34px;display:flex!important;align-items:center;justify-content:center;background:none!important;border:0!important;color:var(--p11mut)!important;border-radius:9px!important;padding:0!important}
+.p11pdf.busy .p11pdfo{opacity:.55}.p11pdf .p11spin{display:block;flex:none;width:16px;height:16px;border-width:2px;margin:0 9px;box-sizing:border-box}
+.p11pdfb{align-self:flex-start;display:inline-flex!important;align-items:center;gap:7px;background:var(--p11card)!important;border:1px solid var(--p11line)!important;border-radius:12px!important;padding:9px 13px!important;font-size:14px;font-weight:600;color:var(--p11ink)!important}
 `;
 const st=document.createElement('style');st.id='p11css';st.textContent=css;document.head.appendChild(st);
 })();
