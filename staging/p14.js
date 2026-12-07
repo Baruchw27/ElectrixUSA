@@ -76,20 +76,33 @@ html[data-theme=dark] #pg-jobs.p14,html[data-theme=dark] #m-p14o{--p14card:#1c1c
 .p14ring i{width:42px;height:42px;border-radius:50%;background:var(--bg,#f2f2f7);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12.5px;font-weight:700;color:var(--p14ink)}
 html[data-theme=dark] .p14ring i{background:#000}
 .p14top b{display:block;font-size:15px;font-weight:650;color:var(--p14ink)}.p14top small{display:block;font-size:12.5px;color:var(--p14mut);margin-top:1px}
-.p14by{display:flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:var(--p14chip);margin:0 0 8px;overflow-x:auto}
-.p14by span{font-size:12px;color:var(--p14mut);padding:0 6px 0 7px;flex:none}
-.p14by button{border:0;background:none;font:600 13px/1 inherit;font-family:inherit;padding:7px 12px;border-radius:8px;color:var(--p14mut);flex:1;white-space:nowrap}
-.p14by button.on{background:var(--p14card);color:var(--p14ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.p14tf{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 4px;padding:2px 16px 6px;scrollbar-width:none}.p14tf::-webkit-scrollbar{display:none}
-.p14tf button{flex:none;display:inline-flex;align-items:center;gap:5px;border:0;box-shadow:0 0 0 1px var(--p14line);background:var(--p14card);color:var(--p14ink);border-radius:999px;padding:6px 11px;font:600 12.5px/1 inherit;font-family:inherit}
-.p14tf button em{font-style:normal;color:var(--p14mut);font-weight:600}
-.p14tf button.on{background:var(--p14ink);color:var(--p14card);box-shadow:none}.p14tf button.on em{color:inherit;opacity:.7}
+.p14bar{display:flex;align-items:center;justify-content:space-between;margin:-2px 0 6px}
+.p14w{border:0;background:none;font:500 13.5px/1 inherit;font-family:inherit;color:var(--p14mut);padding:8px 4px;cursor:pointer;white-space:nowrap}.p14w.by{margin-left:auto}
+.p14mnov{position:fixed;left:0;top:0;right:0;bottom:0;z-index:60;background:rgba(0,0,0,.4)}
+.p14mn{position:fixed;min-width:190px;max-width:calc(100vw - 24px);border-radius:15px;background:var(--p14card);box-shadow:0 0 0 1px var(--p14line),0 8px 28px rgba(0,0,0,.35);overflow:hidden;color:var(--p14ink)}
+html[data-theme=dark] .p14mn{background:var(--p14chip)}
+.p14mn button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--p14ink);font:500 15px/1.2 inherit;font-family:inherit;padding:14px 16px;text-align:left;cursor:pointer}
+.p14mn button+button{border-top:1px solid var(--p14line)}.p14mn button em{margin-left:auto;font-style:normal;color:var(--p14mut)}.p14mn button .p14i{width:15px;height:15px;color:var(--p14mut)}
+.p14mn button .ck{width:16px;height:16px;flex:none;display:inline-flex;align-items:center;justify-content:center}
 .p14h{display:flex;align-items:center;gap:6px;padding:14px 4px 6px 14px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--p14mut);cursor:pointer;-webkit-user-select:none;user-select:none}
 .p14h .n{margin-left:auto;font-weight:600;letter-spacing:0}.p14h .lt{color:var(--p14red);text-transform:none;letter-spacing:0}
 .p14h .cv{transition:transform .15s;transform:rotate(90deg);width:14px;height:14px}.p14h.fold .cv{transform:none}
 .p14h.r{color:var(--p14red)}.p14h.b{color:var(--p14blue)}.p14h.g{color:var(--p14ok)}
 .p14h.fold+.p14box{display:none}
 .p14box{background:var(--p14card);border-radius:14px;overflow:hidden}
+.p14box.p14tb{background:none;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:12px}
+.p14h.fold+.p14box.p14tb{display:none}
+.p14r.p14t{background:var(--p14card);border-radius:15px;padding:14px 15px;gap:12px;align-items:center}
+.p14r.p14t+.p14r.p14t{border-top:0}
+.p14t .w b.p14nm{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;line-height:1.3;min-width:0}
+.p14t .p14tx{flex:0 1 auto;min-width:2.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p14t.red .p14tx{color:var(--p14red)}
+.p14t .p14nm .p14age,.p14t .p14nm .p14tag{margin:0;vertical-align:baseline;flex:none;white-space:nowrap}
+.p14r.p14t .w small{font-size:11px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p14sq{flex:none;width:22px;height:22px;border-radius:6px;border:1.8px solid var(--p14mut);display:flex;align-items:center;justify-content:center;color:#fff;box-sizing:border-box}
+.p14sq .p14i{width:14px;height:14px;stroke-width:2.8;display:none}
+.p14sq.on{background:var(--p14ok);border-color:var(--p14ok)}.p14sq.on .p14i{display:block}
+
 .p14r{display:flex;gap:11px;align-items:flex-start;padding:10px 13px;cursor:pointer}
 .p14r+.p14r,.p14box>.p14ln+.p14ln{border-top:1px solid var(--p14line)}
 .p14c{flex:none;width:21px;height:21px;border-radius:50%;border:1.8px solid #c7c9ce;background:none;margin-top:1px;padding:0;cursor:pointer}
@@ -148,8 +161,8 @@ function matRow(j,m,o){o=o||{};const I=jsq(j.__mat);const lt=late(j);const bits=
   const tag='<span class="p14tag">'+ic('box')+esc(tt(j.part?'Partly ready':matName(j.mst||'requested')))+'</span>';
   const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.matSet(\''+I+'\',\'park\',null)">'+esc(tt('Back now'))+'</button>'
     :'<button class="p14more" aria-label="'+esc(tt('Options'))+'" onclick="event.stopPropagation();P14.matOpts(\''+I+'\')">⋯</button>';
-  return '<div class="p14r'+(j.pri||lt?' red':'')+'" onclick="P14.mat(\''+I+'\')"><span class="p14c p14cm">'+ic('box')+'</span>'
-    +'<div class="w"><b>'+esc(j.desc)+ageTag(j)+tag+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
+  return '<div class="p14r p14t'+(j.pri||lt?' red':'')+'" onclick="P14.mat(\''+I+'\')">'
+    +'<div class="w"><b class="p14nm"><span class="p14tx">'+esc(j.desc)+'</span>'+ageTag(j)+tag+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
 // task options for a material request (saved on the request itself): when to get it ready, urgent, waiting for a reply
 P14.matSet=(id,f,v)=>{const x=(D.mats||[]).find(r=>r.id===id);if(!x)return;if(v===null||v===undefined)delete x[f];else x[f]=v;
   try{if(typeof liTouch==='function')liTouch('mats',x);else save();}catch(e){save();}rerender();};
@@ -174,10 +187,10 @@ function row(j,m,o){if(j&&j.__mat)return matRow(j,m,o);o=o||{};const I=jsq(j.id)
   if(j.due||j.dueDate)bits.push(lt?'<span class="l">'+esc(tt('Late'))+'</span>':esc(j.dueDate&&!j.due?fdate(j.dueDate):tt(j.due)));
   if(o.park)bits.push(esc(tt('back on'))+' '+esc(fdate(j.park)));
   const tags=(j.rep&&REP[j.rep]?'<span class="p14tag">'+ic('rep')+esc(tt(REP[j.rep]))+'</span>':'')+(j.needPhoto?'<span class="p14tag">'+ic('cam')+esc(tt('photo needed'))+'</span>':'');
-  let tick='';try{tick=jobTicks(j);}catch(e){}
-  const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.unpark(\''+I+'\')">'+esc(tt('Back now'))+'</button>':'<span class="p14rt">'+tick+'</span>';
-  return '<div class="p14r'+(red?' red':'')+'" onclick="P14.open(\''+I+'\')"><button class="p14c" aria-label="'+esc(tt('Done'))+'" onclick="event.stopPropagation();markDone(\''+I+'\')"></button>'
-    +'<div class="w"><b>'+esc(txt(j))+ageTag(j)+tags+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
+  const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.unpark(\''+I+'\')">'+esc(tt('Back now'))+'</button>':'';
+  let sq='';try{if(window.P2&&P2.selMode)sq='<span class="p14sq'+(P2.sel.has(j.id)?' on':'')+'" aria-hidden="true">'+ic('tick')+'</span>';}catch(e){}
+  return '<div class="p14r p14t'+(red?' red':'')+'" onclick="P14.open(\''+I+'\')">'+sq
+    +'<div class="w"><b class="p14nm"><span class="p14tx">'+esc(txt(j))+'</span>'+ageTag(j)+tags+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
 function doneRow(j,m,o){o=o||{};const I=jsq(j.id);const who=(j.cancel?tt('Cancelled')+(j.cancelBy&&j.cancelBy!==m.id?' '+tt('by')+' '+first(j.cancelBy):'')+(j.cancelWhy?' ('+j.cancelWhy+')':''):(j.doneBy&&j.doneBy!==m.id?first(j.doneBy):''));const whoS=who?who+' · ':'';
   return '<div class="p14r p14dn'+(j.cancel?' cx':'')+'" onclick="P14.open(\''+I+'\')"><span class="p14c">'+ic('tick')+'</span><div class="w"><b>'+esc(txt(j))+'</b><small>'+(j.site&&o.site!==false?esc(short(siteName(j.site)))+' · ':'')+esc(whoS)+esc(ftime(j.doneAt))+'</small>'+(window.P29?(x=>x?'<small class="p29rl">'+esc(x)+'</small>':'')(P29.repLine(j)):'')+'</div>'
     +(o.undo?'<button class="p14btn g" onclick="event.stopPropagation();P14.undo(\''+I+'\')">'+esc(tt('Undo'))+'</button>':'')+'</div>';}
@@ -239,7 +252,8 @@ function data(m){const all=(D.jobs||[]).filter(j=>j&&!j.deleted);const t0=day0()
   const park=park0.concat(MT.filter(parked));
   return {mine,park,cover,doneToday,waiting,othersDone,chk};}
 
-function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');
+let LASTMENU={by:[],tf:[]};
+function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclose();}catch(e){}
   if(outExpire())m=M();
   const X=data(m);const by=byGet();let tf=tfGet();
   const cnt={};X.mine.forEach(j=>{const k=typeOf(j);cnt[k]=(cnt[k]||0)+1;});
@@ -248,20 +262,24 @@ function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');
   const mine=X.mine.filter(pass),park=X.park.filter(pass);
   const doneN=X.doneToday.length,left=X.mine.length,tot=doneN+left,pct=tot?Math.round(doneN*100/tot):0;
   let h='<div class="p14top"><div class="p14ring" style="background:conic-gradient(var(--p14ok) 0 '+pct+'%,var(--p14ring) '+pct+'% 100%)"><i>'+doneN+'/'+tot+'</i></div><div><b>'+esc(new Date().toLocaleDateString(LOC(),{weekday:'long',month:'short',day:'numeric'}))+'</b><small>'+(left?left+' '+esc(tt('left today')):esc(tt('All caught up.')))+'</small></div></div>';
-  h+='<div class="p14by"><span>'+esc(tt('Show by'))+'</span>'+[['job','Job'],['type','Type'],['when','When'],['from','From']].map(([k,l])=>'<button class="'+(by===k?'on':'')+'" onclick="P14.by(\''+k+'\')">'+esc(tt(l))+'</button>').join('')+'</div>';
-  const types=TYPES.filter(x=>cnt[x[0]]);
-  if(types.length>1)h+='<div class="p14tf"><button class="'+(tf?'':'on')+'" onclick="P14.tf(\'\')">'+esc(tt('All'))+' <em>'+X.mine.length+'</em></button>'+types.map(([k,icn,l])=>'<button class="'+(tf===k?'on':'')+'" onclick="P14.tf(\''+k+'\')">'+ic(icn)+esc(tt(l))+' <em>'+cnt[k]+'</em></button>').join('')+'</div>';
+  const types=TYPES.filter(x=>cnt[x[0]]);const showTf=types.length>1;
+  const BYL={job:'By job',type:'By type',when:'By when',from:'By who'};
+  LASTMENU={by:[['job','Job'],['type','Type'],['when','When'],['from','From']].map(([k,l])=>({k,l:tt(l),on:by===k})),
+    tf:[{k:'',l:tt('All'),n:X.mine.length,on:!tf}].concat(types.map(([k,icn,l])=>({k,l:tt(l),n:cnt[k],on:tf===k})))};
+  const tfL=tf?tt((TYPES.find(x=>x[0]===tf)||TYPES[7])[2]):tt('All');
+  h+='<div class="p14bar">'+(showTf?'<button class="p14w tf" onclick="P14.menu(\'tf\',this)" aria-haspopup="true">'+esc(tfL)+' ▾</button>':'')
+    +'<button class="p14w by" onclick="P14.menu(\'by\',this)" aria-haspopup="true">⇅ '+esc(tt(BYL[by]))+'</button></div>';
   if(X.chk.length)h+=head('chk',tt('Check it'),X.chk.length,'g','check')+'<div class="p14box">'+X.chk.map(checkRow).join('')+'</div>';
   const urg=mine.filter(j=>j.pri).sort(sortT),rest=mine.filter(j=>!j.pri);
-  if(urg.length)h+=head('urg',tt('Urgent'),urg.length,'r','alert')+'<div class="p14box">'+urg.map(j=>row(j,m)).join('')+'</div>';
+  if(urg.length)h+=head('urg',tt('Urgent'),urg.length,'r','alert')+'<div class="p14box p14tb">'+urg.map(j=>row(j,m)).join('')+'</div>';
   groups(rest,by).forEach(g=>{const lateN=by==='when'?0:g.L.filter(late).length;
     h+=head(g.k,g.lab,g.L.length,g.k==='w_late'?'r':'',by==='job'?'':g.icon,lateN?' <span class="lt">· '+lateN+' '+esc(tt('late'))+'</span>':'')
-      +'<div class="p14box">'+g.L.map(j=>row(j,m,{site:by!=='job',from:by!=='from'})).join('')+'</div>';});
+      +'<div class="p14box p14tb">'+g.L.map(j=>row(j,m,{site:by!=='job',from:by!=='from'})).join('')+'</div>';});
   if(!mine.length&&!X.chk.length)h+='<div class="p14empty">'+esc(tt(tf?'Nothing of this type.':'All caught up.'))+'</div>';
   // covering for someone who is out
   const CV={};X.cover.filter(pass).forEach(j=>{(CV[j.cov.o]=CV[j.cov.o]||[]).push(j);});
-  Object.keys(CV).forEach(o=>{const u=(outMap()[o]||{}).u;h+=head('cov_'+o,tt('Covering for')+' '+first(o)+(u?' · '+tt('until')+' '+fdate(u):''),CV[o].length,'b','away')+'<div class="p14box">'+CV[o].sort(sortT).map(j=>row(j,m)).join('')+'</div>';});
-  if(park.length)h+=head('park',tt('Waiting for a reply'),park.length,'','clock')+'<div class="p14box">'+park.sort((a,b)=>String(a.park).localeCompare(String(b.park))).map(j=>row(j,m,{park:true})).join('')+'</div>';
+  Object.keys(CV).forEach(o=>{const u=(outMap()[o]||{}).u;h+=head('cov_'+o,tt('Covering for')+' '+first(o)+(u?' · '+tt('until')+' '+fdate(u):''),CV[o].length,'b','away')+'<div class="p14box p14tb">'+CV[o].sort(sortT).map(j=>row(j,m)).join('')+'</div>';});
+  if(park.length)h+=head('park',tt('Waiting for a reply'),park.length,'','clock')+'<div class="p14box p14tb">'+park.sort((a,b)=>String(a.park).localeCompare(String(b.park))).map(j=>row(j,m,{park:true})).join('')+'</div>';
   // other people's things — their own box (opens the Others page)
   const outN=Object.keys(outMap()).length;
   h+=head('oth',tt('Others'),'','b','')+'<div class="p14box">'
@@ -274,6 +292,14 @@ function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');
 P14.render=render;
 const rerender=()=>{try{renderJobs();}catch(e){}};
 P14.by=v=>{LS('p14by',v);rerender();};
+P14.mclose=()=>{const o=$('p14mn');if(o)o.remove();};
+P14.menu=(kind,btn)=>{const open=$('p14mn');P14.mclose();if(open&&open.dataset.k===kind)return;const pg=$('pg-jobs');if(!pg||!btn)return;
+  const o=document.createElement('div');o.className='p14mnov';o.id='p14mn';o.dataset.k=kind;o.onclick=e=>{if(e.target===o)P14.mclose();};
+  const L=LASTMENU[kind]||[];
+  o.innerHTML='<div class="p14mn" role="menu">'+L.map(x=>'<button type="button" role="menuitem" data-k="'+esc(x.k)+'" onclick="P14.pick(\''+kind+'\',this.dataset.k)"><span>'+esc(x.l)+'</span>'+(x.n!==undefined?'<em>'+x.n+'</em>':'')+'<span class="ck" style="'+(x.n!==undefined?'':'margin-left:auto')+'">'+(x.on?ic('tick'):'')+'</span></button>').join('')+'</div>';
+  pg.appendChild(o);const mn=o.firstChild,r=btn.getBoundingClientRect();const W=window.innerWidth||360;
+  mn.style.top=(r.bottom+4)+'px';if(kind==='by')mn.style.right=Math.max(12,W-r.right)+'px';else mn.style.left=Math.max(12,r.left)+'px';};
+P14.pick=(kind,v)=>{P14.mclose();if(kind==='by')P14.by(v);else P14.tf(v);};
 P14.tf=v=>{LS('p14tf',v||null);rerender();};
 P14.open=id=>{try{openJobDetail(id);}catch(e){}};
 P14.undo=id=>{const j=(D.jobs||[]).find(x=>x.id===id);if(!j)return;j.status='open';delete j.doneAt;delete j.doneBy;delete j.cancel;delete j.cancelBy;delete j.cancelWhy;
@@ -343,7 +369,7 @@ if(typeof window.openJobDetail==='function'){const _od=window.openJobDetail;wind
   }catch(e){}return r;};try{openJobDetail=window.openJobDetail;}catch(x){}}
 /* a repeating task that is done: the next one is made by the server (it also takes it away again on Undo) */
 
-try{if(typeof ES==='object')Object.assign(ES,{"left today":"pendientes hoy","When":"Cuándo","From":"De","All":"Todas","today":"hoy","d":"d","Today":"Hoy","Tomorrow":"Mañana","Next 7 days":"Próximos 7 días","Later":"Más adelante","No date":"Sin fecha","The app":"La app","My own":"Mías","from the app":"de la app",
+try{if(typeof ES==='object')Object.assign(ES,{"By job":"Por trabajo","By type":"Por tipo","By when":"Por cuándo","By who":"Por quién","left today":"pendientes hoy","When":"Cuándo","From":"De","All":"Todas","today":"hoy","d":"d","Today":"Hoy","Tomorrow":"Mañana","Next 7 days":"Próximos 7 días","Later":"Más adelante","No date":"Sin fecha","The app":"La app","My own":"Mías","from the app":"de la app",
   "Others":"Otros","Waiting on others":"Esperando a otros","Done by others today":"Hecho por otros hoy","Who's out":"Quién falta","Done today":"Hecho hoy","Nothing done yet today":"Nada hecho todavía hoy","Undo":"Deshacer","Back on your list":"De vuelta en tu lista",
   "Waiting for a reply":"Esperando respuesta","Waiting for a reply…":"Esperando respuesta…","back on":"vuelve el","Back now":"Volver ya","Put it back on my list on":"Volver a ponerla en mi lista el","Pick a day after today":"Elige un día después de hoy",
   "Repeat":"Repetir","Never":"Nunca","Every day":"Cada día","Every week":"Cada semana","Every month":"Cada mes","Covering for":"Cubriendo a","until":"hasta","covers":"cubre","covers for":"cubre a","tasks":"tareas","Is back":"Ya volvió",
