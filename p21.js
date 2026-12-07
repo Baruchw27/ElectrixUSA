@@ -127,7 +127,7 @@ function draw(){const b=document.getElementById('p21Body');if(!b||!S)return;cons
   if(S.mode==='split'){
     h+='<h2>'+E(T('Split the crew'))+' · '+E(fmtDay(S.day))+'</h2><div class="p21s">'+E(T('Tap a man, then pick his job'))+'</div>';
     h+=crewMembers(S.crew).map(m=>{const s=S.men[m.id];const same=s===S.base;return '<div class="p21m"><b>'+E(m.name)+'</b><button type="button" onclick="P21.man(\''+jsq(m.id)+'\')">'+E(s?siteName(s).split(',')[0]:T('Pick a job'))+(same?' <span style="color:var(--g4)">· '+E(T('Crew job'))+'</span>':'')+' ›</button></div>';}).join('');
-    h+='<div class="p21g">'+E(T('When?'))+'</div>'+sel('when',(isT?[['now',T('Right now')]]:[['all',T('All day')]]).concat([['at',T('At a time')]]))+(S.when==='at'?'<div style="margin:4px 2px"><input type="time" id="p21at" value="'+min2hhmm(S.at==null?720:S.at)+'" onchange="P21.at(this.value)"></div>':'');
+    h+='<div class="p21g">'+E(T('When?'))+'</div>'+sel('when',(isT?[['now',T('Right now')]]:[['all',T('All day')]]).concat([['at',T('At a time')]]))+(S.when==='at'?'<div style="margin:4px 2px"><input type="time" id="p21at" value="'+min2hhmm(S.at==null?atD():S.at)+'" onchange="P21.at(this.value)"></div>'+atW():'');
     h+='<div class="p21g">'+E(T('Note (optional)'))+'</div><textarea id="p21note" placeholder="'+E(T('e.g. bring the ladder'))+'" oninput="P21.note(this.value)">'+E(S.note)+'</textarea>';
     h+='<div class="p21sum">'+summary()+'</div><button class="btn" style="margin-top:12px" onclick="P21.go()">'+E(T('Save'))+'</button><button class="btn sec2" style="margin-top:8px" onclick="hide(\'m-p21\')">'+E(T('Cancel'))+'</button>';
     b.innerHTML=h;return;}
@@ -136,7 +136,7 @@ function draw(){const b=document.getElementById('p21Body');if(!b||!S)return;cons
   h+='<div class="p21g">'+E(T('Who?'))+'</div>'+sel('who',[['crew',T('Whole crew')],['people',T('Pick people')]]);
   if(S.who==='people')h+='<div class="p21pp">'+men.map(m=>'<button type="button" class="'+(S.people.includes(m.id)?'on':'')+'" onclick="P21.person(\''+jsq(m.id)+'\')">'+E(short(m,men))+'</button>').join('')+'</div>';
   if(S.mode==='send'){h+='<div class="p21g">'+E(T('When?'))+'</div>'+sel('when',(isT?[['now',T('Right now')]]:[['all',T('All day')]]).concat([['at',T('At a time')]]));
-    if(S.when==='at')h+='<div style="margin:4px 2px"><input type="time" id="p21at" value="'+min2hhmm(S.at==null?720:S.at)+'" onchange="P21.at(this.value)"></div>';
+    if(S.when==='at')h+='<div style="margin:4px 2px"><input type="time" id="p21at" value="'+min2hhmm(S.at==null?atD():S.at)+'" onchange="P21.at(this.value)"></div>'+atW();
     h+='<div class="p21g">'+E(T('Until?'))+'</div>'+sel('until',[['day',T('Rest of the day')],['back',T(S.who==='people'?'Back to his crew at':'Back to the first job at')],['home',T('Go home at')]].concat(isT?[['late',T('Stay late — until I send them home')]]:[]));
     if(S.until==='back')h+='<div style="margin:4px 2px"><input type="time" value="'+min2hhmm(backMin())+'" onchange="P21.back2(this.value)"></div>';
     if(S.until==='home')h+='<div style="margin:4px 2px"><input type="time" id="p21home" value="'+min2hhmm(homeMin())+'" onchange="P21.home(this.value)"></div>';}
@@ -144,7 +144,11 @@ function draw(){const b=document.getElementById('p21Body');if(!b||!S)return;cons
   h+='<div class="p21g">'+E(T('Note (optional)'))+'</div><textarea id="p21note" placeholder="'+E(T('e.g. bring the ladder'))+'" oninput="P21.note(this.value)">'+E(S.note)+'</textarea>';
   h+='<div class="p21sum">'+summary()+'</div><button class="btn" style="margin-top:12px" onclick="P21.go()">'+E(T(S.mode==='send'?'Send':'Book'))+'</button><button class="btn sec2" style="margin-top:8px" onclick="hide(\'m-p21\')">'+E(T('Cancel'))+'</button>';
   b.innerHTML=h;}
-function startMin(){const isT=S.day===todayK();if(S.mode!=='send'&&S.mode!=='split')return DAY_START;if(S.when==='now'&&isT)return Math.max(DAY_START,Math.floor(nowMin()/5)*5);if(S.when==='at')return S.at==null?720:S.at;return DAY_START;}
+// Baruch 12/7: the "At a time" wheel starts inside the work day and a time outside it is asked about (P26 holds the rules)
+const atMan=()=>S.mode==='send'&&S.who==='people'&&(S.people||[]).length===1?S.people[0]:null;
+const atD=()=>{try{return P26.atStart(S.crew,S.day,atMan());}catch(e){return Math.max(DAY_START,Math.min(endOf(S.day)-30,Math.ceil((nowMin()+30)/30)*30));}};
+const atW=()=>{try{return P26.twHtml(S.crew,S.day,atMan(),S.at==null?atD():S.at,"P21.atUse('%v')");}catch(e){return '';}};
+function startMin(){const isT=S.day===todayK();if(S.mode!=='send'&&S.mode!=='split')return DAY_START;if(S.when==='now'&&isT)return Math.max(DAY_START,Math.floor(nowMin()/5)*5);if(S.when==='at')return S.at==null?atD():S.at;return DAY_START;}
 function backMin(){const st=startMin();const b=S.back==null?Math.min(endOf(S.day)-30,st+180):S.back;return Math.max(st+15,Math.min(b,endOf(S.day)-15));}
 const backOn=()=>S.mode==='send'&&S.until==='back';
 // Baruch 11/20: "Go home at" — the day ends at the time he picks (e.g. Friday till 3:00 PM instead of 1:15). The pack-up message,
@@ -177,6 +181,7 @@ function summary(){const st=startMin();const s=S.site?siteName(S.site).split(','
 
 // ───────── doing it ─────────
 async function go(){const st=startMin();const isT=S.day===todayK();
+  if(S.when==='at'&&(S.mode==='send'||S.mode==='split')){let bl=null;try{bl=P26.atBlock(S.crew,S.day,atMan(),st);}catch(e){}if(bl){draw();try{const w=document.querySelector('#p21Body .p26tw');if(w)w.scrollIntoView({block:'nearest'});}catch(e){}return;}}   // 12/7: outside the day = the question stays on screen
   if(S.mode==='split'){const moved=crewMembers(S.crew).filter(m=>S.men[m.id]&&S.men[m.id]!==S.base);const back=crewMembers(S.crew).filter(m=>S.men[m.id]===S.base&&real(loansFor(m.id,S.day)).length);
     if(!moved.length&&!back.length){hide('m-p21');return;}
     const remind=S.when==='at'&&(st>nowMin()+2||!isT);const day=S.day,note=S.note;const keys=moved.concat(back).map(m=>loanKey(m.id,day));
@@ -221,13 +226,13 @@ window.P21={keepLate,
   book:(crew,day)=>open({mode:'book',crew,day}),
   send:(crew,day,o)=>open(Object.assign({mode:'send',crew,day,when:day===todayK()?'now':'all'},o||{})),
   split:(crew,day)=>open({mode:'split',crew,day,when:day===todayK()?'now':'all'}),
-  set:(k,v)=>{S[k]=v;if(k==='who'&&v==='crew'&&S.how==='ong'){} if(k==='who'&&v==='people'&&S.how==='ong')S.how='today';if(k==='when'&&v==='at'&&S.at==null)S.at=Math.max(DAY_START,Math.min(endOf(S.day)-30,Math.ceil((nowMin()+30)/30)*30));draw();},
+  set:(k,v)=>{S[k]=v;if(k==='who'&&v==='crew'&&S.how==='ong'){} if(k==='who'&&v==='people'&&S.how==='ong')S.how='today';if(k==='when'&&v==='at'&&S.at==null)S.at=atD();draw();},
   q:v=>{S.q=v;const l=document.getElementById('p21list');if(l)l.innerHTML=list();},
   job:id=>{if(S.pick){S.men[S.pick]=id;S.pick=null;S.q='';S.step=2;draw();return;}S.site=id;S.q='';S.step=2;draw();},
   change:()=>{S.step=1;draw();},back:()=>{S.pick=null;S.q='';S.step=2;draw();},
   man:id=>{S.pick=id;S.q='';S.step=1;draw();},
   person:id=>{const i=S.people.indexOf(id);if(i>=0)S.people.splice(i,1);else S.people.push(id);draw();},
-  at:v=>{S.at=hhmm2min(v);draw();},back2:v=>{S.back=hhmm2min(v);draw();},home:v=>{S.home=hhmm2min(v);draw();},note:v=>{S.note=v;const x=document.querySelector('#p21Body .p21sum');if(x)x.innerHTML=summary();},
+  at:v=>{S.at=hhmm2min(v);draw();},atUse:v=>{S.at=hhmm2min(v);draw();},back2:v=>{S.back=hhmm2min(v);draw();},home:v=>{S.home=hhmm2min(v);draw();},note:v=>{S.note=v;const x=document.querySelector('#p21Body .p21sum');if(x)x.innerHTML=summary();},
   go:()=>go(),
   // copy ONE crew's day to other days (same day picker and warnings as the day editor's "Copy day")
   copy:(crew,day)=>{schedCrew=crew;openSlot(day);hide('m-slot');slotCopyPrompt();sunOn();}};
@@ -248,7 +253,7 @@ editSlot=function(cid,k){if(!schedCanEdit())return;if(!slotHasAny(cid+'|'+k)){sc
 // in the day editor, "+ Add a job" = another job this day, from a time
 const _pick=slotPickMode;
 slotPickMode=function(m){if(m==='menu'){const crew=schedCrew,day=slotDay;let at=null;try{at=slotNextStart();}catch(e){}hide('m-slot');
-  return open({mode:'send',crew,day,when:'at',at:(at!=null&&at<endOf(day))?at:720});}return _pick.apply(this,arguments);};
+  return open({mode:'send',crew,day,when:'at',at:(at!=null&&at<endOf(day))?at:(()=>{try{return P26.atStart(crew,day,null);}catch(e){return 720;}})()});}return _pick.apply(this,arguments);};
 // no Day | Week switch any more — the Schedule is always the Day page (Baruch 11/17: "take it off")
 const _rs=renderSched;
 renderSched=function(){if(typeof schedView!=='undefined'&&schedView!=='today'&&me()&&me().role!=='worker')schedView='today';const r=_rs.apply(this,arguments);

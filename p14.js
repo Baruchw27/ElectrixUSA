@@ -25,6 +25,13 @@ const boss=m=>!!m&&(m.role==='owner'||m.role==='manager'||!!m.all||(m.role==='of
 const fdate=s=>{try{return new Date(fromYmd(s)).toLocaleDateString(LOC(),{weekday:'short',month:'short',day:'numeric'});}catch(e){return s;}};
 const ftime=ms=>{try{return new Date(ms).toLocaleTimeString(LOC(),{hour:'numeric',minute:'2-digit'});}catch(e){return '';}};
 const isMine=(j,m)=>has(j,m.id)||(m.crew&&has(j,m.crew));
+/* Baruch 12/7: "I don't see why the workers shouldn't have the same page … just with the rules we made for them, what they can see and what they cannot see."
+   wk(m) = a field worker or crew leader (role 'worker'). Everything below that says wk(m) keeps the OLD worker page's rules exactly:
+   the same task list as visibleJobs() (his own + his crew's, not snoozed, not future repeats), no Others / Who's out / Waiting for a reply / Covering boxes,
+   no "From" grouping, no + Task button (the Tasks page never had one for him), his own Done list (today + earlier days), Today's job first, ticks + crew progress on the row. */
+const wk=m=>!!m&&m.role==='worker';
+const crewMem=j=>{const out=[];tos(j).forEach(id=>{const c=(D.crews||[]).find(x=>x.id===id);if(c)(D.emps||[]).filter(e=>e.crew===c.id&&!e.inactive).forEach(e=>out.push(e.id));});return [...new Set(out)];};
+const wRt=j=>{let prog='',tick='';if(j.each){const Q=crewMem(j);if(Q.length)prog='<span class="p14pg">'+Q.filter(id=>j['done_'+id]).length+'/'+Q.length+'</span>';}try{tick=jobTicks(j);}catch(e){}return (tick||prog)?'<span class="p14rt">'+tick+prog+'</span>':'';};
 
 /* drawn icons (no emojis) */
 const P={insp:'<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
@@ -44,9 +51,9 @@ const REP={d:'Every day',wd:'Every workday',w:'Every week',w2:'Every 2 weeks',w4
 
 /* remembered per phone */
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return null;};
-const FOLD_DEF={done:1,park:1};
+const FOLD_DEF={done:1,done2:1,park:1};
 const folded=k=>{const v=LS('p14f_'+k);return v===null?!!FOLD_DEF[k]:v==='1';};
-const byGet=()=>{const v=LS('p14by');return ['job','type','when','from'].includes(v)?v:'job';};
+const byGet=()=>{const v=LS('p14by');return (wk(M())?['job','type','when']:['job','type','when','from']).includes(v)?v:'job';};
 const tfGet=()=>LS('p14tf')||'';
 const parked=j=>!!(j.park&&j.park>today());
 const ageTag=j=>{if(!j.ts)return '';const n=Math.floor((day0()-gpDay(j.ts))/D1);return '<span class="p14age'+(n>=7?' r':'')+'">'+(n<=0?esc(tt('today')):n+esc(tt('d')))+'</span>';};
@@ -144,6 +151,7 @@ html[data-theme=dark] .p14mn{background:var(--p14chip)}
 .p14age{display:inline-block;font-size:11px;font-weight:600;color:var(--p14mut);background:var(--p14chip);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
 .p14age.r{color:var(--p14red);background:var(--p14redS)}
 .p14tag{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--p14blue);margin-left:6px;vertical-align:1px}.p14tag .p14i{width:12px;height:12px}
+.p14rt .p14pg{color:var(--p14ok)}.p14rt .tick svg{transform:scale(.85)}
 .p14rt{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:11px;color:var(--p14mut);font-weight:600;align-self:center}
 .p14btn{border:0;border-radius:999px;padding:6px 12px;font:600 12.5px/1 inherit;font-family:inherit;background:var(--p14blueS);color:var(--p14blue);cursor:pointer;flex:none;align-self:center}
 .p14btn.g{background:var(--p14chip);color:var(--p14ink)}.p14btn[disabled]{opacity:.55}
@@ -211,30 +219,31 @@ function row(j,m,o){if(j&&j.__mat)return matRow(j,m,o);o=o||{};const I=jsq(j.id)
   const bits=[];
   if(o.site!==false&&j.site)bits.push(esc(short(siteName(j.site))));
   if(o.from!==false&&j.from&&j.from!==m.id)bits.push(esc(tt('from'))+' '+esc(first(j.from)));
-  else if(j.orrAuto&&o.from!==false)bits.push(esc(tt('from the app')));
+  else if(j.orrAuto&&o.from!==false&&!wk(m))bits.push(esc(tt('from the app')));
+  if(wk(m)&&j.from===m.id&&!has(j,m.id))bits.push('→ '+esc(tos(j).map(id=>String(nameOf(id)).split(' ')[0]).join(', ')));
   if(j.due||j.dueDate)bits.push(lt?'<span class="l">'+esc(tt('Late'))+'</span>':esc(j.dueDate&&!j.due?fdate(j.dueDate):tt(j.due)));
   if(o.park)bits.push(esc(tt('back on'))+' '+esc(fdate(j.park)));
   const tags=(j.rep&&REP[j.rep]?'<span class="p14tag">'+ic('rep')+esc(tt(REP[j.rep]))+'</span>':'')+(j.needPhoto?'<span class="p14tag">'+ic('cam')+esc(tt('photo needed'))+'</span>':'');
-  const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.unpark(\''+I+'\')">'+esc(tt('Back now'))+'</button>':'';
+  const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.unpark(\''+I+'\')">'+esc(tt('Back now'))+'</button>':(wk(m)?wRt(j):'');
   return '<div class="p14r p14t'+(red?' red':'')+'" onclick="P14.open(\''+I+'\')">'
     +'<div class="w"><b class="p14nm"><span class="p14tx">'+esc(txt(j))+'</span>'+ageTag(j)+tags+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
 function doneRow(j,m,o){o=o||{};const I=jsq(j.id);const who=(j.cancel?tt('Cancelled')+(j.cancelBy&&j.cancelBy!==m.id?' '+tt('by')+' '+first(j.cancelBy):'')+(j.cancelWhy?' ('+j.cancelWhy+')':''):(j.doneBy&&j.doneBy!==m.id?first(j.doneBy):''));const whoS=who?who+' · ':'';
-  return '<div class="p14r p14dn'+(j.cancel?' cx':'')+'" onclick="P14.open(\''+I+'\')"><span class="p14c">'+ic('tick')+'</span><div class="w"><b>'+esc(txt(j))+'</b><small>'+(j.site&&o.site!==false?esc(short(siteName(j.site)))+' · ':'')+esc(whoS)+esc(ftime(j.doneAt))+'</small>'+(window.P29?(x=>x?'<small class="p29rl">'+esc(x)+'</small>':'')(P29.repLine(j)):'')+'</div>'
-    +(o.undo?'<button class="p14btn g" onclick="event.stopPropagation();P14.undo(\''+I+'\')">'+esc(tt('Undo'))+'</button>':'')+'</div>';}
+  return '<div class="p14r p14dn'+(j.cancel?' cx':'')+'" onclick="P14.open(\''+I+'\')"><span class="p14c">'+ic('tick')+'</span><div class="w"><b>'+esc(txt(j))+'</b><small>'+(j.site&&o.site!==false?esc(short(siteName(j.site)))+' · ':'')+esc(whoS)+esc(o.day?fdate(ymd(j.doneAt||0))+' · ':'')+esc(ftime(j.doneAt))+'</small>'+(window.P29?(x=>x?'<small class="p29rl">'+esc(x)+'</small>':'')(P29.repLine(j)):'')+'</div>'
+    +(o.undo?'<button class="p14btn g" onclick="event.stopPropagation();P14.'+(o.w?'wundo':'undo')+'(\''+I+'\')">'+esc(tt('Undo'))+'</button>':'')+'</div>';}
 function checkRow(j){const I=jsq(j.id);const ph=(j.photos||[]).filter(p=>p&&p.d).slice(-4);
   return '<div class="p14chk"><b>'+esc(first(j.doneBy))+' '+esc(tt('finished'))+': '+esc(txt(j))+'</b><small>'+(j.site?esc(short(siteName(j.site)))+' · ':'')+esc(ftime(j.doneAt))+'</small>'
     +(ph.length?'<div class="ph">'+ph.map(p=>'<img src="'+safeSrc(p.d)+'" onclick="P14.open(\''+I+'\')">').join('')+'</div>':'')
     +'<div class="bt"><button class="p14btn" style="background:var(--p14okS);color:var(--p14ok)" onclick="P10.ok(\''+I+'\')">'+esc(tt('OK'))+'</button><button class="p14btn g" style="color:var(--p14red)" onclick="P10.bad(\''+I+'\')">'+esc(tt('Not done right'))+'</button></div></div>';}
 
 const sortT=(a,b)=>(late(b)-late(a))||((due(a)===null)-(due(b)===null))||((due(a)||0)-(due(b)||0))||((a.ts||0)-(b.ts||0));
-function groups(L,by){const G={},order=[];const put=(k,lab,icon,j,rank)=>{if(!G[k]){G[k]={k,lab,icon,rank:rank||0,L:[]};order.push(k);}G[k].L.push(j);};
+function groups(L,by,ts){const G={},order=[];const put=(k,lab,icon,j,rank)=>{if(!G[k]){G[k]={k,lab,icon,rank:rank||0,L:[]};order.push(k);}G[k].L.push(j);};
   if(by==='type'){L.forEach(j=>{const k=typeOf(j);const T=TYPES.find(x=>x[0]===k)||TYPES[7];put('t_'+k,tt(T[2]),T[1],j,TYPES.indexOf(T));});}
   else if(by==='when'){const td=day0();L.forEach(j=>{const d=due(j);
       if(d!==null&&d<td)put('w_late',tt('Late'),'alert',j,0);else if(d===td||j.due==='ASAP')put('w_today',tt('Today'),'cal',j,1);
       else if(d!==null&&d<=td+D1)put('w_tom',tt('Tomorrow'),'cal',j,2);else if(d!==null&&d<=td+7*D1)put('w_week',tt('Next 7 days'),'cal',j,3);
       else if(d!==null)put('w_later',tt('Later'),'cal',j,4);else put('w_none',tt('No date'),'list',j,5);});}
   else if(by==='from'){const m=M();L.forEach(j=>{const f=j.orrAuto?'app':(j.from||'');put('f_'+(f||'none'),f==='app'?tt('The app'):f===m.id?tt('My own'):f?tt('From')+' '+nameOf(f):tt('Other'),'users',j,f===m.id?2:f==='app'?1:0);});}
-  else{L.forEach(j=>{const k=j.site||'';put('s_'+(k||'none'),k?short(siteName(k)):tt('Other tasks'),'pin',j,k?0:1);});}
+  else{L.forEach(j=>{const k=j.site||'';const td=!!(ts&&k===ts);put('s_'+(k||'none'),td?tt("Today's job")+' · '+short(siteName(k)):k?short(siteName(k)):tt('Other tasks'),'pin',j,td?-1:k?0:1);});}
   const out=order.map(k=>G[k]);out.forEach(g=>g.L.sort(sortT));
   if(by==='job'||by==='from')out.sort((a,b)=>(a.rank-b.rank)||(b.L.some(late)-a.L.some(late))||String(a.lab).localeCompare(String(b.lab)));else out.sort((a,b)=>a.rank-b.rank);
   return out;}
@@ -264,7 +273,13 @@ function matTasks(m){if(!matHandler(m))return [];
   return (D.mats||[]).filter(x=>x&&!x.deleted&&!matFinal(x)&&!(Array.isArray(x.assign)&&x.assign.length&&!x.assign.includes(m.id)))
     .map(x=>({id:'mat:'+x.id,__mat:x.id,kind:'mat',status:'open',desc:matTitle(x),site:x.site||'',addr:x.addr||'',from:x.from,ts:x.ts||0,need:x.when||'',needD:needYmd(x),dueDate:doByYmd(x)||undefined,park:x.park||undefined,part:matState(x)==='partial',mst:matState(x),pri:x.pri===undefined?/asap/i.test(x.when||''):!!x.pri}));}
 P14.mat=id=>{try{if(typeof openList==='function')openList('mats',id);else goTab('mat');}catch(e){try{goTab('mat');}catch(x){}}};
-function data(m){const all=(D.jobs||[]).filter(j=>j&&!j.deleted);const t0=day0();
+/* the worker's lists = exactly the old page: visibleJobs() (his own + his crew's tasks, snoozed and future repeats left out), open / done, + the Check-it list */
+function dataW(m){const t0=day0();let V=[];try{V=visibleJobs();}catch(e){V=(D.jobs||[]).filter(j=>isMine(j,m)&&!exFut(j));}
+  V=V.filter(j=>j&&!j.deleted);const mine=V.filter(OPEN);
+  const dn=V.filter(j=>j.status==='done').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  const chk=(D.jobs||[]).filter(j=>j&&!j.deleted&&j.status==='done'&&j.check&&j.chk==='wait'&&j.from===m.id).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  return {mine,park:[],cover:[],doneToday:dn.filter(j=>(j.doneAt||0)>=t0),doneEarlier:dn.filter(j=>(j.doneAt||0)<t0),waiting:[],othersDone:[],chk};}
+function data(m){if(wk(m))return dataW(m);const all=(D.jobs||[]).filter(j=>j&&!j.deleted);const t0=day0();
   const mineAll=all.filter(j=>isMine(j,m));
   const open=mineAll.filter(OPEN).filter(j=>!exFut(j));
   const cover=open.filter(j=>j.cov&&j.cov.c===m.id);
@@ -284,7 +299,8 @@ let LASTMENU={by:[],tf:[]};
 try{if(window.P2&&!P2._p14){const _ts=P2.toggleSel;P2.toggleSel=function(){const pg=$('pg-jobs');if(pg&&pg.classList.contains('p14'))return;return _ts.apply(this,arguments);};P2._p14=1;}}catch(e){}
 function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclose();}catch(e){}
   if(outExpire())m=M();
-  const X=data(m);const by=byGet();let tf=tfGet();
+  const X=data(m);const by=byGet();let tf=tfGet();const W=wk(m);
+  let tsite=null;try{if(W&&by==='job'&&m.crew){const sl=mySchedDay(m,dkey(new Date()));if(sl&&sl.site)tsite=sl.site;}}catch(e){}
   const cnt={};X.mine.forEach(j=>{const k=typeOf(j);cnt[k]=(cnt[k]||0)+1;});
   if(tf&&!cnt[tf]){tf='';LS('p14tf',null);}
   const pass=j=>!tf||typeOf(j)===tf;
@@ -302,16 +318,16 @@ function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclo
     +'<div class="sn" id="p14sent">'+sn+'</div></div></div>';
   const types=TYPES.filter(x=>cnt[x[0]]);const showTf=types.length>1;
   const BYL={job:'By job',type:'By type',when:'By when',from:'By who'};
-  LASTMENU={by:[['job','Job'],['type','Type'],['when','When'],['from','From']].map(([k,l])=>({k,l:tt(l),on:by===k})),
-    tf:[{k:'',l:tt('All'),n:X.mine.length,on:!tf}].concat(types.map(([k,icn,l])=>({k,l:tt(l),n:cnt[k],on:tf===k})))};
+  LASTMENU={
+    by:[['job','Job'],['type','Type'],['when','When']].concat(W?[]:[['from','From']]).map(([k,l])=>({k,l:tt(l),on:by===k})),tf:[{k:'',l:tt('All'),n:X.mine.length,on:!tf}].concat(types.map(([k,icn,l])=>({k,l:tt(l),n:cnt[k],on:tf===k})))};
   const tfL=tf?tt((TYPES.find(x=>x[0]===tf)||TYPES[7])[2]):tt('All');
   h+='<div class="p14qb">'+(showTf?'<button class="p14w tf" onclick="P14.menu(\'tf\',this)" aria-haspopup="true">'+esc(tfL)+' ▾</button>':'')
     +'<button class="p14w by" onclick="P14.menu(\'by\',this)" aria-haspopup="true">⇅ '+esc(tt(BYL[by]))+'</button>'
-    +'<button class="p14w nw" onclick="openJob()">'+esc(tt('+ Task'))+'</button></div><div class="p14rl"></div>';
+    +(W?'':'<button class="p14w nw" onclick="openJob()">'+esc(tt('+ Task'))+'</button>')+'</div><div class="p14rl"></div>';
   if(X.chk.length)h+=head('chk',tt('Check it'),X.chk.length,'g','check')+'<div class="p14box">'+X.chk.map(checkRow).join('')+'</div>';
   const urg=mine.filter(j=>j.pri).sort(sortT),rest=mine.filter(j=>!j.pri);
   if(urg.length)h+=head('urg',tt('Urgent'),urg.length,'r','alert','','hot')+'<div class="p14box p14tb">'+urg.map(j=>row(j,m)).join('')+'</div>';
-  groups(rest,by).forEach(g=>{const lateN=by==='when'?0:g.L.filter(late).length;
+  groups(rest,by,tsite).forEach(g=>{const lateN=by==='when'?0:g.L.filter(late).length;
     h+=head(g.k,g.lab,g.L.length,g.k==='w_late'?'r':'',by==='job'?'':g.icon,lateN?' <span class="lt">· '+lateN+' '+esc(tt('late'))+'</span>':'',g.k==='w_late'||lateN?'hot':'cool')
       +'<div class="p14box p14tb">'+g.L.map(j=>row(j,m,{site:by!=='job',from:by!=='from'})).join('')+'</div>';});
   if(!mine.length&&!X.chk.length)h+='<div class="p14empty">'+esc(tt(tf?'Nothing of this type.':'All caught up.'))+'</div>';
@@ -321,11 +337,14 @@ function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclo
   if(park.length)h+=head('park',tt('Waiting for a reply'),park.length,'','clock')+'<div class="p14box p14tb">'+park.sort((a,b)=>String(a.park).localeCompare(String(b.park))).map(j=>row(j,m,{park:true})).join('')+'</div>';
   // other people's things — their own box (opens the Others page)
   const outN=Object.keys(outMap()).length;
-  h+=head('oth',tt('Others'),'','b','')+'<div class="p14box">'
+  if(!W)h+=head('oth',tt('Others'),'','b','')+'<div class="p14box">'
     +'<div class="p14ln b" onclick="P14.others()">'+ic('users')+'<span>'+esc(tt('Waiting on others'))+'</span><span class="n">'+X.waiting.length+'</span>'+ic('chev','cv')+'</div>'
     +'<div class="p14ln g" onclick="P14.others()">'+ic('check')+'<span>'+esc(tt('Done by others today'))+'</span><span class="n">'+X.othersDone.length+'</span>'+ic('chev','cv')+'</div>'
     +(boss(m)||outN?'<div class="p14ln o" onclick="P14.others(\'out\')">'+ic('away')+'<span>'+esc(tt("Who's out"))+'</span><span class="n">'+outN+'</span>'+ic('chev','cv')+'</div>':'')+'</div>';
-  h+=head('done',tt('Done today'),doneN,'g','check')+'<div class="p14box">'+(doneN?X.doneToday.map(j=>doneRow(j,m,{undo:true})).join(''):'<div class="p14empty" style="padding:14px">'+esc(tt('Nothing done yet today'))+'</div>')+'</div>';
+  h+=head('done',tt('Done today'),doneN,'g','check')+'<div class="p14box">'+(doneN?X.doneToday.map(j=>doneRow(j,m,{undo:true,w:W})).join(''):'<div class="p14empty" style="padding:14px">'+esc(tt('Nothing done yet today'))+'</div>')+'</div>';
+  if(W&&X.doneEarlier.length){const days=P14.wDays||7,cut=Date.now()-days*D1,sh=X.doneEarlier.filter(j=>(j.doneAt||0)>=cut);
+    h+=head('done2',tt('Done earlier'),sh.length,'g','check')+'<div class="p14box">'+(sh.length?sh.map(j=>doneRow(j,m,{undo:true,w:true,day:true})).join(''):'<div class="p14empty" style="padding:14px">'+esc(tt('Nothing done earlier'))+'</div>')
+      +(X.doneEarlier.length>sh.length?'<button class="p14more" onclick="P14.older()">'+esc(tt('Show older'))+' ('+(X.doneEarlier.length-sh.length)+' '+esc(tt('more'))+')</button>':'')+'</div>';}
   el.innerHTML=h;
   if(!$('m-p14o')||$('m-p14o').classList.contains('hid'))return;renderOthers();}
 P14.render=render;
@@ -341,6 +360,8 @@ P14.menu=(kind,btn)=>{const open=$('p14mn');P14.mclose();if(open&&open.dataset.k
 P14.pick=(kind,v)=>{P14.mclose();if(kind==='by')P14.by(v);else P14.tf(v);};
 P14.tf=v=>{LS('p14tf',v||null);rerender();};
 P14.open=id=>{try{openJobDetail(id);}catch(e){}};
+P14.older=()=>{P14.wDays=(P14.wDays||7)+14;rerender();};
+P14.wundo=id=>{try{undoDone(id);}catch(e){}};   // a worker's "Move back" = the old page's undoDone (it also tells the sender)
 P14.undo=id=>{const j=(D.jobs||[]).find(x=>x.id===id);if(!j)return;j.status='open';delete j.doneAt;delete j.doneBy;delete j.cancel;delete j.cancelBy;delete j.cancelWhy;
   if(j.chk==='wait')j.chk='';Object.keys(j).forEach(k=>{if(k.startsWith('done_'))delete j[k];});save();rerender();toast(tt('Back on your list'),'green');};
 P14.unpark=id=>{const j=(D.jobs||[]).find(x=>x.id===id);if(!j)return;delete j.park;delete j.parkBy;save();rerender();try{if(!$('m-jobd').classList.contains('hid'))openJobDetail(id);}catch(e){}};
@@ -415,7 +436,7 @@ try{if(typeof ES==='object')Object.assign(ES,{"of {n} done":"de {n} hechas","{n}
   "Someone is out":"Alguien falta","Who is out?":"¿Quién falta?","Who covers?":"¿Quién cubre?","Until (they are back the next day)":"Hasta (vuelve al día siguiente)","Pick two different people":"Elige dos personas distintas","Pick today or later":"Elige hoy o después",
   "is back — their tasks go back to them only?":"ya volvió — ¿sus tareas vuelven solo a él/ella?","Back on their own list":"De vuelta en su propia lista","You are covering for":"Estás cubriendo a","New task for":"Nueva tarea para","you are covering":"tú cubres",
   "Tasks you sent":"Tareas que enviaste","waiting":"esperando","done today":"hechas hoy","Nudge":"Recordar","Nudged":"Recordado","nudged":"recordado","Nudge sent to":"Recordatorio enviado a","Already nudged in the last hour":"Ya se recordó en la última hora","Reminder from":"Recordatorio de",
-  "Nothing waiting on others":"Nada esperando a otros","Nothing yet today":"Nada todavía hoy","Nothing of this type.":"Nada de este tipo.","Back":"Atrás"});}catch(e){}
+  "Nothing waiting on others":"Nada esperando a otros","Nothing yet today":"Nada todavía hoy","Nothing of this type.":"Nada de este tipo.","Back":"Atrás","Done earlier":"Hecho antes","Nothing done earlier":"Nada hecho antes","Today's job":"Trabajo de hoy"});}catch(e){}
 
 /* ── Baruch 11/5 11:40: cancel a task that isn't needed ("a task to make an O&R service … not always necessary";
    "the customer didn't want it in the end … marked it as done, but it's not technically done"). Cancelled = closed, off every list,
