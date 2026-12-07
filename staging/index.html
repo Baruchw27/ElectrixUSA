@@ -65,7 +65,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs297c1207';</script><script src="config.js?vs291c1207"></script>
+<script>window.EX_VER='vs298c1207';</script><script src="config.js?vs291c1207"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vs274c1203"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -2541,9 +2541,7 @@ function svKey(){try{const k=String(D.gmapsKey||'').trim();return /^AIza[\w-]{30
 function svHash(x){let h=5381;x=String(x);for(let i=0;i<x.length;i++)h=((h*33)^x.charCodeAt(i))>>>0;return h.toString(36);}
 function svMem(){try{const o=JSON.parse(localStorage.getItem(SV_K)||'{}');if(o&&typeof o==='object'&&!Array.isArray(o)){if(!o.j||typeof o.j!=='object'||Array.isArray(o.j))o.j={};return o;}}catch(e){}return {j:{}};}
 function svSave(fn){try{const o=svMem(),now=Date.now();fn(o,now);Object.keys(o.j).forEach(id=>{const x=o.j[id];if(!x||!(now-x.ts<SV_JOB)||x.ts>now)delete o.j[id];});localStorage.setItem(SV_K,JSON.stringify(o));}catch(e){}}
-// what goes to Google: the job's street address when it is a full one ("12 Main St, Suffern, NY" — the picture then faces the house), else the GPS point; nothing else
-function svLoc(s){if(!s)return '';const a=String(s.name||'').replace(/\s+/g,' ').trim();
-  if(a.length<=140&&/^\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?\s+[^,]{2,},\s*\S/.test(a))return encodeURIComponent(a).replace(/[!'()*~]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase());
+function svLoc(s){if(!s)return '';   // Baruch 12/7: only the job's GPS point goes to Google, never the job's name (a customer's name may be typed there)
   const la=Number(s.lat),lo=Number(s.lng);
   if(s.lat!=null&&s.lat!==''&&s.lng!=null&&s.lng!==''&&isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180&&(la||lo))return la.toFixed(6)+','+lo.toFixed(6);
   return '';}
