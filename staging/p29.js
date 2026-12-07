@@ -14,7 +14,7 @@ const L29={'What':'Qué','Who':'Quién','Where':'Dónde','Goes under':'Va en','T
 try{if(typeof ES==='object')Object.assign(ES,L29);}catch(e){}
 const T=s=>{try{return (typeof lang==='function'&&lang()==='es'&&L29[s])||tt(s);}catch(e){return s;}};
 const ME=()=>{try{return me();}catch(e){return null;}};
-const TYPE_IDS=['insp','bill','mat','orr','pay','est','coll','other'];
+const TYPE_IDS=['field','insp','bill','mat','orr','pay','est','coll','other'];
 const QUICK=['ASAP','Today','Tomorrow morning','This week'];
 const REPK=[['d','Every day'],['wd','Every workday'],['w','Every week'],['w2','Every 2 weeks'],['w4','Every 4 weeks'],['m','Every month']];
 const WD=['S','M','T','W','T','F','S'];

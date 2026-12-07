@@ -23,7 +23,9 @@ const listView=m=>!!m&&(m.role==='worker'||officeList(m));
 window.P10_p14for=p14for;window.P10_listView=listView;window.P10_officeList=officeList;
 /* Baruch 11/4 23:01: "Show by: Job | Type" — Type = kind of work. Every task gets a type: the one picked on it (j.kind),
    else the app's own tasks (O&R, rough complete billing/inspection, inspections) and else a guess from the words. */
-const TYPES=[['insp','🏛','Inspections'],['bill','🧾','Billing'],['mat','📦','Material'],['orr','⚡','O&R'],['pay','⏱','Payroll'],['est','📐','Estimates'],['coll','💵','Collections'],['other','•','Other']];
+/* Baruch 12/7: new type "Field" = any hands-on work at a job (temp service, a customer's change or add-on). Picked by hand or by the AI fill only:
+   guessType never answers 'field', so tasks that exist keep the type they have. */
+const TYPES=[['field','🔧','Field'],['insp','🏛','Inspections'],['bill','🧾','Billing'],['mat','📦','Material'],['orr','⚡','O&R'],['pay','⏱','Payroll'],['est','📐','Estimates'],['coll','💵','Collections'],['other','•','Other']];
 const TYPE_IDS=TYPES.map(x=>x[0]);
 function guessType(txt){const s=' '+String(txt||'').toLowerCase()+' ';
   if(/inspect|inspecci/.test(s))return 'insp';
@@ -197,7 +199,7 @@ if(typeof window.saveJob==='function'){const _sj=window.saveJob;window.saveJob=f
 [data-theme=dark] .p10types button.on{background:#e5e7eb;color:#111;border-color:#e5e7eb}
 #p10newtype{margin-top:10px}#p10newtype label{display:block;margin-bottom:5px}
 `;document.head.appendChild(st);})();
-try{if(typeof ES==='object')Object.assign(ES,{"Show by":"Ver por","Job":"Trabajo","Type":"Tipo","Inspections":"Inspecciones","Billing":"Facturación","Material":"Material","O&R":"O&R","Payroll":"Nómina","Estimates":"Estimados","Collections":"Cobros","Other":"Otras"});}catch(e){}
+try{if(typeof ES==='object')Object.assign(ES,{"Show by":"Ver por","Job":"Trabajo","Type":"Tipo","Field":"Campo","Inspections":"Inspecciones","Billing":"Facturación","Material":"Material","O&R":"O&R","Payroll":"Nómina","Estimates":"Estimados","Collections":"Cobros","Other":"Otras"});}catch(e){}
 try{if(typeof ES==='object')Object.assign(ES,{"Check it":"Revisar","check it":"revísalo","finished":"terminó","OK":"Bien","Not done right":"No quedó bien","What needs fixing?":"¿Qué hay que arreglar?","Sent back":"Devuelto","Checked":"Revisado","Urgent":"Urgente","URGENT":"URGENTE","TODAY'S JOB":"TRABAJO DE HOY","Other tasks":"Otras tareas","late":"atrasadas","Late":"Atrasada","photo needed":"foto necesaria","This task needs a photo — take it first":"Esta tarea necesita una foto — tómala primero","Your part is done":"Tu parte está lista","📷 Photo needed":"📷 Foto necesaria","✅ I check it when done":"✅ Lo reviso al terminar","👥 Each one ticks his part":"👥 Cada uno marca su parte","All caught up.":"Todo al día.","Each one ticks his part":"Cada uno marca su parte","done":"listo","not yet":"todavía no","will be checked when done":"se revisa al terminar"});}catch(e){}
 // a crew task: each one ticks his part — who did, who didn't (#14); photo needed / check it shown on the task (#10, #17)
 if(typeof window.openJobDetail==='function'){const _oj2=window.openJobDetail;window.openJobDetail=function(id){const r=_oj2.apply(this,arguments);try{const j=(D.jobs||[]).find(x=>x.id===id);const ch=$('jdChat');if(!j||!ch)return r;

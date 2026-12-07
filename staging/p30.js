@@ -54,7 +54,7 @@ function fillIcons(root){(root||document).querySelectorAll('[data-i]').forEach(e
   (root||document).querySelectorAll('[data-bulb]').forEach(e=>{if(!e._bl){e._bl=1;e.innerHTML=bulb(+e.dataset.bulb||30,e.dataset.mode||'disc',e.dataset.anim||'');}});}
 
 /* ───── data helpers ───── */
-const TYPES=[['insp','Inspections'],['bill','Billing'],['mat','Material'],['orr','O&R'],['pay','Payroll'],['est','Estimates'],['coll','Collections'],['other','Other']];
+const TYPES=[['field','Field'],['insp','Inspections'],['bill','Billing'],['mat','Material'],['orr','O&R'],['pay','Payroll'],['est','Estimates'],['coll','Collections'],['other','Other']];
 const typeOf=j=>{try{return window.P10_typeOf?P10_typeOf(j):(j.kind||'other');}catch(e){return j.kind||'other';}};
 const typeLab=k=>{const x=TYPES.find(y=>y[0]===k);return x?tt(x[1]):'';};
 const officeL=m=>{try{return !!(window.P10_officeList&&P10_officeList(m));}catch(e){return false;}};
