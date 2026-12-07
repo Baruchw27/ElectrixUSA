@@ -26,6 +26,7 @@ html[data-theme=dark]{--pnbg:#1c1c1e;--pnbg0:rgba(28,28,30,0);--pn-track:#2c2c2e
 .pn-ph img{width:100%;height:100%;object-fit:cover;display:block}
 .pn-ph:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--pnbg0) 35%,var(--pnbg) 100%)}
 .pn-ph+.pn-b{margin-top:-38px;position:relative;z-index:1}
+.pn-sv .svl{position:absolute;right:10px;top:8px;z-index:1;font-size:10px;line-height:1;letter-spacing:.1px;color:#fff;background:rgba(20,20,22,.42);padding:4px 7px;border-radius:9px;pointer-events:none;white-space:nowrap}   /* street picture: Google's name stays visible */
 /* House picture (Baruch 12/7): one quiet button under an opened job picture — office/owner only */
 #pvHouseRow{text-align:center;padding:10px 14px 52px}   /* stays clear of the Saving… / Offline pill (sync.js, 64px from the bottom) */#pvHouseRow[hidden]{display:none}
 .pvhs{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:10px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#fff;font:600 14px/1.2 inherit;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -64,7 +65,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh178c1207';</script><script src="config.js?vh165c1206"></script>
+<script>window.EX_VER='vh179c1207';</script><script src="config.js?vh165c1206"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vh165c1206"></script>
 <script src="extras.js?vh165c1206"></script>
@@ -2523,11 +2524,59 @@ function setHousePic(siteId,fid){const m=me();if(!canSetHouse(m))return false;co
   if(fid){const f=(s.files||[]).find(x=>x&&x.id===fid);if(!f||f.kind!=='img')return false;s.housePic=fid;}else s.housePic='';
   save();toast(t(fid?'House picture set':'House picture removed'),'green');
   try{renderSites();}catch(e){}try{if(window.P13&&P13._after)P13._after();}catch(e){}return true;}
+/* Street picture (Baruch 12/7: "a job that doesn't have a picture, the picture should come up, the Google Maps picture").
+   A job with NO picture of its own (no file picture, no note photo, no task photo) shows Google's Street View picture of its
+   address — on the punch card and as the big picture on the job page. It is only a picture on screen: never a file, never saved.
+   Every picture Google sends is billed, so:
+   · asked only for the ONE job on screen (punch card / opened job page), never for lists; never when the job has a picture,
+     is finished or lost, there is no valid Google key (D.gmapsKey), or the phone is offline;
+   · first Google's free "is there a picture here?" answer (…/streetview/metadata, not billed): no picture -> remembered on this
+     phone for 30 days (localStorage ex_sv1: job -> {ok,ts,h}); key refused -> nothing is asked from this phone for 24 hours;
+   · the picture address is the same letter for letter every time for a job, so the phone's own browser cache serves it again;
+   · if the free answer can't be read, the picture is asked directly (return_error_code=true: Google answers 404 instead of a grey
+     picture) and any failure is remembered for that job for 30 days. Nothing is ever shown unless the picture really loaded. */
+const SV_K='ex_sv1',SV_JOB=30*864e5,SV_OFF=24*36e5,SV_API='https://maps.googleapis.com/maps/api/streetview';
+const SV={ok:{},run:{}};   // this session: job -> picture address that loaded · job -> 1 asking now / 2 not again until the phone is back online or the app reopens
+function svKey(){try{const k=String(D.gmapsKey||'').trim();return /^AIza[\w-]{30,}$/.test(k)?k:'';}catch(e){return '';}}
+function svHash(x){let h=5381;x=String(x);for(let i=0;i<x.length;i++)h=((h*33)^x.charCodeAt(i))>>>0;return h.toString(36);}
+function svMem(){try{const o=JSON.parse(localStorage.getItem(SV_K)||'{}');if(o&&typeof o==='object'&&!Array.isArray(o)){if(!o.j||typeof o.j!=='object'||Array.isArray(o.j))o.j={};return o;}}catch(e){}return {j:{}};}
+function svSave(fn){try{const o=svMem(),now=Date.now();fn(o,now);Object.keys(o.j).forEach(id=>{const x=o.j[id];if(!x||!(now-x.ts<SV_JOB)||x.ts>now)delete o.j[id];});localStorage.setItem(SV_K,JSON.stringify(o));}catch(e){}}
+function svLoc(s){if(!s)return '';   // Baruch 12/7: only the job's GPS point goes to Google, never the job's name (a customer's name may be typed there)
+  const la=Number(s.lat),lo=Number(s.lng);
+  if(s.lat!=null&&s.lat!==''&&s.lng!=null&&s.lng!==''&&isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180&&(la||lo))return la.toFixed(6)+','+lo.toFixed(6);
+  return '';}
+function svUrl(s){const k=svKey(),loc=k?svLoc(s):'';return loc?SV_API+'?size=640x400&location='+loc+'&fov=80&source=outdoor&return_error_code=true&key='+k:'';}
+// any picture of its own at all (the widest reading: file pictures, note photos, task photos — whoever may see them)
+function siteHasPic(s){try{if((s.files||[]).some(f=>f&&f.kind==='img'&&(f.d||f.url)))return true;if((s.notes||[]).some(n=>n&&n.photo))return true;
+  return (D.jobs||[]).some(j=>j&&j.site===s.id&&((j.photos||[]).some(p=>typeof p==='string'?p:(p&&(p.d||p.url)))||(typeof j.photo==='string'&&j.photo.length>20)));}catch(e){return true;}}
+// the street picture's address when it is loaded and may be shown now, else '' (and, if allowed, it starts loading; the screen redraws itself when it arrives)
+function svPic(s){try{
+  if(!s||!s.id||s.stage==='done'||s.stage==='lost'||navigator.onLine===false||siteHasPic(s))return '';
+  const loc=svKey()?svLoc(s):'';if(!loc)return '';const u=svUrl(s);if(safeSrc(u)!==u)return '';
+  if(SV.ok[s.id]===u)return u;if(SV.run[s.id])return '';
+  const o=svMem(),now=Date.now(),kh=svHash(svKey()),lh=svHash(loc);
+  if(o.off&&o.off.k===kh&&o.off.ts<=now&&now-o.off.ts<SV_OFF){SV.run[s.id]=2;return '';}
+  const e=o.j[s.id],fresh=!!e&&e.h===lh&&e.ts<=now&&now-e.ts<SV_JOB;if(fresh&&!e.ok){SV.run[s.id]=2;return '';}
+  SV.run[s.id]=1;svLoad(s.id,u,loc,lh,kh,fresh&&e.ok===true);}catch(e){}return '';}
+async function svLoad(id,u,loc,lh,kh,known){
+  let st='';
+  if(!known){try{const r=await fetch(SV_API+'/metadata?location='+loc+'&source=outdoor&key='+svKey(),{credentials:'omit'});const j=await r.json();st=String((j&&j.status)||'');}catch(e){}}
+  if(st==='ZERO_RESULTS'||st==='NOT_FOUND'){SV.run[id]=2;svSave((o,now)=>{o.j[id]={ok:false,ts:now,h:lh};});return;}             // Google has no street picture there
+  if(st==='REQUEST_DENIED'||st==='OVER_QUERY_LIMIT'||st==='OVER_DAILY_LIMIT'){SV.run[id]=2;svSave((o,now)=>{o.off={ts:now,k:kh};});return;}   // key refused / over the limit
+  const im=new Image();
+  im.onload=()=>{if(!im.naturalWidth){im.onerror();return;}SV.ok[id]=u;delete SV.run[id];if(!known)svSave((o,now)=>{o.j[id]={ok:true,ts:now,h:lh};});svShow(id);};
+  im.onerror=()=>{SV.run[id]=2;if(navigator.onLine===false)return;svSave((o,now)=>{o.j[id]={ok:false,ts:now,h:lh};});};
+  im.src=u;}
+function svShow(id){try{if(curPage()==='punch')pnRender();}catch(e){}try{if(window.P13&&P13._redraw&&fdSite===id)P13._redraw();}catch(e){}}
+function svBad(id){delete SV.ok[id];SV.run[id]=2;svShow(id);}   // a picture that loaded before does not load now: take it off the screen, ask nothing more
+try{window.addEventListener('online',()=>{Object.keys(SV.run).forEach(id=>{if(SV.run[id]===2)delete SV.run[id];});});}catch(e){}
 function pnPhoto(s){if(!s)return '';const m=me();let src='';
   const hf=housePicFile(s);if(hf)src=picSrc(hf);   // Baruch 12/7: pictures are open to the men (only other files are kept from them)
   if(!src){const fs=(s.files||[]).filter(f=>f&&f.kind==='img'&&picSrc(f));if(fs.length)src=picSrc(fs[fs.length-1]);}
   if(!src){const ph=[];(D.jobs||[]).forEach(j=>{if(j&&j.site===s.id)(j.photos||[]).forEach(x=>{const u=picSrc(x);if(u)ph.push({u,ts:(x&&x.ts)||0});});});ph.sort((a,b)=>(a.ts||0)-(b.ts||0));if(ph.length)src=ph[ph.length-1].u;}
-  return src?'<div class="pn-ph"><img src="'+esc(src)+'" alt="" onerror="this.parentNode.remove()"></div>':'';}
+  if(!src){const sv=svPic(s);   // no picture of its own: the street picture (see svPic)
+    return sv?'<div class="pn-ph pn-sv"><img src="'+esc(sv)+'" alt="" onerror="svBad(\''+jsq(s.id)+'\')"><span class="svl">'+esc(t('Street view'))+' · © Google</span></div>':'';}
+  return '<div class="pn-ph"><img src="'+esc(src)+'" alt="" onerror="this.parentNode.remove()"></div>';}
 function pnRing(ms,day){const h=Math.floor(ms/36e5),mi=Math.floor(ms%36e5/6e4);const frac=Math.max(0,Math.min(1,ms/Math.max(1,day[1]-day[0])));const C=2*Math.PI*52;
   return '<div class="pn-ring"><svg width="124" height="124" viewBox="0 0 124 124"><circle cx="62" cy="62" r="52" fill="none" stroke="var(--pn-track)" stroke-width="11"/><circle cx="62" cy="62" r="52" fill="none" stroke="#16a34a" stroke-width="11" stroke-linecap="round" stroke-dasharray="'+C.toFixed(1)+'" stroke-dashoffset="'+(C*(1-frac)).toFixed(1)+'" transform="rotate(-90 62 62)"/></svg><div><b>'+h+':'+String(mi).padStart(2,'0')+'</b><span>'+t('hours today')+'</span></div></div>';}
 function pnSlide(act,label,ic){return '<div class="pn-sl" data-act="'+esc(act)+'"><i>'+ic+'</i><span>'+esc(label)+'</span></div>';}
@@ -5657,6 +5706,7 @@ function renderPage(n){if(!PAGE_R[n])return;_dirty.delete(n);try{PAGE_R[n]();}ca
 function renderAll(){try{setTimeout(markGot,0);}catch(e){}const _sy=window.scrollY;   /* Baruch 12/3: a redraw no longer closes the keyboard, and keeps the page where it was */applyLang();renderBell();applyTabs();renderRoleSel();renderMyList();try{renderTravel();}catch(e){}renderMsgBadge();
   const cur=curPage();Object.keys(PAGE_R).forEach(n=>{if(n!==cur)_dirty.add(n);});if(cur==='home'||cur==='msg'||PAGE_R[cur])renderPage(cur);try{if(Math.abs(window.scrollY-_sy)>2)window.scrollTo(0,_sy);}catch(e){}}
 ES['Use as house picture']='Usar como foto de la casa';ES['House picture ✓']='Foto de la casa ✓';ES['House picture set']='Foto de la casa guardada';ES['House picture removed']='Foto de la casa quitada';ES['House picture']='Foto de la casa';   // Baruch 12/7
+ES['Street view']='Vista de calle';   // Baruch 12/7: street picture for a job with no picture
 ES['You were told to go home 15+ min ago and you\'re still punched in. Punch out now.']='Le dijeron que se fuera a casa hace más de 15 min y sigue con el reloj puesto. Marque salida ahora.';
 setInterval(()=>{try{const m=me();if(!m||!m.id)return;const p=D.punches.find(x=>x.who===m.id&&!x.out&&x.goHome);if(!p)return;const now=Date.now();if(now-p.goHome<15*60*1000||now-p.goHome>4*3600*1000)return;if(now-(window._ghNag||0)<15*60*1000)return;window._ghNag=now;try{navigator.vibrate&&navigator.vibrate([400,200,400]);}catch(e){}notify('⚠ '+t('You were told to go home 15+ min ago and you\'re still punched in. Punch out now.'));}catch(e){window.EXreport&&window.EXreport(e,'ghnag')}},60*1000);
 setInterval(()=>{const m=me();const mine=D.jobs.filter(j=>j.pri&&j.status!=='done'&&!exFut(j)&&(has(j,m.id)||has(j,m.crew)));if(mine.length)notify('🔴 '+t('PRIORITY')+' ('+mine.length+'): '+mine.map(j=>jobText(j).slice(0,40)).join(' · ')+' — '+t('please complete'));},60*60*1000);
@@ -5875,7 +5925,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh176c1207"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh178c1207"></script><script src="p11.js?vh176c1207"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh178c1207"></script><script src="p14.js?vh178c1207"></script><script src="p15.js?vh165c1206"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh165c1206"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh165c1206"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh177c1207"></script><script src="p22.js?vh165c1206"></script><script src="p23.js?vh177c1207"></script><script src="p24.js?vh165c1206"></script><script src="p26.js?vh177c1207"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh165c1206"></script><script src="p29.js?vh178c1207"></script><script src="p30.js?vh178c1207"></script><script src="yi_words.js?vh165c1206"></script><script src="yi.js?vh165c1206"></script>
+<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh176c1207"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh178c1207"></script><script src="p11.js?vh176c1207"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh179c1207"></script><script src="p14.js?vh178c1207"></script><script src="p15.js?vh165c1206"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh165c1206"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh165c1206"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh177c1207"></script><script src="p22.js?vh165c1206"></script><script src="p23.js?vh177c1207"></script><script src="p24.js?vh165c1206"></script><script src="p26.js?vh177c1207"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh165c1206"></script><script src="p29.js?vh178c1207"></script><script src="p30.js?vh178c1207"></script><script src="yi_words.js?vh165c1206"></script><script src="yi.js?vh165c1206"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
