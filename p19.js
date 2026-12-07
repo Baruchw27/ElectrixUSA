@@ -58,7 +58,13 @@ function head(){const pg=$('pg-hours');if(!pg)return;let h=$('p19h');
   const sl=$('p19slot');if(sl)sl.innerHTML='';}   // Baruch 11/22 (idea 5): no Week/Day switch — the week stays, a tapped day opens under it
 // Baruch 12/2: the two site managers SEE Payroll — Today and Time cards only, nothing can be changed, no pay rates or dollars.
 // (The server already refuses a clock change from anyone but the owner and Payroll; this keeps the screen honest about it.)
-window.payViewOnly=m=>{try{return !!m&&m.role==='manager'&&!canEditHours(m);}catch(e){return false;}};
+window.payViewOnly=m=>{try{return !!m&&mgrView(m)&&!canEditHours(m);}catch(e){return false;}};   // 12/7: + Menachem (mgrView, index.html) — the same view-only Payroll the site managers have
+// 12/7: Menachem's Payroll is strictly look-only. Besides the screen hiding every control (like for the managers), each function that changes a punch,
+// hours or a fix request, sends to Fingercheck or sends a man home refuses outright for him — also when it is called from anywhere else. (Managers are left exactly as they were; pay rates and
+// sending to Fingercheck already refuse everyone but the owner and Payroll: setRate/openRates/openFC → canEditHours, tvSend/fcSend → canSendFC.)
+const LOOK=()=>{try{const m=me();return payViewOnly(m)&&m.role!=='manager';}catch(e){return false;}};
+['openPunchEdit','savePunchEdit','applyPunchEdit','delPunch','voidPunch','openBulkFix','applyBulkFix','tcFixCrew','tcSaveP','tcAddP','tcDelP','fixSet','fixSetLegacy','approveLate','rejectLate','tvSendOpen','tvSendGo','fcSendOpen','fcSendGo','goHome'].forEach(n=>{const f=window[n];if(typeof f!=='function')return;
+  window[n]=function(){if(LOOK()){try{toast(T('Only Payroll can change hours.'));}catch(e){}return;}return f.apply(this,arguments);};});
 const RO=()=>{try{return payViewOnly(me());}catch(e){return false;}};
 const RO_OK=/^\s*(setPaySec\('(cards|today)'\)|P24\.(mode|tap)|P19\.(dday|open|shut|prob|pick)|tcMove|tcToggleCrew|_attPos|_attFocus|jhTog|jhSetRange|event\.stopPropagation\(\)\s*;?\s*$)/;
 document.addEventListener('click',ev=>{if(!RO())return;const pg=$('pg-hours');if(!pg||!pg.contains(ev.target))return;const a=ev.target.closest('[onclick]');if(!a||!pg.contains(a))return;
@@ -263,7 +269,7 @@ function foldSetup(){const pt=$('payTravel');if(!pt)return;pt.querySelectorAll('
 const _rh=renderHours;window.renderHours=function(){const r=_rh.apply(this,arguments);try{foldSetup();head();}catch(e){}return r;};
 try{renderHours=window.renderHours;}catch(e){}
 
-try{Object.assign(ES,{"Week":"Semana","Day":"Día","Open this day":"Abrir este día","Back to the week":"Volver a la semana","worked":"trabajaron","Everyone":"Todos","Only problems":"Solo problemas","Send to Fingercheck":"Enviar a Fingercheck","Hours":"Horas","Travel":"Viaje","Changes":"Cambios","Tap a man to open his day and fix it.":"Toque a un hombre para abrir su día y arreglarlo.",
+try{Object.assign(ES,{"Only Payroll can change hours.":"Solo Nómina puede cambiar las horas.","Week":"Semana","Day":"Día","Open this day":"Abrir este día","Back to the week":"Volver a la semana","worked":"trabajaron","Everyone":"Todos","Only problems":"Solo problemas","Send to Fingercheck":"Enviar a Fingercheck","Hours":"Horas","Travel":"Viaje","Changes":"Cambios","Tap a man to open his day and fix it.":"Toque a un hombre para abrir su día y arreglarlo.",
  "working now":"trabajando","done today":"terminaron hoy","not in yet":"aún no entran","Search a person or job…":"Buscar persona o trabajo…","Working now":"Trabajando ahora","Done today":"Terminaron hoy","Not in yet":"Aún no entran","Not on the time clock":"Sin reloj de tiempo","Nobody is clocked in right now.":"Nadie está marcado ahora.","since":"desde","jobs":"trabajos",
  "Missing punches":"Marcas faltantes","no punch-out":"sin salida","punched out away from the job":"marcó salida fuera del trabajo","out when he left the job":"salida cuando dejó el trabajo","in":"entrada","Fix":"Arreglar","Phone hasn’t checked in since":"El teléfono no reporta desde","Check phone":"Revisar teléfono","How travel pay works":"Cómo funciona el pago de viaje","OT":"HE","min":"min","past midnight":"pasó la medianoche","Someone":"Alguien","Everyone by day":"Todos por día","now":"ahora"});}catch(e){}
 })();
