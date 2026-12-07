@@ -71,6 +71,34 @@ html[data-theme=dark] #pg-jobs.p14,html[data-theme=dark] #m-p14o{--p14card:#1c1c
 #pg-jobs.p14 #jobChips,#pg-jobs.p14 #p2snzNote,#pg-jobs.p14 .stats,#pg-jobs.p14 #addJobBtn,#pg-jobs.p14 #p10chkbox{display:none!important}
 #pg-jobs.p14 div:has(>#vOpen){display:none!important}
 .p14i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#pg-jobs.p14 #addJobTop,#pg-jobs.p14 #addSiteTop,#pg-jobs.p14 #p2selBtn{display:none!important}
+#pg-jobs.p14 #jobsH2{font-size:23px;font-weight:700}
+.p14hero{--hbg:radial-gradient(circle at 90% 0%,rgba(217,47,35,.16),rgba(217,47,35,.04) 42%,transparent 64%),linear-gradient(180deg,#fff,#eceef1);--hrim:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 1px rgba(0,0,0,.10);--hink:#0f1115;--hmut:#6b707a;--hlate:#d92f23;--hring:#fff;--htrack:rgba(0,0,0,.09);--harc:#d92f23;--hglow:0 0 22px rgba(217,47,35,.28),0 0 60px rgba(217,47,35,.10);--hbulb:#d92f23;--hbulbg:rgba(217,47,35,.55);--hstreak:rgba(255,255,255,.85);position:relative;border-radius:22px;padding:22px 18px;margin:4px 0 14px;color:var(--hink)}
+html[data-theme=dark] .p14hero{--hbg:radial-gradient(circle at 90% 0%,rgba(217,47,35,.42),rgba(217,47,35,.08) 42%,transparent 64%),linear-gradient(180deg,#232326,#161618);--hrim:inset 0 1px 0 rgba(255,255,255,.20),inset 0 0 0 1px rgba(255,255,255,.09);--hink:#fff;--hmut:#8e8e93;--hlate:#ff4a3a;--hring:#211818;--htrack:rgba(255,255,255,.09);--harc:#ff4a3a;--hglow:0 0 22px rgba(255,74,58,.5),0 0 60px rgba(255,74,58,.2);--hbulb:#ff4a3a;--hbulbg:rgba(255,74,58,.9);--hstreak:rgba(255,255,255,.09)}
+.p14hero .bg{position:absolute;inset:0;border-radius:22px;overflow:hidden;background:var(--hbg);box-shadow:var(--hrim);-webkit-mask-image:linear-gradient(215deg,#000 38%,transparent 92%);mask-image:linear-gradient(215deg,#000 38%,transparent 92%);pointer-events:none}
+.p14hero .bg svg{position:absolute;right:-48px;top:-58px;width:210px;opacity:.5;filter:drop-shadow(0 0 10px var(--hbulbg))}
+.p14hero .bg .sk{position:absolute;top:-40%;left:30%;width:70px;height:200%;transform:rotate(24deg);background:linear-gradient(90deg,transparent,var(--hstreak),transparent)}
+.p14hero .in{position:relative}
+.p14hero .hr{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.p14hero .hr>div:first-child{min-width:0}
+.p14hero .wd{font-size:30px;font-weight:800;line-height:1.05;overflow-wrap:anywhere}
+.p14hero .dt{font-size:14.5px;margin-top:2px;color:var(--hmut)}
+.p14hero .rg{width:104px;height:104px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:var(--hglow)}
+.p14hero .rg i{width:90px;height:90px;border-radius:50%;background:var(--hring);display:flex;flex-direction:column;align-items:center;justify-content:center;font-style:normal}
+.p14hero .rg b{font-size:32px;line-height:1;font-weight:700}.p14hero .rg span{font-size:10px;color:var(--hmut);margin-top:3px;font-weight:400}
+.p14hero .sn{font-size:17px;font-weight:700;margin-top:16px;line-height:1.3}.p14hero .sn .lt{color:var(--hlate)}
+.p14qb{--qbd:#cfd2d8;--qbg:#fff;--qink:#3c4049;--qhi:#000;display:flex;gap:8px;margin:0 0 14px}
+.p14qb .p14w{flex:1 1 0;min-width:0;border:1px solid var(--qbd);border-radius:11px;background:var(--qbg);color:var(--qink);padding:11px 4px;font-size:13.5px;font-weight:500;text-align:center;margin:0;overflow:hidden;text-overflow:ellipsis}
+.p14qb .p14w.nw{font-weight:700;color:var(--qhi)}
+html[data-theme=dark] .p14qb{--qbd:#333;--qbg:#000;--qink:#ccc;--qhi:#fff}
+/* group header line + see-through task cards (owner 12/7) */
+#pg-jobs.p14{--p14gl:var(--g2,#dcdde1)}html[data-theme=dark] #pg-jobs.p14{--p14gl:#2a2a2e}
+.p14h .p14gl{flex:1 1 0;min-width:6px;height:1px;background:var(--p14gl);margin:0 10px 0 6px}.p14h.hot .p14gl{background:rgba(255,90,77,.45)}
+.p14h.p14gh>span:first-of-type{min-width:0;flex:0 1 auto}.p14h.p14gh .n,.p14h.p14gh .cv{flex:none}.p14h.p14gh .n{margin-left:0}
+#pg-jobs.p14 .p14r.p14t{background:rgba(0,0,0,.03);box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+html[data-theme=dark] #pg-jobs.p14 .p14r.p14t{background:rgba(255,255,255,.045);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.p14rl{height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#d92f23 25%,#d92f23 75%,transparent);margin:6px 0 18px}
+
 .p14top{display:flex;align-items:center;gap:13px;margin:0 0 12px}
 .p14ring{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
 .p14ring i{width:42px;height:42px;border-radius:50%;background:var(--bg,#f2f2f7);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:12.5px;font-weight:700;color:var(--p14ink)}
@@ -150,7 +178,7 @@ const st=document.createElement('style');st.id='p14css';st.textContent=css;docum
 
 const P14=window.P14={};
 P14.fold=k=>{const f=!folded(k);LS('p14f_'+k,f?'1':'0');document.querySelectorAll('.p14h[data-k="'+CSS.escape(k)+'"]').forEach(h=>h.classList.toggle('fold',f));};
-const head=(k,label,n,cls,icon,extra)=>'<div class="p14h'+(cls?' '+cls:'')+(folded(k)?' fold':'')+'" data-k="'+esc(k)+'" onclick="P14.fold(\''+jsq(k)+'\')">'+(icon?ic(icon):'')+'<span>'+esc(label)+'</span>'+(extra||'')+'<span class="n">'+n+'</span>'+ic('chev','cv')+'</div>';
+const head=(k,label,n,cls,icon,extra,gl)=>'<div class="p14h'+(cls?' '+cls:'')+(gl?' p14gh'+(gl==='hot'?' hot':''):'')+(folded(k)?' fold':'')+'" data-k="'+esc(k)+'" onclick="P14.fold(\''+jsq(k)+'\')">'+(icon?ic(icon):'')+'<span>'+esc(label)+'</span>'+(extra||'')+(gl?'<i class="p14gl" aria-hidden="true"></i>':'')+'<span class="n">'+n+'</span>'+ic('chev','cv')+'</div>';
 
 function matRow(j,m,o){o=o||{};const I=jsq(j.__mat);const lt=late(j);const bits=[];
   if(o.site!==false&&(j.site||j.addr))bits.push(esc(short(j.site?siteName(j.site):j.addr)));
@@ -188,8 +216,7 @@ function row(j,m,o){if(j&&j.__mat)return matRow(j,m,o);o=o||{};const I=jsq(j.id)
   if(o.park)bits.push(esc(tt('back on'))+' '+esc(fdate(j.park)));
   const tags=(j.rep&&REP[j.rep]?'<span class="p14tag">'+ic('rep')+esc(tt(REP[j.rep]))+'</span>':'')+(j.needPhoto?'<span class="p14tag">'+ic('cam')+esc(tt('photo needed'))+'</span>':'');
   const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.unpark(\''+I+'\')">'+esc(tt('Back now'))+'</button>':'';
-  let sq='';try{if(window.P2&&P2.selMode)sq='<span class="p14sq'+(P2.sel.has(j.id)?' on':'')+'" aria-hidden="true">'+ic('tick')+'</span>';}catch(e){}
-  return '<div class="p14r p14t'+(red?' red':'')+'" onclick="P14.open(\''+I+'\')">'+sq
+  return '<div class="p14r p14t'+(red?' red':'')+'" onclick="P14.open(\''+I+'\')">'
     +'<div class="w"><b class="p14nm"><span class="p14tx">'+esc(txt(j))+'</span>'+ageTag(j)+tags+'</b>'+(bits.length?'<small>'+bits.join(' · ')+'</small>':'')+'</div>'+right+'</div>';}
 function doneRow(j,m,o){o=o||{};const I=jsq(j.id);const who=(j.cancel?tt('Cancelled')+(j.cancelBy&&j.cancelBy!==m.id?' '+tt('by')+' '+first(j.cancelBy):'')+(j.cancelWhy?' ('+j.cancelWhy+')':''):(j.doneBy&&j.doneBy!==m.id?first(j.doneBy):''));const whoS=who?who+' · ':'';
   return '<div class="p14r p14dn'+(j.cancel?' cx':'')+'" onclick="P14.open(\''+I+'\')"><span class="p14c">'+ic('tick')+'</span><div class="w"><b>'+esc(txt(j))+'</b><small>'+(j.site&&o.site!==false?esc(short(siteName(j.site)))+' · ':'')+esc(whoS)+esc(ftime(j.doneAt))+'</small>'+(window.P29?(x=>x?'<small class="p29rl">'+esc(x)+'</small>':'')(P29.repLine(j)):'')+'</div>'
@@ -253,6 +280,8 @@ function data(m){const all=(D.jobs||[]).filter(j=>j&&!j.deleted);const t0=day0()
   return {mine,park,cover,doneToday,waiting,othersDone,chk};}
 
 let LASTMENU={by:[],tf:[]};
+/* Baruch/supervisor 12/7: no Select mode on this page — the button is hidden and can no longer start it */
+try{if(window.P2&&!P2._p14){const _ts=P2.toggleSel;P2.toggleSel=function(){const pg=$('pg-jobs');if(pg&&pg.classList.contains('p14'))return;return _ts.apply(this,arguments);};P2._p14=1;}}catch(e){}
 function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclose();}catch(e){}
   if(outExpire())m=M();
   const X=data(m);const by=byGet();let tf=tfGet();
@@ -260,20 +289,30 @@ function render(m,el){const pg=$('pg-jobs');pg.classList.add('p14');try{P14.mclo
   if(tf&&!cnt[tf]){tf='';LS('p14tf',null);}
   const pass=j=>!tf||typeOf(j)===tf;
   const mine=X.mine.filter(pass),park=X.park.filter(pass);
-  const doneN=X.doneToday.length,left=X.mine.length,tot=doneN+left,pct=tot?Math.round(doneN*100/tot):0;
-  let h='<div class="p14top"><div class="p14ring" style="background:conic-gradient(var(--p14ok) 0 '+pct+'%,var(--p14ring) '+pct+'% 100%)"><i>'+doneN+'/'+tot+'</i></div><div><b>'+esc(new Date().toLocaleDateString(LOC(),{weekday:'long',month:'short',day:'numeric'}))+'</b><small>'+(left?left+' '+esc(tt('left today')):esc(tt('All caught up.')))+'</small></div></div>';
+  const doneN=X.doneToday.length,left=X.mine.length,tot=doneN+left,pct=tot?Math.round(doneN*1000/tot)/10:0,lateN=X.mine.filter(late).length;
+  try{if(window.P2){P2.selMode=false;if(P2.sel)P2.sel.clear();const bar=$('p2bar');if(bar)bar.hidden=true;}}catch(e){}
+  const cap=x=>x.charAt(0).toUpperCase()+x.slice(1),nd=new Date();
+  let wd='',mdn='';try{wd=cap(nd.toLocaleDateString(LOC(),{weekday:'long'}));mdn=cap(nd.toLocaleDateString(LOC(),{month:'long',day:'numeric'}));}catch(e){}
+  const sn=(left?(left===1?tt('1 task left today.'):tt('{n} tasks left today.').replace('{n}',left)):tt('All done for today.'))
+    +(lateN?' <span class="lt">'+esc(lateN===1?tt('1 is late.'):tt('{n} are late.').replace('{n}',lateN))+'</span>':'');
+  const BG='M70.113 27.793C70.105 27.98 69.953 28.137 69.762 28.141 67.227 28.238 66.801 30.383 64.031 30.293 61.605 30.215 59.707 28.188 59.785 25.766 59.863 23.344 61.891 21.441 64.313 21.52 67.098 21.609 67.371 23.777 69.895 24.035 70.086 24.055 70.227 24.219 70.219 24.406Z',BH='M64.281 22.484C62.391 22.422 60.809 23.91 60.746 25.797 60.738 25.988 60.891 26.148 61.082 26.156 61.277 26.164 61.438 26.012 61.445 25.816 61.492 24.316 62.754 23.133 64.258 23.18 64.449 23.188 64.613 23.035 64.617 22.844 64.625 22.652 64.473 22.488 64.281 22.484Z',BB='M71.379 27.758C71.371 27.992 71.176 28.176 70.941 28.168 70.703 28.16 70.52 27.965 70.527 27.73L70.633 24.496C70.641 24.262 70.836 24.078 71.07 24.086 71.305 24.094 71.492 24.289 71.484 24.523Z';
+  let h='<div class="p14hero"><div class="bg"><svg viewBox="59 19.6 13.2 12.6" aria-hidden="true"><g fill="none" stroke="var(--hbulb)" stroke-width=".22"><path d="'+BG+'"/><path d="'+BB+'"/><path d="'+BH+'"/></g></svg><div class="sk"></div></div>'
+    +'<div class="in"><div class="hr"><div><div class="wd">'+esc(wd)+'</div><div class="dt">'+esc(mdn)+'</div></div>'
+    +'<div class="rg" id="p14rg" data-pct="'+pct+'" style="background:conic-gradient(var(--harc) 0 '+pct+'%,var(--htrack) 0)"><i><b>'+doneN+'</b><span>'+esc(tt('of {n} done').replace('{n}',tot))+'</span></i></div></div>'
+    +'<div class="sn" id="p14sent">'+sn+'</div></div></div>';
   const types=TYPES.filter(x=>cnt[x[0]]);const showTf=types.length>1;
   const BYL={job:'By job',type:'By type',when:'By when',from:'By who'};
   LASTMENU={by:[['job','Job'],['type','Type'],['when','When'],['from','From']].map(([k,l])=>({k,l:tt(l),on:by===k})),
     tf:[{k:'',l:tt('All'),n:X.mine.length,on:!tf}].concat(types.map(([k,icn,l])=>({k,l:tt(l),n:cnt[k],on:tf===k})))};
   const tfL=tf?tt((TYPES.find(x=>x[0]===tf)||TYPES[7])[2]):tt('All');
-  h+='<div class="p14bar">'+(showTf?'<button class="p14w tf" onclick="P14.menu(\'tf\',this)" aria-haspopup="true">'+esc(tfL)+' ▾</button>':'')
-    +'<button class="p14w by" onclick="P14.menu(\'by\',this)" aria-haspopup="true">⇅ '+esc(tt(BYL[by]))+'</button></div>';
+  h+='<div class="p14qb">'+(showTf?'<button class="p14w tf" onclick="P14.menu(\'tf\',this)" aria-haspopup="true">'+esc(tfL)+' ▾</button>':'')
+    +'<button class="p14w by" onclick="P14.menu(\'by\',this)" aria-haspopup="true">⇅ '+esc(tt(BYL[by]))+'</button>'
+    +'<button class="p14w nw" onclick="openJob()">'+esc(tt('+ Task'))+'</button></div><div class="p14rl"></div>';
   if(X.chk.length)h+=head('chk',tt('Check it'),X.chk.length,'g','check')+'<div class="p14box">'+X.chk.map(checkRow).join('')+'</div>';
   const urg=mine.filter(j=>j.pri).sort(sortT),rest=mine.filter(j=>!j.pri);
-  if(urg.length)h+=head('urg',tt('Urgent'),urg.length,'r','alert')+'<div class="p14box p14tb">'+urg.map(j=>row(j,m)).join('')+'</div>';
+  if(urg.length)h+=head('urg',tt('Urgent'),urg.length,'r','alert','','hot')+'<div class="p14box p14tb">'+urg.map(j=>row(j,m)).join('')+'</div>';
   groups(rest,by).forEach(g=>{const lateN=by==='when'?0:g.L.filter(late).length;
-    h+=head(g.k,g.lab,g.L.length,g.k==='w_late'?'r':'',by==='job'?'':g.icon,lateN?' <span class="lt">· '+lateN+' '+esc(tt('late'))+'</span>':'')
+    h+=head(g.k,g.lab,g.L.length,g.k==='w_late'?'r':'',by==='job'?'':g.icon,lateN?' <span class="lt">· '+lateN+' '+esc(tt('late'))+'</span>':'',g.k==='w_late'||lateN?'hot':'cool')
       +'<div class="p14box p14tb">'+g.L.map(j=>row(j,m,{site:by!=='job',from:by!=='from'})).join('')+'</div>';});
   if(!mine.length&&!X.chk.length)h+='<div class="p14empty">'+esc(tt(tf?'Nothing of this type.':'All caught up.'))+'</div>';
   // covering for someone who is out
@@ -369,7 +408,7 @@ if(typeof window.openJobDetail==='function'){const _od=window.openJobDetail;wind
   }catch(e){}return r;};try{openJobDetail=window.openJobDetail;}catch(x){}}
 /* a repeating task that is done: the next one is made by the server (it also takes it away again on Undo) */
 
-try{if(typeof ES==='object')Object.assign(ES,{"By job":"Por trabajo","By type":"Por tipo","By when":"Por cuándo","By who":"Por quién","left today":"pendientes hoy","When":"Cuándo","From":"De","All":"Todas","today":"hoy","d":"d","Today":"Hoy","Tomorrow":"Mañana","Next 7 days":"Próximos 7 días","Later":"Más adelante","No date":"Sin fecha","The app":"La app","My own":"Mías","from the app":"de la app",
+try{if(typeof ES==='object')Object.assign(ES,{"of {n} done":"de {n} hechas","{n} tasks left today.":"{n} tareas pendientes hoy.","1 task left today.":"1 tarea pendiente hoy.","{n} are late.":"{n} están atrasadas.","1 is late.":"1 está atrasada.","All done for today.":"Todo listo por hoy.","+ Task":"+ Tarea","By job":"Por trabajo","By type":"Por tipo","By when":"Por cuándo","By who":"Por quién","left today":"pendientes hoy","When":"Cuándo","From":"De","All":"Todas","today":"hoy","d":"d","Today":"Hoy","Tomorrow":"Mañana","Next 7 days":"Próximos 7 días","Later":"Más adelante","No date":"Sin fecha","The app":"La app","My own":"Mías","from the app":"de la app",
   "Others":"Otros","Waiting on others":"Esperando a otros","Done by others today":"Hecho por otros hoy","Who's out":"Quién falta","Done today":"Hecho hoy","Nothing done yet today":"Nada hecho todavía hoy","Undo":"Deshacer","Back on your list":"De vuelta en tu lista",
   "Waiting for a reply":"Esperando respuesta","Waiting for a reply…":"Esperando respuesta…","back on":"vuelve el","Back now":"Volver ya","Put it back on my list on":"Volver a ponerla en mi lista el","Pick a day after today":"Elige un día después de hoy",
   "Repeat":"Repetir","Never":"Nunca","Every day":"Cada día","Every week":"Cada semana","Every month":"Cada mes","Covering for":"Cubriendo a","until":"hasta","covers":"cubre","covers for":"cubre a","tasks":"tareas","Is back":"Ya volvió",
