@@ -162,8 +162,11 @@ const dayL=(m,k)=>{try{if(window.P23&&P23.dayList){const M=P23.dayList(m,k);if(M
 const myItem=(m,k,site)=>{try{return (dayL(m,k)||[]).find(a=>a&&a.site===site)||empTimeline(m.id,k).find(a=>a&&a.site===site)||null;}catch(e){return null;}};
 const myMates=(m,k,site)=>{try{if(typeof jobMates==='function'){const it=myItem(m,k,site)||{};const g=jobMates(m.id,k,site,it.start,it.end);if(g.some(e=>e.id===m.id))return g;}}catch(e){}return (D.emps||[]).filter(e=>e.crew===m.crew&&!e.inactive);};
 window.EX_myCur=function(m,k){const L=dayL(m,k);if(!L)return null;if(k!==dkey(new Date()))return {site:L[0].site};const td=new Date().toDateString();
-  const P=(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&p.who===m.id&&new Date(p.in).toDateString()===td);const open=P.filter(p=>!p.out).pop();if(open&&L.some(a=>a.site===open.site))return {site:open.site};
-  const done=new Set(P.filter(p=>p.out).map(p=>p.site));const nx=L.find(a=>!done.has(a.site));return {site:(nx||L[L.length-1]).site};};
+  const P=(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&p.who===m.id&&new Date(p.in).toDateString()===td);const done=new Set(P.filter(p=>p.out).map(p=>p.site));
+  /* Baruch 12/6: a move booked for a set time ("at 10:00 AM") becomes his job once that time comes, same as the Schedule page shows — even if he has not punched out of the first job */
+  try{const nd=new Date();const nm=nd.getHours()*60+nd.getMinutes();const tm=L.filter(a=>a&&a.timed&&a.start!=null&&a.start<=nm&&(a.end==null||nm<a.end)&&!done.has(a.site)).pop();if(tm)return {site:tm.site};}catch(e){}
+  const open=P.filter(p=>!p.out).pop();if(open&&L.some(a=>a.site===open.site))return {site:open.site};
+  const nx=L.find(a=>!done.has(a.site));return {site:(nx||L[L.length-1]).site};};
 window.EX_myPlan=function(m,k){const M=dayL(m,k);let L=M||[];if(!M){try{L=empTimeline(m.id,k).filter(a=>a&&a.site&&a.start!=null).sort((a,b)=>a.start-b.start);}catch(e){}}if(!L.length)return null;
   const def=new Date(k+'T12:00').getDay()===5?795:1140;const end=L.reduce((x,a)=>Math.max(x,a.end==null?def:a.end),0);
   const d=new Date();const isT=k===dkey(d);const nm=d.getHours()*60+d.getMinutes();let cur=null;try{const s=(M&&EX_myCur(m,k))||mySchedDay(m,k);cur=s&&s.site;}catch(e){}
