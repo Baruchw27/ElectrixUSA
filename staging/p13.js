@@ -62,6 +62,8 @@ html[data-theme=dark] #m-job2,html[data-theme=dark] #m-j2s,html[data-theme=dark]
 .j2phb{position:absolute;right:14px;bottom:12px;display:flex;gap:8px}
 .j2glass{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:17px;background:rgba(20,20,22,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:13px;font-weight:600;border:0;cursor:pointer}
 .j2camb{width:34px;height:34px;border-radius:50%;background:#fff;color:#111;display:flex;align-items:center;justify-content:center;border:0;cursor:pointer}
+.j2sv{position:relative;height:100%}.j2sv img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}   /* a tap does not open it: it is not one of the job's pictures */
+.j2svl{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 22px);font-size:11px;line-height:1;color:#fff;background:rgba(20,20,22,.5);padding:5px 9px;border-radius:10px;pointer-events:none;white-space:nowrap}
 .j2empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#c7cad0;gap:8px;font-size:14px;cursor:pointer}
 .j2top{background:var(--j2card);padding:14px 20px 14px;border-bottom:1px solid var(--j2line)}
 .j2stage{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;font-weight:550;color:var(--j2ink2);background:none;border:0;padding:0;cursor:default}
@@ -210,8 +212,9 @@ function draw(){
   const ph=photos(s),tk=tasks(s),nt=notes(s),fl=files(s),or=orrs(s),ins=insp(s),hn=hereNow(s),st=stageInfo(s);
   const canStage=can(m=>(typeof canMoveStage==='function'?canMoveStage:canEditFolder)(m)),canRough=can(canRoughDone),canAdd=can(isBoss)||isOffice(m),canMgr=can(canAssignMgr);
   let mgr=[];try{mgr=mgrIds(s);}catch(e){}
-  const g=ph.slice(0,3);P13._gal=ph.map(x=>x.src);P13._galF=ph.map(x=>x.fid||'');
+  let svU='';const g=ph.slice(0,3);P13._gal=ph.map(x=>x.src);P13._galF=ph.map(x=>x.fid||'');
   const gal=g.length?'<div class="j2gal n'+Math.min(g.length,3)+'">'+g.map((x,i)=>'<div style="background-image:url(\''+String(x.src).replace(/'/g,'%27')+'\')" onclick="P13.photo('+i+')">'+(x.house?HMARK():'')+'</div>').join('')+'</div>'
+    :(svU=(()=>{try{return typeof svPic==='function'?svPic(s):'';}catch(e){return '';}})())?'<div class="j2sv"><img src="'+E(svU)+'" alt="" onerror="svBad(\''+J(s.id)+'\')"><span class="j2svl">'+E(T('Street view'))+' · © Google</span></div>'   // Baruch 12/7: no picture of its own -> Google's street picture (not a file: P13._gal stays empty)
     :'<div class="j2empty" onclick="P13.cam()">'+I('cam','l')+'<span>'+E(T('Add the first photo'))+'</span></div>';
   let mark='';if(canRough){if((s.stage||'active')==='active')mark='<button class="j2mark" onclick="P13.stage(\'roughdone\')">'+I('tick','s')+E(T('Mark rough done'))+'</button>';
     else if(s.stage==='roughdone')mark='<button class="j2mark" onclick="P13.stage(\'inspection\')">'+E(T('Ready for finishing'))+' →</button>';}
@@ -354,7 +357,7 @@ function fileMenuOk(){return can(canEditFolder)||can(isAdmin)||can(isBoss)||canS
 /* Baruch 11/5 02:47 + 02:52: Share stays as it was (pick the crew / people — only they get a notification); Menachem and Matty can share too */
 function canShare(){const m=M();if(!m)return false;return can(isBoss,m)||(m.role==='office'&&!['Accountant','Bookkeeper'].includes(m.title||''));}
 function after(){try{refresh();}catch(e){}try{const o=$('m-j2s');if(o&&!o.classList.contains('hid')){const k=o.querySelector('.md').scrollTop;if(P13._cur==='files')P13.files();else if(P13._cur==='photos')P13.photos();o.querySelector('.md').scrollTop=k;}}catch(e){}}
-P13._after=after;
+P13._after=after;P13._redraw=refresh;
 P13.fmenu=(id,isLink)=>{const s=site();if(!s)return;const f=isLink?(s.links||[]).find(x=>x.id===id):(s.files||[]).find(x=>x.id===id);if(!f)return;
   const ed=can(canEditFolder),adm=can(isAdmin),boss=can(isBoss);const b=(fn,ic,t,red)=>'<button class="j2pick" style="display:flex;align-items:center;gap:12px'+(red?';color:#c0392b':'')+'" onclick="'+fn+'">'+I(ic,'s')+E(T(t))+'</button>';
   const q="'"+J(id)+"'";
