@@ -10,7 +10,7 @@
   let snooze=0;
   const dayKey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
   function openAsk(){
-    try{const m=me&&me();if(!m||!window.D)return null;const today=dayKey(Date.now());
+    try{const m=me&&me();if(!m||typeof D==='undefined'||!D)return null;   /* 12/7: this said window.D, which is never set (D is not on window) — so the question never showed */const today=dayKey(Date.now());
       const its=(D.inbox||[]).filter(x=>x&&x.to===m.id&&x.link&&x.link.lateAsk&&x.link.lateAsk.day===today).sort((a,b)=>b.ts-a.ts);
       for(const it of its){const A=it.link.lateAsk;
         const left=(A.men||[]).filter(id=>!(D.goHomeLog||[]).some(g=>g&&g.who===id&&g.ts>A.ts)&&(D.punches||[]).some(p=>p.who===id&&!p.out&&!p.voided));
