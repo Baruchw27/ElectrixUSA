@@ -344,3 +344,18 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
   close-out applies again (a phone that never reported him leaving → closed at last seen).
 - A clock the day-end close-out closed ('seen' / 'end' / 'notApproved') starts again from the phone once the man is kept late
   (back_on_job / app_switch; before, only a clock closed because he LEFT could start again — crew 5, 12/2).
+
+## 19. Phone gives the app no location → the tracker's position counts (staging 12/8; sql/tracker_here_1208.sql)
+- Incident 12/8: Christian Morales (crew 3, iPhone) at 13 Andover Rd. OwnTracks reported him 16 m from the pin every 5 min, but the
+  phone answered "permission denied" to the Electrix web app (a home-screen web app has no Settings entry of its own; its
+  location permission is Safari's). Punch page: "not at any job"; Punch in: "You need to be at the job site". Melvin the same.
+- Rule (Baruch: "If the tracker has the location, why shouldn't he be able to punch in?" — 10 minutes confirmed):
+  when the app cannot get a position (none / denied / unavailable / timeout) or its own fix is outside the fence, it asks
+  `public.tracker_here()`. That returns only {site, at}: the job where his NEWEST tracker reading is inside the fence
+  (near_m <= fence + min(acc,150 m), acc <= 150 m), taken AND received in the last 10 minutes; appClock people only.
+- The job then shows on the punch card / green "on site (from your tracker)" box and he punches in himself — the tracker
+  still never starts a man's day. The punch is a normal punch with `via:'tracker'` and no lat/lng; Payroll's punch notes
+  say "on site by his tracker (phone gave no location)". Asked at most once a minute; confirmed again right before saving.
+- Tracker not at the job, or reading older than 10 min → exactly the old behaviour (red box, "ask the office to clock me in").
+- Same build: the "Auto punched out at … you left the site" note now shows only while that clock is open, left today and
+  inside the 1-hour window (it used to stay for days at "0 min"), and is translated; the "blocked by Claude" help text is gone.
