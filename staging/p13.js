@@ -30,6 +30,7 @@ const S_ES={'Mark rough done':'Marcar rough terminado','Ready for finishing':'Li
 'Add a site manager':'Agregar un encargado','Done':'Hecho','open':'abiertas','done':'hechas','Open tasks':'Tareas abiertas','Done tasks':'Tareas hechas','Photos':'Fotos','Links':'Enlaces','Add task':'Agregar tarea',
 'Job name':'Nombre del trabajo','The job needs a name':'El trabajo necesita un nombre','Another job already has this name':'Otro trabajo ya tiene este nombre','Job name changed':'Se cambió el nombre del trabajo','Trello card still has the old name':'La tarjeta de Trello todavía tiene el nombre anterior',
 'Call':'Llamar','Text':'Mensaje','O&R':'O&R','Step':'Paso','Everything else about this job (GPS, sharing, remove)':'Todo lo demás de este trabajo (GPS, compartir, quitar)'};
+Object.assign(S_ES,{'Fence paused':'Cerca en pausa','Rectangle':'Rectángulo','tap to turn it back on':'toque para volver a activarla'});   // Baruch 12/9
 const T=s=>{if(ES_ON()&&S_ES[s])return S_ES[s];try{const r=t(s);return r||s}catch(e){return s}};
 const P13=window.P13={};
 const ic={back:'<path d="m15 6-6 6 6 6"/>',more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
@@ -335,7 +336,7 @@ P13.info=()=>{const s=site();if(!s)return;const m=M();const ed=can(canEditFolder
      +'<div class="j2kv"><span>'+E(T('Door lock'))+'</span><b>'+(s.lock?E(s.lock):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div>'
      +(isW(m)?'':(()=>{const W=(D.orr||[]).filter(x=>x&&!x.deleted&&x.site===s.id&&x.wo);return '<div class="j2kv"><span>'+E(T('O&R project #'))+'</span><b>'+(W.length?W.map(x=>E(x.wo)+(W.length>1?' <span style="color:var(--j2mut);font-weight:500">· '+E(T(orrType(x)))+'</span>':'')).join('<br>'):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div>';})())
      +'<div class="j2kv"><span>'+E(T(mgr.length>1?'Site managers':'Site manager'))+'</span><b>'+(mgr.length?mgr.map(id=>E(nm(id))+(can(canAssignMgr)?' <button class="j2plus" style="width:20px;height:20px;vertical-align:-4px" onclick="P13.rmMgr(\''+J(id)+'\')" aria-label="'+E(T('Remove'))+'">'+I('x','s')+'</button>':'')).join('<br>'):E(T('Not set'))+'')+'</b></div>'
-     +'<div class="j2kv" style="cursor:pointer" onclick="P13.fence()"><span>'+E(T('GPS fence'))+'</span><b'+(!s.lat?' style="color:#c0392b"':!s.fenceOk?' style="color:#c77700"':'')+'>'+(s.lat?E((s.rad||300)+' ft')+(s.fenceOk?' ✓':' · '+E(T('not checked'))):E(T('Not set')))+'</b></div>'
+     +'<div class="j2kv" style="cursor:pointer" onclick="P13.fence()"><span>'+E(T('GPS fence'))+'</span><b'+(!s.lat?' style="color:#c0392b"':!s.fenceOk?' style="color:#c77700"':'')+'>'+(s.lat?E(fsz(s))+(s.fenceOk?' ✓':' · '+E(T('not checked')))+(fpaused(s)?'<br><span style="color:#c77700">⏸ '+E(T('Fence paused'))+'</span>':''):E(T('Not set')))+'</b></div>'
      +extra.map(x=>'<div class="j2kv"><span>'+E(x.k)+'</span><b>'+E(x.v)+'</b></div>').join('')+'</div>'
    +(ed?'<button class="j2btn" style="margin-top:14px;width:100%;height:44px" onclick="P13.addField()">'+I('plus','s')+E(T('Add a field'))+'</button>':'')
    +(m&&m.role==='owner'?'<button class="j2btn" style="margin-top:26px;width:100%;height:44px;color:#c0392b" onclick="P13.removeJob()">'+E(T('Remove job'))+'</button>':'')+'</div>',
@@ -391,12 +392,16 @@ function lift(){setTimeout(()=>{const top=Math.max(0,...['m-job2','m-j2s','m-j2t
 P13.fence=()=>{const s=site();if(s)try{openFence(s.id);lift();}catch(e){}};
 // Baruch 11/4: the GPS fence was left out of the new job screen — small line at the bottom for the people who set fences (like the old page)
 function fenceEd(){try{return canFenceEdit();}catch(e){return false;}}
+// Baruch 12/9: rectangle fences show their size; a paused fence says so
+function fsz(s){try{if(typeof fenceSizeTxt==='function')return fenceSizeTxt(s);}catch(e){}return (s.rad||300)+' ft';}
+function fpaused(s){try{return typeof gfPaused==='function'&&gfPaused(s);}catch(e){return false;}}
 function fenceState(s){if(!s.lat)return{c:'#c0392b',t:T('GPS fence not set — nobody can punch in')};
+  if(fpaused(s))return{c:'#c77700',t:T('Fence paused')+' · '+fsz(s)+' — '+T('tap to turn it back on'),paused:true};
   if(!s.fenceOk)return{c:'#c77700',t:T('GPS fence from the address — not checked yet')};
-  return{c:'',t:T('GPS fence')+' ✓ '+(s.rad||300)+' ft'};}
+  return{c:'',t:T('GPS fence')+' ✓ '+fsz(s)};}
 function fenceLine(s){if(!fenceEd())return '';let h='';
   if(s.fenceReq&&s.fenceReq.who)h+='<button style="color:#c0392b;font-weight:600" onclick="P13.fence()">'+I('pin','s')+E(nm(s.fenceReq.who))+' '+E(T("can't punch in — fix the fence"))+'</button>';
-  const f=fenceState(s);h+='<button'+(f.c?' style="color:'+f.c+'"':'')+' onclick="P13.fence()">'+I('pin','s')+E(f.t)+'</button>';return h;}
+  const f=fenceState(s);h+='<button'+(f.c?' style="color:'+f.c+'"':'')+' onclick="P13.fence()">'+(f.paused?'⏸ ':I('pin','s'))+E(f.t)+'</button>';return h;}
 P13.editInfo=()=>{const s=site();if(!s)return;const extra=(s.info||[]).filter(x=>x&&x.k);
   const f=(id,l,v,type)=>'<div class="j2lb" style="margin:12px 4px 6px">'+E(l)+'</div><input id="'+id+'" class="j2in" value="'+E(v||'')+'"'+(type?' inputmode="'+type+'"':'')+'>';
   // Baruch 12/9: the job's name can be changed here too — first field, same people who may edit Job info (canEditFolder)
@@ -559,7 +564,8 @@ function hook(){if(typeof window.fnDraw!=='function'||window.fnDraw._p13)return;
       G.box.style.display='';const tl=$('fnTiles');if(tl)tl.style.display='none';const oc=$('fnCircle');if(oc)oc.style.display='none';
       G.sync=true;const c=G.map.getCenter();if(!c||Math.abs(c.lat()-fn.lat)>1e-7||Math.abs(c.lng()-fn.lng)>1e-7)G.map.setCenter({lat:fn.lat,lng:fn.lng});
       if(G.map.getZoom()!==fn.z)G.map.setZoom(fn.z);G.map.setMapTypeId(fn.layer==='sat'?'hybrid':'roadmap');G.sync=false;
-      const s=D.sites.find(x=>x.id===fn.id);if(s&&s.lat){G.circle.setCenter({lat:+s.lat,lng:+s.lng});G.circle.setRadius((s.rad||300)*0.3048);G.circle.setVisible(true);}else G.circle.setVisible(false);
+      const s=D.sites.find(x=>x.id===fn.id);if(s&&s.lat&&!(typeof fnIsRect==='function'&&fnIsRect(s))){G.circle.setCenter({lat:+s.lat,lng:+s.lng});G.circle.setRadius((s.rad||300)*0.3048);G.circle.setVisible(true);}else G.circle.setVisible(false);
+      try{const sv=$('fnSvg');if(sv&&sv.parentNode!==mp.lastElementChild)mp.appendChild(sv);if(typeof fnOverlay==='function')fnOverlay();}catch(e){}   /* Baruch 12/9: rectangle + next-door fences */
       const at=$('fnAttr');if(at)at.style.display='none';const ly=$('fnLayer');if(ly)ly.textContent=fn.layer==='sat'?T('Map'):T('Satellite');
     }catch(e){G.sync=false;G.failed=true;try{console.warn('p13 gmap',e);}catch(_){}if(G.box)G.box.style.display='none';const tl=$('fnTiles');if(tl)tl.style.display='';const at=$('fnAttr');if(at)at.style.display='';return _draw.apply(this,arguments);}};
   window.fnDraw._p13=1;try{fnDraw=window.fnDraw;}catch(e){}

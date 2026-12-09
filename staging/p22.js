@@ -35,8 +35,10 @@ window.poFinish=function(){const p=poPunch;if(!p||p.out||busy)return orig();cons
   const done=()=>{busy=false;if(btn){btn.disabled=false;btn.textContent=btn.dataset.l||T('Punch out');}};
   const away=(ft,acc,noGps)=>{const t2=Date.now();const seen=p.seen&&p.seen>p.in&&t2-p.seen<=2*HR?p.seen:null;
     finish(p,seen||t2,null,{at:t2,ft:ft==null?null:Math.round(ft),acc:acc==null?null:Math.round(acc),noGps:!!noGps,seen});};
-  gpsOnce(pos=>{done();const c=pos.coords;lastPos=c;const d=distFt(c.latitude,c.longitude,s.lat,s.lng);const fence=(s.rad||300)+Math.min((c.accuracy||0)*3.281,150);
-      if(d<=fence){p.seen=Date.now();orig();}else away(d,c.accuracy,false);},
+  gpsOnce(pos=>{done();const c=pos.coords;lastPos=c;const d=distFt(c.latitude,c.longitude,s.lat,s.lng);
+      // Baruch 12/9: inside his job's fence by geofence.js (circle or rectangle; same numbers as before for a circle)
+      const inF=typeof gfAt==='function'&&window.EXFence?gfAt(s,c):d<=(s.rad||300)+Math.min((c.accuracy||0)*3.281,150);
+      if(inF){p.seen=Date.now();orig();}else away(d,c.accuracy,false);},
     ()=>{done();away(null,null,true);},{enableHighAccuracy:true,timeout:15000,maximumAge:30000});};
 try{Object.assign(ES,{"the time you left the job":"la hora en que salió del trabajo","You are not at the job — punched out at":"No está en el trabajo — salida marcada a las",
   "the last time the app saw you there":"la última vez que la app lo vio allí","The office was told.":"Se avisó a la oficina.","no location from the phone":"el teléfono no dio la ubicación",

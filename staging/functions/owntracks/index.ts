@@ -16,6 +16,11 @@
 // The answer to every message tells the phone which jobs to watch (up to 20: the job he's on, today's schedule, his jobs
 // of the last 3 weeks). A timer (cron, x-push-secret) calls {"tick":true} every minute to act on 5-minute arrivals.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+// Baruch 12/9 (Highview Estates Building 1 / 2, Greens At Chester): the geofence rules live in ONE file shared with the app —
+// staging/geofence.js (imported from ../../geofence.js, so the raw-GitHub deploy picks up the same file). Closest wins, neighbors need
+// 10 minutes of readings, small and rectangle fences are exact, paused fences are never chosen. See docs/TRACKER_SETUP.md.
+import "../../geofence.js";   // the app's own file (staging/geofence.js) — one rule for both
+const GF: any = (globalThis as any).EXFence;
 
 const TZ = "America/New_York";
 const DWELL = 5 * 60000;
@@ -29,7 +34,10 @@ const short = (n: string) => String(n || "").replace(/,?\s*NY\s*\d{5}.*$/i, "").
 // Baruch 11/19 (Lennin, Bethune Blvd): the tracker uses only jobs that are in the app. A lost bid (copied from Trello's
 // "Lost Bids" list, hidden in the app) is never a job — standing next to one does nothing. Finished jobs are skipped too.
 const inApp = (J: any) => !!J && J.stage !== "lost" && J.stage !== "done";
-const radM = (s: any) => Math.max(100, (Number(s?.rad) || 300) * 0.3048);   // the app keeps the fence in feet; phones need ≥ ~100 m
+// the app keeps the fence in feet; older sizes (150 ft and up) count as at least 100 m on the server, as before; small fences
+// (50 / 75 / 100 ft) and rectangles are exact (geofence.js). radM = the catch radius (for messages, the log and the "far" line)
+const fenceM = (s: any) => GF.fenceOf(s, "srv");
+const radM = (s: any) => { const f = fenceM(s); return f ? (f.shape === "rect" ? f.cover : f.r + f.zoneExtra) : 100; };
 
 // Baruch 11/18: the jobs on a man's schedule for a day — his crew's day booking (an explicit day overrides the ongoing job),
 // else the crew's ongoing job (unless cancelled/replaced that day) plus that day's extra bookings, plus jobs he alone was
@@ -86,14 +94,14 @@ async function schedEnd(adm: any, emp: any, user: string, day: string): Promise<
 }
 
 // where a punch is: a job in the app, or (Baruch 11/11) a "job not in the app" at the GPS point he punched in at
-const placeOf = (d: any, site: Record<string, any>) => d.site && site[d.site] ? { key: d.site, lat: site[d.site].lat, lng: site[d.site].lng, rad: radM(site[d.site]), name: site[d.site].name }
-  : d.newJob && d.newJob.lat != null ? { key: null, lat: d.newJob.lat, lng: d.newJob.lng, rad: 150, name: d.newJob.text || "the job" } : null;
+const placeOf = (d: any, site: Record<string, any>) => d.site && site[d.site] ? { key: d.site, lat: site[d.site].lat, lng: site[d.site].lng, rad: radM(site[d.site]), name: site[d.site].name, f: fenceM(site[d.site]) }
+  : d.newJob && d.newJob.lat != null ? { key: null, lat: d.newJob.lat, lng: d.newJob.lng, rad: 150, name: d.newJob.text || "the job", f: GF.fenceOf({ id: "nj", lat: d.newJob.lat, lng: d.newJob.lng, rad: 150 / 0.3048 }, "srv") } : null;
 async function load(adm: any, user: string, now: number) {
   const { data: er } = await adm.from("records").select("id,data").eq("coll", "emps").eq("id", user).maybeSingle();
   const emp = er?.data || {};
   // 11/14 (speed): only the five fields this function uses — not every job's notes, files and links on every report
-  const { data: srows } = await adm.from("records").select("id,name:data->name,lat:data->lat,lng:data->lng,rad:data->rad,stage:data->stage").eq("coll", "sites").eq("deleted", false);
-  const site: Record<string, any> = {}; for (const s of srows || []) site[s.id] = { name: s.name ?? undefined, lat: s.lat ?? undefined, lng: s.lng ?? undefined, rad: s.rad ?? undefined, stage: s.stage ?? undefined };
+  const { data: srows } = await adm.from("records").select("id,name:data->name,lat:data->lat,lng:data->lng,rad:data->rad,stage:data->stage,fence:data->fence,fencePause:data->fencePause").eq("coll", "sites").eq("deleted", false);
+  const site: Record<string, any> = {}; for (const s of srows || []) site[s.id] = { id: s.id, name: s.name ?? undefined, lat: s.lat ?? undefined, lng: s.lng ?? undefined, rad: s.rad ?? undefined, stage: s.stage ?? undefined, fence: s.fence ?? undefined, fencePause: s.fencePause ?? undefined };
   const { data: pr } = await adm.from("records").select("id,data").eq("coll", "punches").eq("deleted", false).eq("data->>who", user).gte("data->>in", String(now - 20 * 3600000));
   // Baruch 11/19 (bug 6): a clock-in waiting for approval (pending) counts as on the clock; a rejected one does not
   const open = (pr || []).map((r: any) => ({ id: r.id, d: r.data || {} }))
@@ -117,9 +125,11 @@ async function reopenIfBack(adm: any, user: string, sid: string, at: number, _no
 }
 
 // he has been at job `sid` for 5 minutes (arrived at `at`)
-async function arrived(adm: any, user: string, sid: string, at: number, lat: number | null, lng: number | null, now: number, lastAt: number = at) {
+async function arrived(adm: any, user: string, sid: string, at: number, lat: number | null, lng: number | null, now: number, lastAt: number = at, nbAt: number | null = null) {
   const { emp, site, open, waiting, tell, save } = await load(adm, user, now);
   const S = site[sid]; if (!S || emp.inactive) return "";
+  // Baruch 12/9: a paused fence is never chosen by location (an arrival that was waiting when it was paused is dropped)
+  if (GF.paused(S, now) && !(open && open.d.site === sid)) return "fence paused — not chosen by location";
   // Baruch 11/22 (Carlos): the server closed his clock because he "left and wasn't back within 1 hour" — but a report that
   // reached us LATE shows he was back at this same job. Late is not thrown away: if he was back within the hour, the close
   // was wrong → his clock opens again (the time away counts as a trip, like any short run). Back after more than an hour →
@@ -139,6 +149,8 @@ async function arrived(adm: any, user: string, sid: string, at: number, lat: num
     const A = placeOf(open.d, site) || ({} as any); let lv = open.d.away && at - Number(open.d.away) <= 3600000 ? Number(open.d.away) : at;
     if (A.lat != null && S.lat != null) { const km = distM(+A.lat, +A.lng, +S.lat, +S.lng) / 1000; lv = Math.min(lv, at - Math.max(3, Math.round(km * 1.3 / 40 * 60)) * 60000); }
     lv = Math.min(at, Math.max(lv, at - 3600000, Number(open.d.seen) || 0, Number(open.d.in) + 60000));
+    // Baruch 12/9: next-door job (neighbor) after 10 minutes of readings → the new clock starts at the first of those readings, no drive
+    if (nbAt != null && Number.isFinite(nbAt)) lv = Math.min(at, Math.max(Number(open.d.in) + 60000, nbAt));
     const old = { ...open.d, out: lv }; delete old.away; delete old.awayBy;
     // Baruch 12/8 (one clock per man, sql/one_open_clock_1208.sql): his phone may have switched in the same seconds. Close the
     // old clock only if it is STILL open (never write our older copy over a clock his phone already closed), and when the
@@ -282,6 +294,11 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
     await adm.rpc("ot_pend", { p_who: user, p_site: "*", p_at: null, p_lat: null, p_lng: null });
     const r = await arrived(adm, user, sid, at, lat, lng, now); return r ? r + " (on his schedule)" : "";
   };
+  // Baruch 12/9: the jobs that count for location (in the app or on his schedule, fence not paused — the job he is clocked in at
+  // always counts) and the fence rule from geofence.js. Paused / lost / finished jobs are never chosen.
+  const usable = () => Object.keys(site).filter((id) => { const J = site[id]; return J.lat != null && J.lng != null && (useJob(J, id) || (open && open.d.site === id)); }).map((id) => site[id]);
+  const hasNeighbor = (sid: string) => { const L = usable(); const a = fenceM(site[sid]); return !!a && L.some((J: any) => J.id !== sid && !GF.paused(J, at) && GF.neighbors(a, fenceM(J))); };
+  let dec: any = null, nbNow: Record<string, number> | null = null, openOut: number | null = null;
 
   // Baruch 11/19: new or repeat? (location readings only; arrive/leave events always count)
   let repeat = false;
@@ -302,6 +319,12 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
         await tell("🚗 You left " + nm + " at " + hm(at) + ". Not back within 1 hour: your clock closes at " + hm(at) + ".", "🚗 Salió de " + nm + " a las " + hm(at) + ". Si no vuelve en 1 hora, su reloj se cierra a las " + hm(at) + ".");
       } else if (kind === "arrive" && open.d.away) { const gap = at - Number(open.d.away); const d = { ...open.d, seen: at };
         if (gap >= 0 && gap <= 3600000) d.trips = [...(open.d.trips || []), { left: Number(open.d.away), back: at }]; delete d.away; delete d.awayBy; await save(open.id, d); note = "clock: back on site"; }
+    } else if (sid && site[sid] && msg.event === "enter" && GF.paused(site[sid], at) && !(open && open.d.site === sid)) {
+      note = "enter ignored — fence paused";   // Baruch 12/9: a paused job is never chosen by location (old waypoint still on the phone)
+    } else if (sid && site[sid] && msg.event === "enter" && !(open && open.d.site === sid) && hasNeighbor(sid)) {
+      // Baruch 12/9: a phone region is a circle of at least 100 m — next-door jobs overlap, so an "enter" says nothing about WHICH
+      // of them he is at. The location readings (every 5 minutes) decide, with the neighbor rules of geofence.js.
+      note = "enter ignored — job has a next-door job, the readings decide";
     } else if (sid && site[sid]) {
       kind = msg.event === "enter" ? "arrive" : "leave"; kSite = sid;
       const S = site[sid];
@@ -325,25 +348,40 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
   } else if (msg._type === "location" && msg.lat != null && Number(msg.acc || 0) <= 150) {
     // used only to know whether he is still at the job he is clocked in at, and (11/12) whether he is standing at ANY job
     // in the app — the phone can watch only 20 places, there are ~200 jobs. The position itself is not kept.
+    // Baruch 12/9: ONE rule (geofence.js decide): closest wins (deepest inside), next-door jobs use the recent readings and
+    // need 10 minutes before a switch, small / rectangle fences are exact, paused fences are never chosen.
     const S = open ? placeOf(open.d, site) : null;
-    const slack = Math.min(Number(msg.acc) || 0, 150);
-    const atOpen = !!(S && S.lat != null && distM(+msg.lat, +msg.lon, +S.lat, +S.lng) <= S.rad + slack);
-    if (!atOpen) {
-      let best: string | null = null, bestD = Infinity;
-      for (const id in site) { const J = site[id]; if (J.lat == null || J.lng == null || !useJob(J, id)) continue;
-        const dm = distM(+msg.lat, +msg.lon, +J.lat, +J.lng); if (dm <= radM(J) + slack && dm < bestD) { best = id; bestD = dm; } }
-      if (best && open && open.d.site !== best && Number(open.d.in) < at && await onSched(best)) {
-        // Baruch 11/18 (7): a job on his schedule today → switch on this first report
-        const r = await switchNow(best, msg.lat, msg.lon); kind = "arrive"; kSite = best; note = r || "on his schedule";
-        if (r.startsWith("clock: switched")) switched = true;
-      } else if (best && !(open && open.d.site === best)) {
-        await adm.rpc("ot_pend", { p_who: user, p_site: best, p_at: at, p_lat: msg.lat, p_lng: msg.lon, p_src: "loc" });   // switches after 5 minutes there, once a 2nd report confirms it
-        if (!note) note = "at " + best + ", waiting 5 min";
-      } else if (!best) await adm.rpc("ot_pend", { p_who: user, p_site: "*", p_at: null, p_lat: null, p_lng: null });   // drove past: no switch
-    }
+    const L = usable(); const la = +msg.lat, lo = +msg.lon, acc = Number(msg.acc) || 0;
+    nbNow = GF.measure(L.map((J: any) => fenceM(J)), la, lo);
+    let recent: any[] = [];
+    try { const { data: rr } = await adm.rpc("ot_recent", { p_who: user, p_since: at - 30 * 60000 }); recent = (Array.isArray(rr) ? rr : []).filter((r: any) => r && r.nb && Number(r.at) < at).map((r: any) => ({ at: Number(r.at), acc: Number(r.acc), nb: r.nb })); } catch (_) { /* no history → one reading */ }
+    const opSite = open && open.d.site && site[open.d.site] ? open.d.site : null;
+    dec = GF.decide(L, [...recent, { at, acc, nb: nbNow }], { open: opSite, sched: schedSet || [], mode: "srv", now: at });
+    // still at the job he is clocked in at? (a "weak" reading on a small fence counts only with another reading of the 10 minutes)
+    let atOpen = false;
+    if (S && S.f) { const e = GF.edge(S.f, la, lo); openOut = Math.round(GF.outside(S.f, e)); const ins = GF.insideE(S.f, e, acc);
+      atOpen = ins === true || (ins === "w" && recent.some((r: any) => at - r.at <= GF.VOTE_MS && opSite && r.nb[opSite] != null && GF.insideE(S.f, r.nb[opSite], r.acc))); }
+    const best: string | null = dec && dec.site && dec.site !== opSite ? dec.site : null;
+    if (dec && dec.hold) {
+      // next-door job: stays on his job until 10 minutes of readings favor the other one — nothing pending, no switch
+      await adm.rpc("ot_pend", { p_who: user, p_site: "*", p_at: null, p_lat: null, p_lng: null });
+      note = "next-door " + String(dec.nbr) + " — " + dec.why;
+    } else if (best && opSite && dec.switchAt != null && Number(open.d.in) < at) {
+      // neighbor rule met (10 min, 3+ readings): switch now, the new clock from the first of those readings (5-minute rule included)
+      await adm.rpc("ot_pend", { p_who: user, p_site: "*", p_at: null, p_lat: null, p_lng: null });
+      const r = await arrived(adm, user, best, at, la, lo, now, at, Number(dec.switchAt)); kind = "arrive"; kSite = best; note = (r || "neighbor") + " — " + dec.why;
+      if (r.startsWith("clock: switched")) switched = true;
+    } else if (best && open && !atOpen && Number(open.d.in) < at && await onSched(best)) {
+      // Baruch 11/18 (7): a job on his schedule today → switch on this first report
+      const r = await switchNow(best, msg.lat, msg.lon); kind = "arrive"; kSite = best; note = r || "on his schedule";
+      if (r.startsWith("clock: switched")) switched = true;
+    } else if (best && !atOpen) {
+      await adm.rpc("ot_pend", { p_who: user, p_site: best, p_at: at, p_lat: msg.lat, p_lng: msg.lon, p_src: "loc" });   // switches after 5 minutes there, once a 2nd report confirms it
+      if (!note) note = "at " + best + ", waiting 5 min" + (dec.why && dec.why.startsWith("neighbors") ? " (" + dec.why + ")" : "");
+    } else if (!best && !atOpen) await adm.rpc("ot_pend", { p_who: user, p_site: "*", p_at: null, p_lat: null, p_lng: null });   // drove past: no switch
     if (S && S.lat != null && !switched) {
-      const dm = distM(+msg.lat, +msg.lon, +S.lat, +S.lng);
-      if (dm <= S.rad + Math.min(Number(msg.acc) || 0, 150) && at > (Number(open.d.seen) || 0)) {
+      const dm = distM(la, lo, +S.lat, +S.lng);
+      if (atOpen && at > (Number(open.d.seen) || 0)) {
         const d = { ...open.d, seen: at };
         if (open.d.away && at > Number(open.d.away)) { const gap = at - Number(open.d.away); if (gap <= 3600000) d.trips = [...(open.d.trips || []), { left: Number(open.d.away), back: at }]; delete d.away; delete d.awayBy; }
         await save(open.id, d); if (!note) note = open.d.away ? "back at the job" : "at the job";
@@ -374,9 +412,15 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
       const la = +msg.lat, lo = +msg.lon; const P = open ? placeOf(open.d, site) : null;
       let nb: string | null = null, nd = Infinity;
       for (const id in site) { const J = site[id]; if (J.lat == null || J.lng == null || !useJob(J, id)) continue; const dm = distM(la, lo, +J.lat, +J.lng); if (dm < nd) { nd = dm; nb = id; } }
-      await adm.rpc("ot_read", { p_who: user, p_at: at, p_acc: Number.isFinite(Number(msg.acc)) ? Math.round(Number(msg.acc)) : null,
+      // Baruch 12/9: plus what geofence.js decided — in_site (the job this reading alone is deepest inside), pick (the job by the
+      // rules, incl. next-door voting — tracker_here answers with this), open_out (metres outside his job's catch zone, − = inside)
+      // and nb (metres from the edge of each job near the reading, + = inside; read back for the 10-minute rule). No position.
+      const base = { p_who: user, p_at: at, p_acc: Number.isFinite(Number(msg.acc)) ? Math.round(Number(msg.acc)) : null,
         p_open: open ? (open.d.site || "nj_" + open.id) : null, p_open_m: P && P.lat != null ? Math.round(distM(la, lo, +P.lat, +P.lng)) : null, p_open_fence: P ? Math.round(P.rad) : null,
-        p_near: nb, p_near_m: nb ? Math.round(nd) : null, p_note: (note || (kind ? kind : "no change")).slice(0, 200) });
+        p_near: nb, p_near_m: nb ? Math.round(nd) : null, p_note: (note || (kind ? kind : "no change")).slice(0, 200) };
+      if (P && P.f && openOut == null) openOut = Math.round(GF.outside(P.f, GF.edge(P.f, la, lo)));
+      const r2 = await adm.rpc("ot_read2", { ...base, p_in: dec ? (dec.nbr || null) : null, p_pick: dec ? (dec.site || null) : null, p_open_out: openOut, p_nb: nbNow || GF.measure(usable().map((J: any) => fenceM(J)), la, lo) });
+      if (r2 && r2.error) await adm.rpc("ot_read", base);   // database not updated yet → the old log line
     } catch (_) { /* never stops the tracker */ }
   }
 
@@ -391,12 +435,13 @@ export const handle = async (req: Request, adm: any): Promise<Response> => {
   for (const r of (rec || []).sort((a: any, b: any) => Number(b.data?.in) - Number(a.data?.in))) if (r.data?.site) want.push(r.data.site);
   // the job he is clocked in at is always watched, even when it is marked done (Baruch 11/12: 11 Canterbury was skipped)
   const onNow = open && open.d.site ? open.d.site : null;
-  const wl = [...new Set(want)].filter((id) => site[id] && site[id].lat != null && site[id].lng != null && (id === onNow || schedNow.has(id) || inApp(site[id]))).slice(0, 20);
+  // Baruch 12/9: a paused fence is withdrawn from the phones (except the job he is clocked in at)
+  const wl = [...new Set(want)].filter((id) => site[id] && site[id].lat != null && site[id].lng != null && (id === onNow || schedNow.has(id) || inApp(site[id])) && (id === onNow || !GF.paused(site[id], now))).slice(0, 20);
   const wps: any[] = [];
   if (open && !open.d.site && open.d.newJob && open.d.newJob.lat != null)
     wps.push({ _type: "waypoint", desc: String(open.d.newJob.text || "New job").replace(/#/g, "").slice(0, 40) + " #nj_" + open.id, lat: +open.d.newJob.lat, lon: +open.d.newJob.lng, rad: 150,
       tst: 1500000000 + ([...open.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 99999989, 7)) });
-  wps.push(...wl.slice(0, 20 - wps.length).map((id) => ({ _type: "waypoint", desc: short(site[id].name).slice(0, 40) + " #" + id, lat: +site[id].lat, lon: +site[id].lng, rad: Math.round(radM(site[id])),
+  wps.push(...wl.slice(0, 20 - wps.length).map((id) => ({ _type: "waypoint", desc: short(site[id].name).slice(0, 40) + " #" + id, lat: +site[id].lat, lon: +site[id].lng, rad: GF.phoneRadius(fenceM(site[id])),   // a rectangle → the smallest circle covering it
     tst: 1600000000 + ([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 99999989, 7)) })));
   const hash = wps.map((w) => w.desc + "@" + w.lat.toFixed(5) + "," + w.lon.toFixed(5) + "/" + w.rad).join("|");
   // Baruch 11/18 (2): the phone reports every 5 minutes ("Move mode") during work hours — not only when it moves (an iPhone

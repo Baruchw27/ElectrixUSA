@@ -122,6 +122,17 @@ async function bgForget(){if(!BG_ON)return;try{const c=bgCfg||await bgGet('cfg')
 window.EX_bg={on:BG_ON,sync:BG_SYNC,db:BG_DB,get:bgGet,prep:()=>bgPrep(),adopt:bgAdopt,key:bgKey};
 function saveQ(){const n=Object.keys(queue).length;st.pending=n;const ok=storeQ();durState();if(BG_ON&&n)bgPrep();return ok;}
 window.EX_queued=function(coll,id){return !!queue[coll+'\u0001'+id];};
+// Baruch 12/9 ("I tap the phone notification, the app opens, and the bell is still red"): change a few fields of ONE record
+// and queue exactly those for the server. Unlike save(), this also works before the sync has started (a save that early was
+// dropped without a trace: the change was taken as "already on the server", never sent, and the server's unread copy came
+// back on top). The queue entry keeps incoming server copies off the record until the change is sent.
+window.EX_patch=function(coll,id,fields){try{if(!REAL||!fields||coll==='_'||coll==='emps'||coll==='stock'||SKIP.has(coll))return false;
+  const live=liveRecord(coll,id);if(!live||typeof live!=='object'||Array.isArray(live))return false;const k=coll+'\u0001'+id,prev=queue[k];if(prev&&prev.del)return false;
+  const fs=Object.keys(fields).filter(f=>canon(live[f])!==canon(fields[f]));if(!fs.length)return false;
+  let sn=null;try{sn=snap[coll]&&snap[coll][id]?JSON.parse(snap[coll][id]):null;}catch(e){sn=null;}
+  const b=sn&&typeof sn==='object'?Object.assign({},sn):JSON.parse(JSON.stringify(live));fs.forEach(f=>{delete b[f];});   // what the server has, minus these fields: only they are sent
+  fs.forEach(f=>{live[f]=fields[f];});if(sn&&typeof sn==='object'){fs.forEach(f=>{sn[f]=fields[f];});snap[coll][id]=canon(sn);}
+  queue[k]={coll,id,data:live,base:prev?prev.base:canon(b)};saveQ();schedule();return true;}catch(e){log('patch',e);return false;}};
 window.EX_queuedIn=function(coll){return Object.keys(queue).filter(k=>queue[k]&&queue[k].coll===coll).map(k=>queue[k].id);};
 // Changes the server refused (permission, or another phone changed the same day first). Kept on the phone, with what
 // the person entered, until they re-apply or dismiss them — so a refused save is never silently thrown away. Written

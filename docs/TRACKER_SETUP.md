@@ -7,6 +7,8 @@ Everything here was learned on crew 5 (Nov 11–19 2026). Do not drop a step bec
 - `emps.data.appClock = true` and `emps.data.otMove = true` (5-minute Move mode during work hours).
 - He needs a Fingercheck number in `rates` (fc + co) so his app hours and travel can be sent.
 - His jobs need a GPS fence (lat/lng/rad). Small fences (150 ft) cause "not at the job" — 300 ft is normal.
+  Exception (12/9, see "Geofence 12/9" at the end): jobs that are separate buildings / houses next to each other get small
+  fences (50 / 75 / 100 ft) or a rectangle on the building — with the pin placed on the roof by hand.
 - Every clock rule keys on `appClock` only — nothing is tied to crew 5. No other setting is needed.
 - Who is on (11/25 night): crew 5 (Mario, Mayquin, Lennin, Luis Guillen), crew 4 (Fernando, Luis Guala, Carlos), Shia, Shauly,
   and crew 1 added 11/25 by Baruch: John Guallpa u6, Gabriel Lema u7, Angel Lema u8, Pato Co u10 (Pato is crew 1 in the app;
@@ -260,6 +262,7 @@ I should have counted him from 8:15". Two changes in `functions/owntracks/index.
   job", "rough reading ignored (300 m ± 250 m …)", "far from the job", "no change"). **No position is kept** (Baruch: "I don't need
   the full position"). Repeats are not logged. To answer "what was the 8:15 report": read ot_reads for him (status_check.sql §6).
 Fences: the app keeps the fence in feet, the phone/server use meters, minimum 100 m (150 ft → 100 m; 300 ft → 100 m).
+(12/9: that minimum stays for the old sizes 150 ft and up; 50 / 75 / 100 ft and rectangles are exact — see "Geofence 12/9".)
 
 ## 25. Tapping the OwnTracks message opens OwnTracks (live 11/23 ~10:05 PM: app vh131 p27.js, sql/ot_open_link_1123.sql)
 Baruch 11/23: "the second you open the notification, it drives you straight to OwnTracks" — the 8 AM "Good morning — make sure
@@ -353,6 +356,8 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
   when the app cannot get a position (none / denied / unavailable / timeout) or its own fix is outside the fence, it asks
   `public.tracker_here()`. That returns only {site, at}: the job where his NEWEST tracker reading is inside the fence
   (near_m <= fence + min(acc,150 m), acc <= 150 m), taken AND received in the last 10 minutes; appClock people only.
+  (12/9: for readings logged by the new owntracks function it answers `ot_reads.pick` — the job chosen by geofence.js, never a
+  paused fence; older rows keep the rule above.)
 - The job then shows on the punch card / green "on site (from your tracker)" box and he punches in himself — the tracker
   still never starts a man's day. The punch is a normal punch with `via:'tracker'` and no lat/lng; Payroll's punch notes
   say "on site by his tracker (phone gave no location)". Asked at most once a minute; confirmed again right before saving.
@@ -394,3 +399,57 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
 - Existing doubles are NOT repaired. List them with the read-only query at the bottom of sql/one_open_clock_1208.sql.
 - How to read a case: `records_history` for the man's punches (removed rows with dupOf show what was merged where);
   `hist` on the kept punch (act merged / kept / trimmed / closed / extended / voided, by 'server').
+
+## Geofence 12/9 — next-door jobs, small / rectangle fences, pause (STAGING 12/9 — not live: staging/geofence.js, staging app, staging owntracks, staging/sql/geofence_1209.sql)
+- Incident 12/9: Luis Guillen (u20) worked in Highview Estates **Building 2** (t41, on his schedule) and both his clocks were
+  filed under **Building 1** (t15); the office fixed them at 1:39 and 2:12 PM. Why (live records_history + ot_reads):
+  1. 12:27 PM he punched in **himself** on the phone (not the tracker): the app offered the job whose PIN was nearest. Building 2's
+     pin was then 19 m from Building 1's (41.3311,-74.157044 — on Building 1), fences 300 ft and 500 ft: he stood 73 m from
+     Building 1's pin and 79 m from Building 2's → Building 1.
+  2. 1:40 PM, 20 s after the office moved that clock to Building 2, the phone's one-tap card offered "Switch to Building 1"
+     (same nearest-pin rule) and he slid it → a new Building 1 clock (transfer). The office fixed it again at 2:12.
+  3. The tracker never corrected it: the server only looked at other jobs when he was OUTSIDE the job he was clocked in at,
+     and with the 100 m minimum he was always "inside" Building 1. At 2:05 PM the office moved Building 2's pin 45 m east and set
+     both to 150 ft; from 2:07 his readings were nearer Building 2, but nothing switched.
+- ONE rule file for everything: **staging/geofence.js** (window.EXFence in the app; the owntracks function imports the same file —
+  functions/owntracks/geofence.js is a link, deploy it with index.ts). The database reads what it decided (`ot_reads` columns).
+  1. **Closest wins.** A reading inside more than one fence belongs to the job it is deepest inside, measured against each fence's
+     own size (depth ÷ radius, or ÷ half the short side of a rectangle) = "closest to the centre" for equal fences; a big fence
+     never swallows a small one. Never "the first found". Used by: punch card / one-tap, the job list's first choice, the
+     "you're at a job" nag, "Job not on the list", owntracks location readings, tracker_here, oc_reads (one clock per man).
+  2. **Next-door jobs** = fences that overlap or come within 400 ft (covering circle + the server's catch zone).
+     Not on a clock: the last 3 readings within 10 minutes vote (weighted by accuracy).
+     On the clock at A, readings now closer to next-door B: switch only after **10 minutes of readings in a row** (at least 3)
+     closer to B, on average closer by more than the phone's own accuracy (capped at half the pins' distance). One reading never
+     switches. B on his schedule (and A not) lets ONE less-sure reading for A pass inside the 10 minutes — a help, never proof.
+     The new clock starts at the first of those readings (no drive time). Phone "enter" events for a job that has a next-door
+     job are ignored — the readings decide. The 5-minute rule for unscheduled jobs and "scheduled job switches on the first
+     report" stay exactly as before for jobs that are NOT next-door.
+     App: the card keeps showing "On the clock at A" until its own readings (kept 30 min in memory only) meet the same rule;
+     `app_here2` only switches next-door after the app saw him at B for 10 minutes in a row (`app_seen.since`).
+  3. **Small fences**: sizes 50 / 75 / 100 ft added (150 / 300 / 500 / 1000 / 2000 kept). Under 150 ft and every rectangle are EXACT
+     (no 100 m minimum) and the accuracy allowance is at most the fence's own size. A reading whose accuracy is worse than that size
+     ("weak") never places him inside alone — only with another reading of the last 10 minutes (app: "Your GPS is not exact
+     enough yet for this job (±N ft). Wait a moment or step outside…"). 150 ft and up: unchanged (server ≥ 100 m + acc ≤ 150 m;
+     app fence + acc ≤ 150 ft).
+  4. **Rectangles**: `sites.fence = {shape:'rect', w, l, angle}` (feet; angle = length turned clockwise from north), centred on the pin.
+     Fence editor: Shape Circle / Rectangle, Width, Length, Turn. Phones get the smallest circle that covers it (at least 100 m)
+     for wake-ups / enter / leave; the server decides inside from each reading with the exact rectangle. The map in the fence
+     editor shows the fence and every next-door job's fence (blue dashed, with names).
+  5. **Pause** (Baruch 12/9 3:31 PM): `sites.fencePause = {by, at, until}` — "Until tonight" (midnight New York) or "Until I turn it
+     back on" (until null). While paused the job is never chosen by location (card, list, nag, tracker switch, tracker_here,
+     pend_sweep, app_here2), its waypoint is withdrawn from the phones and stale "enter" events are ignored. A man can still pick it
+     by hand: standing inside it still counts for that punch. The job he is already clocked in at is still followed (seen / left).
+     Job page GPS line and the editor show "⏸ Fence paused" with Turn back on. Payroll › Today unaffected.
+  6. Who may change pin / size / shape / pause: unchanged (canFenceEdit = Baruch, Shia, Miriam); the database guard now also
+     protects `fence` and `fencePause`.
+- `private.ot_reads` new columns (no position): `in_site` (job this reading alone is deepest in), `pick` (job by the rules — what
+  tracker_here answers), `open_out` (m outside the open job's catch zone; away_confirmed uses it), `nb` ({job: m from its edge}).
+  Logged through `public.ot_read2`; the function falls back to `ot_read` if the SQL is not applied yet.
+- SQL: staging/sql/geofence_1209.sql (ot_read2, ot_recent, fence_paused, fence_nb, tracker_here, away_confirmed, pend_sweep,
+  app_here2, oc_reads if present, guard_record +fence/fencePause). `private.fence_nb` mirrors geofence.js neighbors() — checked
+  equal on all 493 nearby staging job pairs.
+- Before release: Highview "Building 3 / B-4 / Building 5" (PDF-named jobs, upcoming, 500 ft) have pins within 14–82 ft of
+  Building 1 — with the new rule they would grab men at Buildings 1 and 2. Pause them or fix their pins and sizes first.
+  Pins of next-door jobs must be on the roof (placed by hand), not the street/address point.
+- Tests: /tmp/gf/node/ot_test.mjs (server, mocked DB, 49 checks incl. today's case, 80 noise seeds), /tmp/gf/geofence_app.py (app).

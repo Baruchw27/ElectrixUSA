@@ -1,8 +1,8 @@
 // Offline support: the app opens even with no signal; data waits on the phone and syncs later.
-const C='electrix-staging-v362'; // STAGING: own cache name
+const C='electrix-staging-v363'; // STAGING: own cache name
 // Baruch 11/5: libraries and opened files stay on the phone across app updates (they used to be downloaded again after every update)
 const BASEC=C.indexOf('electrix-staging')===0?'electrix-staging':'electrix';const LIBC=BASEC+'-libs',FILEC=BASEC+'-files',OPENC=BASEC+'-open',PLANC=BASEC+'-plans',KEEP=[LIBC,FILEC,OPENC,PLANC];   // -plans: p16 plan shelf (cleared by p16 itself)
-const SHELL=['./','index.html','sync.js','extras.js','config.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png','logo-light.svg','logo-dark.svg','scanner-v2.js','scanner-v2-ui.js','catalog-real.json','sched-v21.js','p2.js','p4.js','p5.js','p6.js','p7.js','p8.js','p9.js','p10.js','p11.js','p12.js','p13.js','p14.js','p15.js','p16.js','p17.js','p18.js','p19.js','p20.js','p21.js','p22.js','p23.js','p24.js','p26.js','p27.js','p28.js','p29.js','p30.js','yi_words.js','yi.js','mat-es.js'];
+const SHELL=['./','index.html','sync.js','extras.js','config.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png','logo-light.svg','logo-dark.svg','scanner-v2.js','scanner-v2-ui.js','catalog-real.json','sched-v21.js','p2.js','p4.js','p5.js','p6.js','p7.js','p8.js','p9.js','p10.js','p11.js','p12.js','p13.js','p14.js','p15.js','p16.js','p17.js','p18.js','p19.js','p20.js','p21.js','p22.js','p23.js','geofence.js','p24.js','p26.js','p27.js','p28.js','p29.js','p30.js','yi_words.js','yi.js','mat-es.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k.startsWith('electrix-staging')&&!KEEP.includes(k)).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;
@@ -29,11 +29,14 @@ function raceSaved(req,net,ms){return new Promise(res=>{let done=false;const fin
   setTimeout(()=>{if(done)return;saved(req).then(r=>{if(r)fin(r);});},ms);});}
 // tapping a notification opens the app on that message's job / screen
 self.addEventListener('notificationclick',e=>{e.notification.close();const dd=e.notification.data||{};const id=dd.id||'';const act=e.action||'';const link=dd.link||null;const msg=dd.msg||'';   // P2: "done" / "reply" buttons (Android)
+  // Baruch 12/9: every message of the tapped card goes to the app, so it marks them read (a stacked card carries several)
+  const ids=(Array.isArray(dd.items)?dd.items.map(x=>x&&x.id):[id]).filter(Boolean).slice(0,40);
   // Baruch 11/5: the tap remembers where it points (id + link) — the app reads it even if the phone opens it without the address
-  const keep=act?Promise.resolve():caches.open(OPENC).then(c=>c.put('./__open',new Response(JSON.stringify({id,link,msg,ts:Date.now()}),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
-  e.waitUntil(keep.then(()=>self.clients.matchAll({type:'window',includeUncontrolled:true})).then(cs=>{const c=cs[0];
-    if(c){return c.focus().then(w=>{try{(w||c).postMessage(act?{type:'ex-act',id,act}:{type:'ex-open2',id,link,msg});}catch(x){}});}
-    return self.clients.openWindow('./'+((id||link)?'?n='+encodeURIComponent(id)+(link?'&l='+encodeURIComponent(JSON.stringify(link)):'')+(act?'&act='+encodeURIComponent(act):''):''));}));});
+  const keep=act?Promise.resolve():caches.open(OPENC).then(c=>c.put('./__open',new Response(JSON.stringify({id,link,msg,ids,ts:Date.now()}),{headers:{'Content-Type':'application/json'}}))).catch(()=>{});
+  e.waitUntil(keep.then(()=>self.clients.matchAll({type:'window',includeUncontrolled:true})).then(cs=>{const sc=self.registration.scope;const c=cs.filter(x=>x.url.indexOf(sc)===0&&(BASEC!=='electrix'||x.url.indexOf(sc+'staging/')!==0))[0];   // this app's own window (the live helper also sees an open staging window, and must not hand the tap to it)
+    // the app is told first, then brought to the front: if the phone refuses to bring it forward the tap still arrives
+    if(c){try{c.postMessage(act?{type:'ex-act',id,act}:{type:'ex-open2',id,link,msg,ids});}catch(x){}return c.focus().catch(()=>{});}
+    return self.clients.openWindow('./'+((id||link)?'?n='+encodeURIComponent(id)+(link?'&l='+encodeURIComponent(JSON.stringify(link)):'')+((ids.length>1||(ids.length&&ids[0]!==id))?'&ns='+encodeURIComponent(ids.join(',')):'')+(act?'&act='+encodeURIComponent(act):''):''));}));});
 // Baruch 11/12 (Yossi, Android): for people set to "stacked" (Yossi only), two or more messages are put together in ONE card
 // "Electrix · 5 new" — pulled down it lists every message, newest first; tapping it opens the bell list in the app.
 // (Chrome on Android shows each site notification on its own and can't stack them like the Gmail app does.)
