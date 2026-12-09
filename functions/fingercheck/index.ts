@@ -464,7 +464,8 @@ const handle = async (req: Request): Promise<Response> => {
       it.code = code;
       if (it.add.length && !write) { it.wouldAdd = true; codeOfSite[sid] = code; continue; }
       for (const c of it.add) { const r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: name.slice(0, 100) }]);
-        if (!r.ok) { it.problem = "adding the job in " + CO_NAME[c] + " — Fingercheck answered " + r.status; break; } }
+        // 12/9: keep Fingercheck's own answer — every add was refused with 400 and the reason was never seen
+        if (!r.ok) { it.problem = "adding the job in " + CO_NAME[c] + " — Fingercheck answered " + r.status + ": " + (typeof r.body === "string" ? r.body : JSON.stringify(r.body)).slice(0, 300); break; } }
       if (it.problem) continue;
       if (it.add.length) { for (const c of it.add) { try { await load(c); } catch (_) { /* checked below */ } }
         const miss = it.add.filter((c: string) => !(lists[c] || []).some((x: any) => codeOf(x) === code));
