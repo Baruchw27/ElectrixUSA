@@ -65,7 +65,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs307c1209';</script><script src="config.js?vs291c1207"></script>
+<script>window.EX_VER='vs308c1209';</script><script src="config.js?vs291c1207"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vs304c1208"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -4050,7 +4050,7 @@ function renderTimeCards(){const box=document.getElementById('tcBox');if(!box)re
        +'<div style="display:flex;gap:6px;margin-top:10px">'+tcBox_(tot.toFixed(1),t('hours'))+tcBox_(ot.toFixed(1),t('overtime'),ot>0)+tcBox_(miss,t('missing'),miss>0)+(TRAVEL_ON?tcBox_(money(trv).replace(/\.00$/,''),t('travel')):'')+'</div>'
      :nav('tcDayMove',dayDate.toLocaleDateString(LOC(),{weekday:'long',month:'short',day:'numeric'}),t('week')+' '+lbl)
        +'<div style="display:flex;gap:4px;margin-top:10px">'+DL.map((d,i)=>'<div onclick="tcSetDay('+i+')" style="flex:1;text-align:center;padding:6px 0;border-radius:8px;font-size:12.5px;cursor:pointer;'+(i===tcDay?'background:var(--g5);color:var(--g0,#fff)':'background:var(--g1)')+'">'+t(d).slice(0,2)+'</div>').join('')+'</div>')
-    +'</div>'+hn+fcNameBar()+fcSendBar(ws,we)+tvSendBar(ws,we)+otPayHtml();
+    +'</div>'+hn+fcSendBar(ws,we)+tvSendBar(ws,we)+otPayHtml();
   const body=G.map(g=>{const ids=g.people.map(e=>e.id);const allOn=sel&&ids.every(id=>tcSel.has(id));
       const gh=tcMode==='week'?g.people.reduce((q,e)=>q+weekStats(e.id,new Date(ws+12*36e5)).total,0):g.people.reduce((q,e)=>q+tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===tcDay&&(p.out||p.away)).reduce((a,p)=>a+punchDur(p),0),0);
       const right=tcMode==='day'?'<span style="font-size:12px;color:var(--blue-mid);font-weight:700;cursor:pointer;letter-spacing:.3px" onclick="tcFixCrew(\''+jsq(g.id)+'\')">'+t('FIX CREW')+'</span>':'<span style="font-size:12px;color:var(--g4)">'+gh.toFixed(1)+' h</span>';
@@ -4061,23 +4061,6 @@ function renderTimeCards(){const box=document.getElementById('tcBox');if(!box)re
   for(const k in tcDirty){const el=document.getElementById(k);if(el)el.value=tcDirty[k];}
   try{sc.forEach(([e,t])=>{e.scrollTop=t;});window.scrollTo(0,sy);}catch(e){}}
 function canSendFC(m){m=m||me();return !!m&&(m.role==='owner'||(m.role==='office'&&m.title==='Payroll'));}
-// Baruch 12/9: a job renamed in the app is renamed in Fingercheck too (same Fingercheck job, same code — the server does it right
-// after the save and again every hour). When it could not, the server keeps the reason on the job (fcNameErr); it shows here
-// (owner + Payroll) and in Job info until it is done.
-function fcNameErrOf(s){const e=s&&s.fcNameErr;return e&&e.msg&&String(e.name||'')===String(s.name||'').replace(/\s+/g,' ').trim().slice(0,100)?e:null;}
-function fcNameTr(m){m=String(m||'');let es=false;try{es=lang()==='es';}catch(e){}if(window.__LANG==='es')es=true;if(!es)return m;let x;
-  if(/^sending to Fingercheck is switched off/.test(m))return 'el envío a Fingercheck está apagado — el nombre no se cambió allí';
-  if((x=/^(.+) already has another job named (.+) \(code (.+)\) — Fingercheck was not changed$/.exec(m)))return x[1]+' ya tiene otro trabajo llamado '+x[2]+' (código '+x[3]+') — no se cambió Fingercheck';
-  if((x=/^(.+) has more than one job for (.+) — rename the right one in Fingercheck by hand$/.exec(m)))return x[1]+' tiene más de un trabajo para '+x[2]+' — cambie el nombre del correcto en Fingercheck a mano';
-  if((x=/^changing the name in (.+) — Fingercheck answered (.+)$/.exec(m)))return 'al cambiar el nombre en '+x[1]+' — Fingercheck respondió '+x[2];
-  if((x=/^could not read the job list of (.+) \(Fingercheck answered (.+)\)$/.exec(m)))return 'no se pudo leer la lista de trabajos de '+x[1]+' (Fingercheck respondió '+x[2]+')';
-  if((x=/^checked after sending: (.+)$/.exec(m)))return 'revisado después de enviar: '+x[1];
-  return m;}
-function fcNameBar(){if(!canSendFC())return '';const L=(D.sites||[]).filter(s=>s&&!s.deleted&&fcNameErrOf(s));if(!L.length)return '';
-  return '<div class="card" id="fcNameBar" style="padding:10px 14px"><b style="font-size:14px;color:#c0392b">⚠️ '+esc(t('Job name not changed in Fingercheck'))+'</b>'
-    +L.map(s=>'<div style="font-size:13px;padding-top:8px;cursor:pointer;overflow-wrap:anywhere" onclick="openFolder(\''+jsq(s.id)+'\')"><b style="color:var(--g5)">'+esc(s.name)+'</b><div style="color:var(--g4)">'+esc(fcNameTr(s.fcNameErr.msg))+'</div></div>').join('')
-    +'<div style="font-size:12px;color:var(--g4);margin-top:8px">'+esc(t('Fingercheck still has the old name. The app tries again every hour.'))+'</div></div>';}
-try{Object.assign(ES,{"Job name not changed in Fingercheck":"El nombre del trabajo no se cambió en Fingercheck","Fingercheck still has the old name. The app tries again every hour.":"Fingercheck todavía tiene el nombre anterior. La app lo intenta de nuevo cada hora.","Fingercheck still has the old name":"Fingercheck todavía tiene el nombre anterior","Renamed in Fingercheck too":"También se cambió el nombre en Fingercheck"});}catch(e){}
 function fcWeekPending(ws,we){return D.punches.filter(p=>p&&fcPending(p)&&((p.in>=ws&&p.in<we)||(p.edits&&p.edits[0]&&p.edits[0].from&&p.edits[0].from.in>=ws&&p.edits[0].from.in<we)));}
 function fcSendBar(ws,we){if(!canSendFC())return '';const L=fcWeekPending(ws,we);if(!L.length)return '';const bad=L.filter(p=>p.fcSync.state!=='pending').length;
   return '<div class="card" style="padding:10px 14px;display:flex;align-items:center;gap:10px;cursor:pointer" onclick="fcSendOpen()"><div style="flex:1;min-width:0"><b style="font-size:14px">'+esc(t('Send to Fingercheck'))+'</b><div style="font-size:12px;color:var(--g4)">'+L.length+' '+esc(t(L.length===1?'change not sent yet':'changes not sent yet'))+(bad?' · <span style="color:#c0392b">'+bad+' '+esc(t('need a look'))+'</span>':'')+'</div></div><span style="color:var(--blue-mid);font-weight:700">›</span></div>';}
@@ -6005,7 +5988,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vs272c1203"></script><script src="p4.js?vs272c1203"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs291c1207"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vs296c1207"></script><script src="p11.js?vs299c1207"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vs307c1209"></script><script src="p14.js?vs296c1207"></script><script src="p15.js?vs306c1209"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vs306c1209"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs307c1209"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs306c1209"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs306c1209"></script><script src="p24.js?vs303c1208"></script><script src="p26.js?vs306c1209"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs302c1207"></script><script src="p29.js?vs295c1207"></script><script src="p30.js?vs296c1207"></script><script src="yi_words.js?vs303c1208"></script><script src="yi.js?vh133c1123"></script>
+<script src="scanner-v2.js?vh49c1111"></script><script src="scanner-v2-ui.js?vh49c1111"></script><script src="sched-v21.js?vh49c1111"></script><script src="p2.js?vs272c1203"></script><script src="p4.js?vs272c1203"></script><script src="p5.js?vh49c1111"></script><script src="p6.js?vh49c1111"></script><script src="p7.js?vs291c1207"></script><script src="p8.js?vh125c1122"></script><script src="p9.js?vh124c1122"></script><script src="p10.js?vs296c1207"></script><script src="p11.js?vs299c1207"></script><script src="p12.js?vh49c1111"></script><script src="p13.js?vs308c1209"></script><script src="p14.js?vs296c1207"></script><script src="p15.js?vs306c1209"></script><script src="p16.js?vh49c1111"></script><script src="p17.js?vs306c1209"></script><script src="p18.js?vh89c1116"></script><script src="p19.js?vs308c1209"></script><script src="p20.js?vh88c1116"></script><script src="p21.js?vs306c1209"></script><script src="p22.js?vh92c1117"></script><script src="p23.js?vs306c1209"></script><script src="p24.js?vs303c1208"></script><script src="p26.js?vs306c1209"></script><script src="p27.js?vh131c1123"></script><script src="p28.js?vs302c1207"></script><script src="p29.js?vs295c1207"></script><script src="p30.js?vs296c1207"></script><script src="yi_words.js?vs303c1208"></script><script src="yi.js?vh133c1123"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,

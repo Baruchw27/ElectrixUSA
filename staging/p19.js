@@ -200,7 +200,7 @@ window.renderTimeCards=function(){const box=$('tcBox');if(!box)return;if(tcEditi
       +'<div class="card" style="padding:4px 14px 12px">'+(isDay?'<div class="p19st" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+box_(dh.toFixed(1),T('hours'))+box_(dw,T('worked'))+box_(dm,T('missing'),dm?'bad':'')+'</div>'
         :'<div class="p19st">'+box_(tot.toFixed(1),T('hours'))+box_(ot.toFixed(1),T('overtime'))+box_(miss,T('missing'),miss?'bad':'',miss?"setPaySec('fix')":'')+(TRAVEL_ON&&!RO()?box_(money(trv).replace(/\.00$/,''),T('travel')):'')+'</div>')
       +'</div>'+hn;
-    if(!isDay){top+=(typeof fcNameBar==='function'?fcNameBar():'')+sendCard(ws,we)
+    if(!isDay){top+=sendCard(ws,we)
       +(probN?'<div class="p19words"><button class="'+(onlyProb?'':'on')+'" onclick="P19.prob(false)">'+E(T('Everyone'))+'</button><button class="'+(onlyProb?'on':'')+'" onclick="P19.prob(true)">'+E(T('Only problems'))+' · '+probN+'</button></div>':'');
       if(onlyProb)G=G.map(g=>Object.assign({},g,{people:g.people.filter(e=>hasProb(e,ws))})).filter(g=>g.people.length);}}
   // Baruch 11/17: tap a crew's name to close it (and again to open) — only the crews you want stay open; remembered on this phone
