@@ -28,6 +28,7 @@ const S_ES={'Mark rough done':'Marcar rough terminado','Ready for finishing':'Li
 'Next 7 days':'Próximos 7 días','Nobody scheduled here this week':'Nadie agendado aquí esta semana','No hours in this period.':'No hay horas en este período.','Nothing spent in this period.':'Nada gastado en este período.',
 'On site':'En el sitio','now':'ahora','Today':'Hoy','Write a note for everyone on this job…':'Escribe una nota para todos en este trabajo…','Add note':'Agregar nota','Edit note':'Editar nota','Edit':'Editar','Remove this note?':'¿Quitar esta nota?','Remove':'Quitar',
 'Add a site manager':'Agregar un encargado','Done':'Hecho','open':'abiertas','done':'hechas','Open tasks':'Tareas abiertas','Done tasks':'Tareas hechas','Photos':'Fotos','Links':'Enlaces','Add task':'Agregar tarea',
+'Job name':'Nombre del trabajo','The job needs a name':'El trabajo necesita un nombre','Another job already has this name':'Otro trabajo ya tiene este nombre','Job name changed':'Se cambió el nombre del trabajo','Trello card still has the old name':'La tarjeta de Trello todavía tiene el nombre anterior',
 'Call':'Llamar','Text':'Mensaje','O&R':'O&R','Step':'Paso','Everything else about this job (GPS, sharing, remove)':'Todo lo demás de este trabajo (GPS, compartir, quitar)'};
 const T=s=>{if(ES_ON()&&S_ES[s])return S_ES[s];try{const r=t(s);return r||s}catch(e){return s}};
 const P13=window.P13={};
@@ -167,7 +168,7 @@ function tasks(s){const m=M();let L=[];
   const open=L.filter(j=>j.status!=='done').sort((a,b)=>(b.pri?1:0)-(a.pri?1:0)||(b.top||0)-(a.top||0)||(b.ts||0)-(a.ts||0));
   const done=L.filter(j=>j.status==='done').sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));return {open,done};}
 function who(j){const to=j.to||[];if(!to.length)return '';try{const c=(D.crews||[]).find(c=>c.id===to[0]);if(c)return c.name;}catch(e){}return nm(to[0])+(to.length>1?' +'+(to.length-1):'');}
-function notes(s){const L=(s.notes||[]).map(n=>({id:n.id,txt:n.text||'',photo:n.photo||'',by:n.by,ts:n.ts||0,shared:1}));
+function notes(s){const L=(s.notes||[]).map(n=>({id:n.id,txt:(n.sys==='rename'&&n.to?T('Job name changed')+': '+(n.from||'')+' → '+n.to:n.text)||'',photo:n.photo||'',by:n.by,ts:n.ts||0,shared:1}));
   try{if(typeof kMine==='function')kMine().filter(n=>n.site===s.id&&!n.trashed).forEach(n=>L.push({id:n.id,txt:[n.title,n.body||n.text].filter(Boolean).join('\n')||(n.items||[]).map(i=>(i.done?'✓ ':'• ')+i.t).join('\n'),photo:n.img||'',by:n.owner,ts:n.edited||n.created||0,mine:1}));}catch(e){}
   return L.filter(n=>n.txt||n.photo).sort((a,b)=>b.ts-a.ts);}
 function files(s){const m=M();const F=(s.files||[]).filter(f=>{try{return fileVisible(f,m)}catch(e){return true}}).filter(f=>f.kind!=='img').map(f=>({id:f.id,name:String(f.name||'File').replace(/\.(pdf|docx?|xlsx?|csv|dwg|jpe?g|png|heic)$/i,''),ts:f.ts,kind:/\.pdf$/i.test(f.name||'')||f.kind==='pdf'||/pdf/.test(f.type||'')?'PDF':(/\.(xlsx?|csv)$/i.test(f.name||'')?'XLS':/\.(docx?)$/i.test(f.name||'')?'DOC':/\.dwg$/i.test(f.name||'')?'DWG':'FILE'),file:1}));
@@ -330,6 +331,7 @@ P13.info=()=>{const s=site();if(!s)return;const m=M();const ed=can(canEditFolder
    '<div class="j2body" style="gap:0">'+(isW(m)?'':'<div class="j2lb" style="margin-top:2px">'+E(T('Owner'))+'</div><div class="j2card" style="padding:0"><div class="j2kv"><span>'+E(T('Name'))+'</span><b>'+(s.client?E(s.client):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div><div class="j2kv"><span>'+E(T('Phone'))+'</span>'+ph+'</div></div>')
    +(isW(m)?'':'<div class="j2lb">'+E(T('Permit'))+'</div><div class="j2card" style="padding:0"><div class="j2kv"><span>'+E(T('Permit #'))+'</span><b>'+(s.permit?E(s.permit):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div></div>')
    +'<div class="j2lb">'+E(T('Job'))+'</div><div class="j2card" style="padding:0"><div class="j2kv"><span>'+E(T('Address'))+'</span><b>'+E(s.name)+'</b></div>'
+     +(ed&&trNameErrOf(s)?'<div id="j2trn" style="padding:8px 14px;border-top:1px solid var(--j2line);color:#c0392b;font-size:13px;font-weight:600">⚠️ '+E(T('Trello card still has the old name'))+'</div>':'')
      +'<div class="j2kv"><span>'+E(T('Door lock'))+'</span><b>'+(s.lock?E(s.lock):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div>'
      +(isW(m)?'':(()=>{const W=(D.orr||[]).filter(x=>x&&!x.deleted&&x.site===s.id&&x.wo);return '<div class="j2kv"><span>'+E(T('O&R project #'))+'</span><b>'+(W.length?W.map(x=>E(x.wo)+(W.length>1?' <span style="color:var(--j2mut);font-weight:500">· '+E(T(orrType(x)))+'</span>':'')).join('<br>'):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div>';})())
      +'<div class="j2kv"><span>'+E(T(mgr.length>1?'Site managers':'Site manager'))+'</span><b>'+(mgr.length?mgr.map(id=>E(nm(id))+(can(canAssignMgr)?' <button class="j2plus" style="width:20px;height:20px;vertical-align:-4px" onclick="P13.rmMgr(\''+J(id)+'\')" aria-label="'+E(T('Remove'))+'">'+I('x','s')+'</button>':'')).join('<br>'):E(T('Not set'))+'')+'</b></div>'
@@ -397,10 +399,50 @@ function fenceLine(s){if(!fenceEd())return '';let h='';
   const f=fenceState(s);h+='<button'+(f.c?' style="color:'+f.c+'"':'')+' onclick="P13.fence()">'+I('pin','s')+E(f.t)+'</button>';return h;}
 P13.editInfo=()=>{const s=site();if(!s)return;const extra=(s.info||[]).filter(x=>x&&x.k);
   const f=(id,l,v,type)=>'<div class="j2lb" style="margin:12px 4px 6px">'+E(l)+'</div><input id="'+id+'" class="j2in" value="'+E(v||'')+'"'+(type?' inputmode="'+type+'"':'')+'>';
-  sheet('m-j2t',T('Edit'),T('Job info'),'<div class="j2body" style="gap:0">'+f('j2c',T('Owner')+' · '+T('Name'),s.client)+f('j2p',T('Owner')+' · '+T('Phone'),s.phone,'tel')+f('j2pm',T('Permit #'),s.permit)+f('j2lk',T('Door lock'),s.lock)
+  // Baruch 12/9: the job's name can be changed here too — first field, same people who may edit Job info (canEditFolder)
+  const nmF=can(canEditFolder)?f('j2n',T('Job name'),s.name).replace('<input ','<input autocomplete="off" oninput="P13.nameMsg(\'\')" ')+'<div id="j2nerr" style="display:none;color:#c0392b;font-size:13.5px;font-weight:600;margin:6px 4px 0"></div>':'';
+  sheet('m-j2t',T('Edit'),T('Job info'),'<div class="j2body" style="gap:0">'+nmF+f('j2c',T('Owner')+' · '+T('Name'),s.client)+f('j2p',T('Owner')+' · '+T('Phone'),s.phone,'tel')+f('j2pm',T('Permit #'),s.permit)+f('j2lk',T('Door lock'),s.lock)
     +extra.map((x,i)=>f('j2x'+i,x.k,x.v)).join('')+'<button class="j2save" onclick="P13.saveInfo()">'+E(T('Save'))+'</button></div>');};
-P13.saveInfo=()=>{const s=site();if(!s)return;const v=id=>(($(id)||{}).value||'').trim();s.client=v('j2c');s.phone=v('j2p');s.permit=v('j2pm');{const lk=v('j2lk');if(lk)s.lock=lk;else delete s.lock;}
-  (s.info||[]).forEach((x,i)=>{if($('j2x'+i))x.v=v('j2x'+i);});s.info=(s.info||[]).filter(x=>x&&x.k);try{save();}catch(e){}close('m-j2t');refresh();P13.info();};
+/* Baruch 12/9 — job name. What the name is tied to, and why a rename is safe:
+   · everything in the app (schedule, tasks, punches, O&R, files, reports, QuickBooks/commission costs) points at the job's id — it follows by itself
+   · GPS: the pin/fence (lat, lng, rad, fenceOk, geoLabel…) is never touched here. The address is only looked up for a job that has NO pin
+     (app: !lat&&!geoTried · server geo: lat==null&&!geoServer) — so only for such a job the "already tried" marks are cleared and the normal lookup runs
+   · Trello: the card is matched by its link (s.trello), not the name; the sync puts a name back only when the CARD was renamed since s.tname.
+     A job that has a card but no tname yet gets tname = the old name, so the next sync sees "card not renamed" and keeps the new name.
+     The card then gets the new name too (trJobName below + the 5-minute sync — Baruch 12/9 "Trello only", no Fingercheck rename)
+   · the name it had stays in s.names=[{name,until,by}] (search finds it; the server uses it to keep the same Fingercheck job) */
+const nameKey=x=>String(x==null?'':x).toLowerCase().replace(/\s+/g,' ').trim();
+const nameLive=x=>x&&!x.deleted&&!x.mergedInto&&!x.tgone&&!x.removed;
+P13.nameMsg=t=>{const e=$('j2nerr');if(!e)return;e.textContent=t||'';e.style.display=t?'block':'none';const i=$('j2n');if(i)i.style.borderColor=t?'#c0392b':'';};
+function nameCheck(s,nw){if(!nw)return 'The job needs a name';if(nameKey(nw)===nameKey(s.name))return '';
+  return (D.sites||[]).some(x=>x!==s&&x.id!==s.id&&nameLive(x)&&nameKey(x.name)===nameKey(nw))?'Another job already has this name':'';}
+function renameJob(s,nw){const old=String(s.name||'');if(nw===old)return false;const m=M()||{};const now=Date.now();
+  const L=(Array.isArray(s.names)?s.names:[]).filter(x=>x&&x.name&&nameKey(x.name)!==nameKey(nw)&&nameKey(x.name)!==nameKey(old));
+  if(old.trim()&&nameKey(old)!==nameKey(nw))L.push({name:old,until:now,by:m.id||''});
+  if(L.length)s.names=L.slice(-20);else delete s.names;
+  if(s.trello&&s.tname===undefined)s.tname=old;
+  if(!s.lat){delete s.geoTried;delete s.geoServer;}
+  s.name=nw;s.nameBy=m.id||'';s.nameAt=now;
+  const plain=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g,'');
+  if(old.trim()&&plain(old)!==plain(nw))(s.notes=s.notes||[]).push({id:nid('nt'),text:'Job name changed: '+old+' → '+nw,sys:'rename',from:old,to:nw,photo:'',by:m.id||'',ts:now,phase:s.phase});
+  try{sortSites();}catch(e){}return true;}
+P13.saveInfo=()=>{const s=site();if(!s)return;const v=id=>(($(id)||{}).value||'').trim();
+  let nw=null;if($('j2n')&&can(canEditFolder)){nw=v('j2n').replace(/\s+/g,' ');const bad=nameCheck(s,nw);if(bad){P13.nameMsg(T(bad));try{$('j2n').focus();$('j2n').scrollIntoView({block:'center'});}catch(e){}return;}}
+  const renamed=nw!==null&&renameJob(s,nw);
+  s.client=v('j2c');s.phone=v('j2p');s.permit=v('j2pm');{const lk=v('j2lk');if(lk)s.lock=lk;else delete s.lock;}
+  (s.info||[]).forEach((x,i)=>{if($('j2x'+i))x.v=v('j2x'+i);});s.info=(s.info||[]).filter(x=>x&&x.k);try{save();}catch(e){}close('m-j2t');refresh();P13.info();
+  if(renamed){try{renderSites();}catch(e){}try{renderJobs();}catch(e){}trJobName(s.id);}};
+/* Baruch 12/9: "changing a job in the app should change it in Trello as well". Right after the rename is saved the server is
+   asked to give the job's card on the General Overview board the same name (trello-sync {action:'rename'}); the 5-minute
+   Trello sync does it too, so nothing is lost when this call doesn't get through. When Trello refuses, the job keeps its
+   new name, the card its old one, and the server keeps the reason on the job (tnameErr) — Job info shows one small line
+   ("Trello card still has the old name"); no pop-up. The line goes away by itself once the card has the job's name. */
+function trNameErrOf(s){const e=s&&s.tnameErr;return s&&s.trello&&e&&e.msg&&String(e.name||'')===String(s.name||'')?e:null;}
+async function trJobName(id){try{if(!window.EX_sb||!window.EX_saveNow||(D&&D.demo))return;const s0=(D.sites||[]).find(x=>x&&x.id===id);if(!s0||!s0.trello)return;
+  const sv=await window.EX_saveNow({keys:[['sites',id]]});if(!sv||!sv.ok)return;
+  const r=await window.EX_sb.functions.invoke('trello-sync',{body:{action:'rename',site:id}});
+  if(r&&!r.error&&r.data&&(r.data.problem||r.data.done)){try{if(window.EX_catchUp)await window.EX_catchUp();}catch(e){}
+    const o=$('m-j2s');const s=site();if(o&&!o.classList.contains('hid')&&s&&s.id===id&&String(o.textContent||'').includes(T('Job info')))P13.info();}}catch(e){}}
 P13.addField=()=>{sheet('m-j2t',T('Add a field'),T('Job info'),'<div class="j2body" style="gap:0"><div class="j2lb" style="margin:6px 4px 6px">'+E(T('Field name'))+'</div><input id="j2fk" class="j2in"><div class="j2lb" style="margin:12px 4px 6px">'+E(T('Value'))+'</div><input id="j2fv" class="j2in"><button class="j2save" onclick="P13.saveField()">'+E(T('Save'))+'</button></div>');setTimeout(()=>{const x=$('j2fk');if(x)x.focus();},250);};
 P13.saveField=()=>{const s=site();const k=(($('j2fk')||{}).value||'').trim(),v=(($('j2fv')||{}).value||'').trim();if(!s||!k)return;(s.info=s.info||[]).push({k,v});try{save();}catch(e){}close('m-j2t');P13.info();};
 
