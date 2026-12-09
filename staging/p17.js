@@ -42,7 +42,9 @@ const tosOf=j=>Array.isArray(j.to)?j.to:j.to?[j.to]:[];
 const closeAsk=()=>{const o=$('p17');if(o)o.classList.add('hid');};
 
 const TOOLS={
-  find_jobs({query}){return bestOf(jobsAll(),query,s=>s.name,8).map(({x,s})=>({id:x.id,name:x.name,stage:x.stage||'',crew:crewName(x.crew),match:+s.toFixed(2)}));},
+  find_jobs({query}){const olds=s=>{try{return siteOldNames(s);}catch(e){return [];}};   // 12/9: a job is also found by a name it had before
+    const A=bestOf(jobsAll(),query,s=>s.name,8),B=bestOf(jobsAll().filter(s=>olds(s).length&&!A.some(o=>o.x===s)),query,s=>olds(s).join(' · '),8);
+    return A.concat(B).sort((a,b)=>b.s-a.s).slice(0,8).map(({x,s})=>({id:x.id,name:x.name,stage:x.stage||'',crew:crewName(x.crew),match:+s.toFixed(2)}));},
   open_job({job_id}){const s=(D.sites||[]).find(x=>x.id===job_id);if(!s||!vis(s))return {ok:false,error:'no such job'};closeAsk();openFolder(job_id);return {ok:true,opened:s.name,_act:'📂 '+T('Opened')+' '+s.name};},
   job_summary({job_id}){const s=(D.sites||[]).find(x=>x.id===job_id);if(!s||!vis(s))return {error:'no such job'};const now=Date.now();
     const tasks=(D.jobs||[]).filter(j=>j.site===job_id&&j.status!=='done'&&!j.deleted).slice(0,15).map(j=>({to:tosOf(j).map(x=>nm(x)||crewName(x)),what:String(j.desc||'').slice(0,120),due:j.due||'',from:nm(j.from)}));

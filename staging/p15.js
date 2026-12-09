@@ -91,7 +91,9 @@ const allowed=n=>{const b=document.querySelector('.tab[onclick*="\''+J(n)+'\'"]'
 const hideAll=()=>{['m-inbox','m-p15l'].forEach(id=>{try{const o=$(id);if(o&&!o.classList.contains('hid'))hide(id);}catch(e){}});};
 async function fetchJob(id){if(!window.EX_REAL)return null;try{await EX_catchUp();}catch(e){}return (D.jobs||[]).find(q=>q.id===id)||null;}
 // the place a message points to — its link, else the job named in the message
-function siteFromText(s){s=String(s||'').toLowerCase();if(!s)return null;let best=null,bl=0;live().forEach(x=>{const n=short(x.name).toLowerCase().trim();if(n.length>=6&&s.includes(n)&&n.length>bl){best=x;bl=n.length;}});return best;}
+function siteFromText(s){s=String(s||'').toLowerCase();if(!s)return null;let best=null,bl=0;live().forEach(x=>{const n=short(x.name).toLowerCase().trim();if(n.length>=6&&s.includes(n)&&n.length>bl){best=x;bl=n.length;}});
+  if(!best)live().forEach(x=>{(Array.isArray(x.names)?x.names:[]).forEach(o=>{const n=short(o&&o.name).toLowerCase().trim();if(n.length>=6&&s.includes(n)&&n.length>bl){best=x;bl=n.length;}});});   // 12/9: the name the job had when the message was written
+  return best;}
 async function goLink(l,msg){if(!l||typeof l!=='object')l={};
   if(l.bell){try{openInbox();}catch(e){}return true;}   // 11/12: the stacked phone card "Electrix · 5 new" opens the bell list
   if(l.job){let j=(D.jobs||[]).find(q=>q.id===l.job);if(!j)j=await fetchJob(l.job);

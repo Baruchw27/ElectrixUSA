@@ -1,0 +1,74 @@
+Baruch 12/9 — job name can be changed in Job info (staging/p13.js). NOT deployed. Apply to functions/fingercheck/index.ts (live and staging copies are identical today) and deploy the 'fingercheck' function BEFORE/with the app release.
+Why: only 8 of ~170 jobs with hours have their Fingercheck code saved on the job (data.fcCode). For the rest the code is found every time by the job NAME (house number + street) against Fingercheck's job list / time cards. After a rename to a different address or to a plain name that lookup fails -> ensureJobs() would add a SECOND Fingercheck job (or report 'not a street address'). With this change the names a job had before (data.names, written by the app on rename) count too, so the job keeps its Fingercheck job + code; the code is then saved on the job (fcCode) as before. Fingercheck's own job description is not renamed.
+
+--- a/functions/fingercheck/index.ts
++++ b/functions/fingercheck/index.ts
+@@ -73,6 +73,16 @@
+   return out;
+ }
+ const norm = (s: string) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
++// Baruch 12/9 (a job's name can be changed in the app): the names a job had before are kept on it (sites.data.names =
++// [{name, until, by}]). Fingercheck still knows the job under the old address, so everywhere a job is found by its
++// house number + street the old names count too — a renamed job keeps its Fingercheck job and code, never a second one.
++// A name another job uses NOW always belongs to that job.
++const oldNames = (d: any): string[] => (Array.isArray(d?.names) ? d.names : []).map((x: any) => String(x?.name || "")).filter(Boolean).reverse();
++function addOldNameKeys(sites: Record<string, string[]>, srows: any[], skey: (t: string) => string) {
++  const old: Record<string, string[]> = {};
++  for (const s of srows || []) for (const o of oldNames(s.data)) { const k = skey(o); if (k && !sites[k] && !(old[k] ||= []).includes(s.id)) old[k].push(s.id); }
++  for (const k of Object.keys(old)) if (!sites[k]) sites[k] = old[k];
++}
+ const asList = (b: unknown): any[] => Array.isArray(b) ? b : (b && typeof b === "object" && Array.isArray((b as any).Data)) ? (b as any).Data : [];
+ 
+ const handle = async (req: Request): Promise<Response> => {
+@@ -267,6 +277,7 @@
+     const skey = (t: string) => { const w = String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" ").filter((x) => !["n", "s", "e", "w", "north", "south", "east", "west"].includes(x)); return w.length >= 2 && /^\d+$/.test(w[0]) ? w[0] + " " + w[1] : ""; };
+     const sites: Record<string, string[]> = {};
+     for (const s of srows || []) { const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id); }
++    addOldNameKeys(sites, srows || [], skey);
+     const clean = (t: string) => String(t || "").replace(/['"\\<>`]/g, "").trim().slice(0, 90);
+     const alias: Record<string, string> = {};   // Baruch 11/8: Fingercheck job names that are a job in the app under another name
+     for (const s of srows || []) for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id;
+@@ -450,15 +461,22 @@
+     for (const sid of need) {
+       const name = String(byId[sid]?.data?.name || "").replace(/\s+/g, " ").trim(); const k = key(name);
+       const it: any = { site: sid, name, add: [] as string[] }; out.push(it);
+-      if (!k) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
++      // 12/9: the job's own name first, then the names it had before (newest first) — never a name another job has now
++      const oldKeys = [...new Set(oldNames(byId[sid]?.data).map(key))].filter((ok) => ok && ok !== k && !(srows || []).some((r: any) => r.id !== sid && key(String(r.data?.name || "")) === ok));
++      const keys = [k, ...oldKeys].filter(Boolean);
++      if (!keys.length) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
+       let code: string | null = null;
+-      for (const c of COS) { const m = lists[c].filter((x: any) => key(descOf(x)) === k);
+-        if (m.length > 1) { it.problem = CO_NAME[c] + " has more than one job for " + name + " — pick one in Fingercheck"; break; }
+-        if (m.length === 1 && !code) code = codeOf(m[0]); }
++      for (const kk of keys) {
++        for (const c of COS) { const m = lists[c].filter((x: any) => key(descOf(x)) === kk);
++          if (m.length > 1) { it.problem = CO_NAME[c] + " has more than one job for " + name + " — pick one in Fingercheck"; break; }
++          if (m.length === 1 && !code) code = codeOf(m[0]); }
++        if (it.problem || code) break;
++      }
+       if (it.problem) continue;
++      if (!code && !k) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
+       if (!code) { do { next++; } while (COS.some((c) => lists[c].some((x: any) => codeOf(x) === String(next)))); code = String(next); it.isNew = true; }
+       for (const c of COS) { const same = lists[c].find((x: any) => codeOf(x) === code);
+-        if (same && key(descOf(same)) !== k) { it.problem = "code " + code + " is " + descOf(same) + " in " + CO_NAME[c] + " — add " + name + " in Fingercheck by hand"; break; }
++        if (same && !keys.includes(key(descOf(same)))) { it.problem = "code " + code + " is " + descOf(same) + " in " + CO_NAME[c] + " — add " + name + " in Fingercheck by hand"; break; }
+         if (!same) it.add.push(c); }
+       if (it.problem) continue;
+       it.code = code;
+@@ -679,6 +697,7 @@
+     const sites: Record<string, string[]> = {}; const alias: Record<string, string> = {}; const sname: Record<string, string> = {};
+     for (const s of srows || []) { sname[s.id] = s.data?.name || ""; const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id);
+       for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
++    addOldNameKeys(sites, srows || [], skey);
+     const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
+     const codeOfSite: Record<string, string> = {};
+     // a job's own Fingercheck code (data.fcCode, same in both companies) wins over a code guessed from old time cards
+@@ -786,6 +805,7 @@
+     const sites: Record<string, string[]> = {}; const alias: Record<string, string> = {}; const sname: Record<string, string> = {};
+     for (const s of srows || []) { sname[s.id] = s.data?.name || ""; const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id);
+       for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
++    addOldNameKeys(sites, srows || [], skey);
+     const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
+     const byIn: Record<string, any> = {}; const codeOfSite: Record<string, string> = {};
+     for (const s of srows || []) if (s.data?.fcCode) codeOfSite[s.id] = String(s.data.fcCode);
