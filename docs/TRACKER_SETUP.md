@@ -359,3 +359,38 @@ The automatic clock is unchanged: app_here2 still gets sched=false for such a jo
 - Tracker not at the job, or reading older than 10 min → exactly the old behaviour (red box, "ask the office to clock me in").
 - Same build: the "Auto punched out at … you left the site" note now shows only while that clock is open, left today and
   inside the 1-hour window (it used to stay for days at "0 min"), and is translated; the "blocked by Claude" help text is gone.
+
+## One clock per man (STAGING 12/8 night — not live: sql/one_open_clock_1208.sql, staging app sync.js / index.html / p19.js, staging owntracks)
+- Incident 12/8: Pato Co (crew 1). 2:15–3:38 PM his phone had almost no signal. The server (tracker) switched him to 25 Edgebrook
+  at 2:37 PM (from 1:41). At 3:09 he opened the app at Edgebrook: the phone still showed "on the clock at 3 Jeffrey", he slid
+  "switch here" → the phone made its OWN Edgebrook punch (in 3:00) from its old copy. It reached the server at 3:38 — and the
+  server kept both. From then on two clocks ran (phone chain + tracker chain) until 7:22 PM, ~4 hours counted twice.
+  Juan Jose the same evening: tracker 6:36 PM Edgebrook + phone 6:38 PM Edgebrook, both kept.
+  The punch guard only checked who may write and late entries; it never looked at the man's other punches, and it does not
+  run for the server's own writes.
+- Rule now (Baruch 12/8 11 PM — "if the phone has the correct ones and the tracker didn't, the phone is the right one"):
+  ONE clock per man, made by MERGING the two views in the database (trigger `records_guard_punch_one`, every writer: phone,
+  background helper, owntracks, clock_tick, app_switch …). Not "the server always wins".
+  1. Worked time is never lost: what is kept covers everything either side said (earliest start, latest end).
+  2. Same job, overlapping or within 2 minutes → one punch. The copy that came second stays in the table as a removed row
+     (`deleted`, `dupOf` = the punch it went into, `dupWhy`) and the kept punch gets a `hist` line "merged a duplicate from his phone/server".
+  3. Different jobs for the same stretch → the stronger evidence gets the stretch: (a) a punch he made himself on his phone
+     (no `auto`) beats an automatic one (`auto: phone/back`), and the end of a clock that an automatic switch closed counts as
+     automatic; (b) two automatic ones → the job the tracker readings (ot_reads) put him inside; (c) unclear → saved first stays.
+     A punch that starts while an earlier clock is still open is a normal switch: the earlier clock ends there.
+  4. Disagreement on the JOB of more than 10 minutes in a day → the kept punch gets `jobCheck` → Payroll › To fix › "Check the job"
+     (who, kept job + time, what the other side said, minutes; Fix opens his day, OK marks it checked). Same-job merges: no flag.
+  5. Only clocks that started in the last 20 hours and in this pay week are ever changed. Owner / Payroll edits (with a reason)
+     are left alone — the edit screen does NOT check overlaps. Fingercheck imports are never touched.
+  6. A punch-out that arrives for a punch that was merged away goes to the punch it was merged into (`records_ac_punch_dup`).
+- Phone: before a punch-in or a switch is made, when the phone had no server contact for 30 s, it first asks the server for
+  his clocks of today (one small request, 2.5 s at most). Already on the clock at that job → "You are already on the clock at …",
+  no new punch. No signal → no waiting: the punch is made on the phone as before and merged when it arrives. A merged punch
+  is sent once, dropped on the phone, and the phone carries the server's clock (no "could not be saved").
+- owntracks (staging copy): closes the old clock only if it is still open, and sends no "your clock switched" message when
+  the database answers that the new punch was merged into one he already has.
+- The phone itself never switches automatically — every phone punch is a tap/slide by the man (needs GPS or the tracker to
+  put him at the job). The automatic ones are all made on the server (owntracks, app_switch from the app's sighting, back_on_job).
+- Existing doubles are NOT repaired. List them with the read-only query at the bottom of sql/one_open_clock_1208.sql.
+- How to read a case: `records_history` for the man's punches (removed rows with dupOf show what was merged where);
+  `hist` on the kept punch (act merged / kept / trimmed / closed / extended / voided, by 'server').

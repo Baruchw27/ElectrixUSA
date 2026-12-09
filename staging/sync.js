@@ -209,7 +209,8 @@ window.EX_uploadBlob=async function(blob,folder){if(!REAL||!sb||!st.online)retur
 //   • an existing row whose patch was denied → it comes back with the old values (our fields not applied).
 // either way the person must be told and the local optimistic copy undone — never a false "saved".
 // returns the list of rejected {coll,id,absent} so the caller can revert and surface a clear error.
-const SERVER_OWNED={jobs:['sentBy'],travel:['pay','minutes','auto','status'],punches:['srvIn','hist','lateEntry'],mats:['st','status','stAt','stBy','readyAt','from']};
+const OC_SET=['in','out','away','awayBy'];
+const SERVER_OWNED={jobs:['sentBy'],travel:['pay','minutes','auto','status'],punches:['srvIn','hist','lateEntry','ocAdj','ocDis','jobCheck','outBy'],mats:['st','status','stAt','stBy','readyAt','from']};
 // L2 lists: the server stamps each item (rev, who, when) and, when two phones changed the same item at once, keeps the
 // newer one in place and this phone's version next to it (li_<id>~…) — neither is a refusal.
 const LIST_SET=['rev','base','eby','eat','by','ts'];
@@ -226,16 +227,21 @@ function rejectedRows(sent,server){const out=[];if(!Array.isArray(server))return
     // A denied INSERT comes back absent. We flag that only for 'sched' (the Schedule feature this fix targets), to
     // keep every other feature's save behavior exactly as it is today — no new surprises outside scheduling.
     // B2: for every kind of record — except bell messages to other people (the sender may not read those back)
+    // Baruch 12/8 (one clock per man): the server merged this punch into the clock he already has for that time and
+    // keeps our copy as a removed row that says where it went (dupOf) — that is the server's rule, not a refusal
+    if(row.coll==='punches'&&s&&s.deleted&&s.data&&s.data.dupOf){out.push({coll:row.coll,id:row.id,merged:s.data.dupOf});return;}
     if(!s||s.deleted){if(row.coll==='jobs'&&handedOff(row))return;   // B1: a task made for / sent to someone else is theirs now — we may not see it
       if(row.coll!=='inbox'&&row.coll!=='push'&&row.coll!=='_')out.push({coll:row.coll,id:row.id,absent:true});return;}
     const d=s.data||{};
     const own=SERVER_OWNED[row.coll]||[];   // fields the server works out itself (it is not a refusal when they differ)
     const sentObj=(row.patch&&typeof row.patch==='object')?row.patch:(row.coll==='punches'&&row.full&&typeof row.full==='object'?row.full:null);
-    if(sentObj){let bad=false;for(const f in sentObj){if(own.indexOf(f)>=0)continue;if((row.coll==='keep'||row.coll==='mats')&&f==='assign')continue;
+    if(sentObj){let bad=false;const fit=row.coll==='punches'&&d.ocAdj;   // the server fitted its times around his other clocks (ocAdj)
+      for(const f in sentObj){if(own.indexOf(f)>=0)continue;if(fit&&OC_SET.indexOf(f)>=0)continue;if((row.coll==='keep'||row.coll==='mats')&&f==='assign')continue;
       if((row.coll==='keep'||row.coll==='mats')&&/^l[ic]_/.test(f)){if(listSame(d[f],sentObj[f],row.coll)||Object.keys(d).some(k=>k.indexOf(f+'~')===0))continue;bad=true;break;}
       if(canon(d[f])!==canon(sentObj[f])){bad=true;break;}}
       if(!bad&&row.coll==='punches'&&Array.isArray(row.unset))bad=row.unset.some(f=>own.indexOf(f)<0&&(f in d));
-      if(bad)out.push({coll:row.coll,id:row.id});}});
+      // oc: the only thing the server did not take is this clock's own times (it had already closed / switched it)
+      if(bad)out.push({coll:row.coll,id:row.id,oc:row.coll==='punches'&&Object.keys(sentObj).every(f=>own.indexOf(f)>=0||OC_SET.indexOf(f)>=0||canon(d[f])===canon(sentObj[f]))&&(row.unset||[]).every(f=>OC_SET.indexOf(f)>=0||!(f in d))});}});
   return out;}
 let lastReject=[];          // rows rejected by the most recent flush (read by EX_saveNow)
 let lastFlushError=null;    // hard error (network/auth) from the most recent flush, else null
@@ -284,11 +290,19 @@ async function _flush(){if(BG_ON){await bgAdopt();try{await bgPut('out',{rows:[]
           const rj={coll:x.coll,id:x.id,stale:true,data:o&&o.data!==undefined?o.data:(x.full||x.patch||null)};
           keepRej([rj]);done(x.coll+'\u0001'+x.id,o);saveQ();mark(x.coll,x.id,'rej',{stale:true});staleHit=true;myRej.push(rj);return;}
         throw r.error;}
-      const rej=rejectedRows(part,r.data);
+      const rej0=rejectedRows(part,r.data);const mrg=rej0.filter(x=>x.merged);
+      // the stale half of the same switch (closing the old clock at the phone's time, when the server had closed it already) is
+      // not shown as "could not be saved": the server's one clock is simply taken (adopt below)
+      const rej=rej0.filter(x=>!x.merged&&!(mrg.length&&x.oc));
       rej.forEach(x=>{const n=part.findIndex(p=>p.coll===x.coll&&p.id===x.id);x.data=n>=0&&prt[n]?prt[n].data:null;});
       if(rej.length)keepRej(rej);                     // what the person entered is safe before anything leaves the queue
       part.forEach((x,n)=>{done(x.coll+'\u0001'+x.id,prt[n]);const bad=rej.find(y=>y.coll===x.coll&&y.id===x.id);mark(x.coll,x.id,bad?'rej':'ok',bad?{absent:!!bad.absent}:null);});
       saveQ();adopt(r.data);
+      // one clock: our copy of a merged punch goes, and the clock it was merged into is fetched right away, so the phone
+      // carries on with the server's one clock (nothing is re-sent: the queue entry is already gone)
+      if(mrg.length){mrg.forEach(x=>{if(!queue[x.coll+'\u0001'+x.id]){try{delRecord(x.coll,x.id);}catch(e){}if(snap[x.coll])delete snap[x.coll][x.id];}});localSave();
+        try{const ids=[...new Set(mrg.map(x=>x.merged))];const g=await withTO(sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').in('id',ids),8000,'merged');if(g&&!g.error&&g.data)adopt(g.data.filter(x=>!queue[x.coll+'\u0001'+x.id]));}catch(e){}
+        try{bump();}catch(e){}setTimeout(()=>{try{catchUp();}catch(_){}},0);}
       // undo the local optimistic copy of anything the server refused: a denied insert stayed only on this phone,
       // so drop it (adopt() already reverted denied patches to the server's stored version).
       rej.forEach(x=>{if(x.absent&&!queue[x.coll+'\u0001'+x.id]){try{delRecord(x.coll,x.id);}catch(e){}if(snap[x.coll])delete snap[x.coll][x.id];}});
@@ -304,7 +318,7 @@ async function _flush(){if(BG_ON){await bgAdopt();try{await bgPut('out',{rows:[]
       if(refused.length)keepRej(refused);
       part.forEach(o=>{done(o.coll+'\u0001'+o.id,o);mark(o.coll,o.id,refused.some(x=>x.id===o.id&&x.coll===o.coll)?'rej':'ok');});saveQ();adopt(r.data);
       myRej.push(...refused);}
-    st.err=skipped?((typeof t==='function'?t('Photo upload failed — will retry'):'Photo upload failed')):'';st.retrying=false;
+    st.okAt=Date.now();st.err=skipped?((typeof t==='function'?t('Photo upload failed — will retry'):'Photo upload failed')):'';st.retrying=false;
     lastReject=myRej;
     if(myRej.length){const msg=(typeof t==='function'?t('Some changes could not be saved — showing the saved version.'):'Some changes could not be saved — showing the saved version.');
       try{window.dispatchEvent(new CustomEvent('ex-rejected',{detail:{rows:myRej.slice()}}));}catch(e){}
@@ -418,7 +432,7 @@ async function pullAll(){const rows=[];const PAGE=1000;
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').gt('updated_at',since).gte('data->>in',String(lim-2*864e5))),
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','travel').gt('updated_at',since).gte('data->>date',limD)),
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').in('coll',HIST_COLLS.filter(k=>k!=='punches'&&k!=='travel')).gt('updated_at',since))]);
-  lastPull=srvTime(rows,t0);fullAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
+  lastPull=srvTime(rows,t0);fullAt=Date.now();st.okAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
 // signed in but the server no longer lets this person in (turned off by the office): wipe this phone's copy and go to sign-in
 async function turnedOff(){let member=true;try{const r=await withTO(sb.rpc('is_member'),6000,'access check');if(r&&!r.error&&r.data===false){const t=await withTO(sb.rpc('no_team_yet'),6000,'team check');member=!!(t&&t.data===true);}}catch(e){return false;}
   if(member)return false;
@@ -446,9 +460,15 @@ async function catchUp1(){if(!REAL||!ready||catching||!st.online)return;catching
     if(fresh.length){applyRows(fresh,{replace:false});fresh.forEach(r=>{const k=r.coll;if(r.deleted){if(snap[k])delete snap[k][r.id];}else{(snap[k]=snap[k]||{})[r.id]=snapJ(r.coll,r.data);}});seenSave(localSave());bump();}else seenSave(localSave());
     if(nu){try{if(old&&old!==nu)await withTO(sb.removeChannel(old),3000,'reconnect');}catch(e){}}
     else{try{if(sb.removeAllChannels)await withTO(sb.removeAllChannels(),3000,'reconnect');}catch(e){}subscribe();}
-    flush();st.err='';paint();}
+    st.okAt=Date.now();flush();st.err='';paint();}
   catch(e){log('catch-up',e);}finally{catching=false;}}
 window.EX_catchUp=catchUp;
+// Baruch 12/8 (one clock per man): right before the phone makes a punch-in or a switch it looks at the server's copy of
+// this man's clocks of today (one small request), so it does not build on a clock the server already closed or switched.
+// No signal / too slow → 'err' and the punch is made from what the phone has (the server merges it when it arrives).
+window.EX_punchFresh=async function(who,waitMs){if(!REAL||!ready||!st.online||!who)return 'off';
+  try{const r=await withTO(sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').eq('data->>who',who).gte('data->>in',String(Date.now()-20*3600000)),waitMs||2500,'punch check');
+    if(!r||r.error)return 'err';adopt((r.data||[]).filter(x=>!queue[x.coll+'\u0001'+x.id]));st.okAt=Date.now();return 'ok';}catch(e){return 'err';}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenSince=Date.now();try{if(BG_ON&&Object.keys(queue).some(k=>queue[k]&&queue[k].coll==='punches'))bgPrep(true);}catch(e){}return;}if(hiddenSince&&Date.now()-hiddenSince>60000)catchUp();hiddenSince=0;});
 // L2 lists: answers can arrive out of order (this phone's own save answer after another phone's newer change). The
 // server never deletes a list item and every server change raises the item's rev, so a list item (or kept copy /

@@ -140,10 +140,15 @@ async function arrived(adm: any, user: string, sid: string, at: number, lat: num
     if (A.lat != null && S.lat != null) { const km = distM(+A.lat, +A.lng, +S.lat, +S.lng) / 1000; lv = Math.min(lv, at - Math.max(3, Math.round(km * 1.3 / 40 * 60)) * 60000); }
     lv = Math.min(at, Math.max(lv, at - 3600000, Number(open.d.seen) || 0, Number(open.d.in) + 60000));
     const old = { ...open.d, out: lv }; delete old.away; delete old.awayBy;
-    await save(open.id, old);
+    // Baruch 12/8 (one clock per man, sql/one_open_clock_1208.sql): his phone may have switched in the same seconds. Close the
+    // old clock only if it is STILL open (never write our older copy over a clock his phone already closed), and when the
+    // database answers that the new punch was merged into a clock he already has at this job (it comes back removed,
+    // with dupOf), nothing switched — so no "your clock switched" message.
+    await adm.from("records").update({ data: old, updated_at: new Date().toISOString(), updated_by: "owntracks" }).eq("coll", "punches").eq("id", open.id).eq("deleted", false).is("data->>out", null);
     const id = "p" + crypto.randomUUID().replace(/-/g, "").slice(0, 14);
-    await adm.from("records").upsert({ coll: "punches", id, deleted: false, updated_by: "owntracks", updated_at: new Date().toISOString(),
-      data: { id, who: user, site: sid, in: lv, out: null, lat, lng, selfie: open.d.selfie || "", transfer: true, auto: "phone", seen: Math.max(at, now - 60000), ...(open.d.pending ? { afterPending: open.id } : {}) } }, { onConflict: "coll,id" });
+    const { data: made } = await adm.from("records").upsert({ coll: "punches", id, deleted: false, updated_by: "owntracks", updated_at: new Date().toISOString(),
+      data: { id, who: user, site: sid, in: lv, out: null, lat, lng, selfie: open.d.selfie || "", transfer: true, auto: "phone", seen: Math.max(at, now - 60000), ...(open.d.pending ? { afterPending: open.id } : {}) } }, { onConflict: "coll,id" }).select("deleted,data");
+    if (made && made[0] && made[0].deleted) return "clock: already on a clock at this job (merged into " + String(made[0].data?.dupOf || "?") + ")";
     await tell("↔ You are at " + short(S.name) + " — your clock switched there by itself (from " + hm(lv) + ").",
       "↔ Está en " + short(S.name) + " — su reloj cambió solo a este trabajo (desde las " + hm(lv) + ").");
     return "clock: switched from " + (open.d.site || "a job not in the app");
