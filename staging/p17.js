@@ -192,14 +192,15 @@ const canSched=()=>{try{return schedCanEdit();}catch(e){return false;}};
 function draftSched({entries}){if(!canSched())return {error:'Only the owner and the site managers can change the schedule.'};
   const rows=[];for(const e of (Array.isArray(entries)?entries:[])){const c=crewOf(e.crew);if(!c)return {error:'no such crew: '+e.crew};
     const s=(D.sites||[]).find(x=>x.id===e.job_id&&vis(x));if(!s)return {error:'no such job: '+e.job_id};const date=dayOf(e.date);if(!date)return {error:'date must be YYYY-MM-DD'};
+    const ml=menList(e.men);if(ml.length){const R=menRow(e,c,s,date,ml);if(R.error)return R;if(R.row){rows.push(R.row);continue;}}   // all the men of the crew = the whole crew (below, as before)
     let have=[];try{have=effectiveAsgs(c.id,date);}catch(x){}
     rows.push({crew:c.id,crewName:c.name,site:s.id,date,start:minOf(e.start)==null?420:minOf(e.start),end:minOf(e.end),note:String(e.note||''),mode:e.mode==='add'?'add':'replace',have:have.map(asgTxt)});}
   if(!rows.length)return {error:'nothing to schedule'};
   log.push({who:'draft',kind:'sched',d:{rows},state:'open'});
-  return {shown_to_person:true,not_saved_yet:true,rows:rows.map(r=>({crew:r.crewName,job:sname(r.site),date:r.date,start:fmtMin(r.start),already_that_day:r.have,mode:r.mode})),
+  return {shown_to_person:true,not_saved_yet:true,rows:rows.map(r=>isPart(r)?{only_these_men:r.men.map(nm),from_crew:r.crewName,job:sname(r.site),date:r.date,time:whenTxt(r,true),after:r.end!=null?'back with '+r.crewName+' at '+fmtMin(r.end):'',rest_of_the_crew:'not changed'}:{crew:r.crewName,job:sname(r.site),date:r.date,start:fmtMin(r.start),already_that_day:r.have,mode:r.mode}),
     next:'A card is on the screen with Save and Cancel. Tell them in one short line what is on it (and what it replaces, if that day already had a job) and to check it and tap Save. Do not say it was saved.'};}
 const SCHED_UNDO={};
-function saveSched(d){if(!canSched())return {error:'Only the owner and the site managers can change the schedule.'};const prev={};const m=M();
+function saveSched(d){if(!canSched())return {error:'Only the owner and the site managers can change the schedule.'};if(d.rows.some(isPart))return saveParts(d);const prev={};const m=M();
   d.rows.forEach(r=>{const key=r.crew+'|'+r.date;if(!(key in prev))prev[key]=D.sched[key]?JSON.parse(JSON.stringify(D.sched[key])):null;
     const row=D.sched[key];let rule=null;try{rule=ruleOn(r.crew,r.date);}catch(e){}const isPatch=row&&(row.cancel||row.replace||row.patch);
     let one=row&&Array.isArray(row.assignments)?row.assignments.slice():row&&row.site?[{id:newAsgId(),site:row.site,start:pMin(row.time),end:null,note:row.note||''}]:[];
@@ -210,6 +211,91 @@ function saveSched(d){if(!canSched())return {error:'Only the owner and the site 
   save();try{window.EX_saveNow&&EX_saveNow();}catch(e){}try{renderSched();}catch(e){}
   const id='@c:'+Date.now().toString(36);SCHED_UNDO[id]=prev;
   return {ok:true,_act:'📅 '+T('Schedule saved')+' — '+d.rows.map(r=>r.crewName+': '+sname(r.site)+' · '+new Date(r.date+'T12:00').toLocaleDateString(LG()==='es'?'es-US':'en-US',{weekday:'short',month:'short',day:'numeric'})+' '+fmtMin(r.start)).join(' · '),_undo:id};}
+// ── 📅 12/9 (Baruch: "send only Fernando from group 4 … Luis and Carlos to another address"): part of a crew by voice ──
+// An entry with `men` books only those men; the rest of the crew is not touched. Nothing is written here by hand: Save calls
+// P26.addDraft — the Schedule card's own "new job → Men → Time → When done → Save" — with the draft the card would hand it,
+// so the men's own rows, the crew's list, "back with the crew at …" and the server's messages to the men are the same as on the screen.
+const isPart=r=>!!(r&&r.men&&r.men.length);
+const crewMen=cid=>(D.emps||[]).filter(e=>e&&e.crew===cid&&!e.inactive&&e.active!==false);
+const first=n=>String(n||'').trim().split(/\s+/)[0]||'';
+const menList=v=>(Array.isArray(v)?v:(v?String(v).split(/,|\band\b|\by\b/i):[])).map(x=>String(x==null?'':x).trim()).filter(Boolean);
+// how speech-to-text writes some of the men's names
+const SLIP=[[/\b(lewis|louis|louise|luiz)\b/g,'luis'],[/\b(krishna|krish|kristian|cristian|christián|cristián)\b/g,'christian'],[/\bmike\s*quinn?\b|\bmy\s*quinn?\b|\bmaykin\b/g,'mayquin'],[/\b(surely|shirley|sholi|shawly|shaully)\b/g,'shauly'],[/\b(nachum|nahum)\b/g,'menachem']];
+const unslip=v=>{let q=String(v||'').toLowerCase();SLIP.forEach(([a,b])=>{q=q.replace(a,b);});return q;};
+function manOf(v,c){const act=(D.emps||[]).filter(e=>e&&!e.inactive&&e.active!==false);const cn=e=>crewName(e.crew)||'no crew';
+  const byId=act.find(e=>e.id===v);if(byId)return byId.crew===c.id?{id:byId.id}:{error:byId.name+' is not in '+c.name+' (he is in '+cn(byId)+') — nothing was prepared. Ask which crew they mean.'};
+  const Q=words(unslip(v));if(!Q.length)return {error:'no such person: '+v};
+  const lvl=e=>{const N=words(unslip(e.name));if(Q.join(' ')===N.join(' '))return 3;if(Q.every(w=>N.includes(w)))return 2;return Q.every(w=>N.some(x=>sim(w,x)>=.75))?1:0;};
+  const best=L=>{const S=L.map(e=>({e,l:lvl(e)})).filter(o=>o.l>0);const top=Math.max(0,...S.map(o=>o.l));return S.filter(o=>o.l===top).map(o=>o.e);};
+  const inC=best(crewMen(c.id));if(inC.length===1)return {id:inC[0].id};
+  if(inC.length>1)return {error:'more than one man in '+c.name+' fits "'+v+'": '+inC.map(e=>e.name).join(', ')+' — nothing was prepared. Ask which one.'};
+  const out=best(act.filter(e=>e.crew!==c.id));
+  if(out.length)return {error:'"'+v+'" is not in '+c.name+' ('+out.map(e=>e.name+' is in '+cn(e)).join('; ')+'). '+c.name+' is: '+crewMen(c.id).map(e=>e.name).join(', ')+' — nothing was prepared. Ask who they mean.'};
+  return {error:'no such person: "'+v+'". '+c.name+' is: '+crewMen(c.id).map(e=>e.name).join(', ')+' — nothing was prepared. Ask who they mean.'};}
+const realA=L=>(L||[]).filter(a=>a&&a.site&&a.start!=null);
+const crewJobs=(cid,k)=>{try{return realA(slotAsgs(cid+'|'+k)).sort((a,b)=>a.start-b.start);}catch(e){return [];}};
+const day0=(cid,k)=>{try{return P26.crewHours(cid,k).st;}catch(e){return 480;}};   // when that crew's day starts
+const todayK=()=>dkey(new Date());
+const isOff=k=>!!(D.daysOff&&D.daysOff[k]&&D.daysOff[k].off&&!D.daysOff[k].deleted);
+function menRow(e,c,s,date,list){const got=[];for(const v of list){const r=manOf(v,c);if(r.error)return r;if(!got.includes(r.id))got.push(r.id);}
+  if(got.length>=crewMen(c.id).length)return {whole:true};
+  if(!window.P26||!P26.addDraft)return {error:'the schedule is not ready on this phone — open the Schedule screen once and ask again'};
+  if(date<todayK())return {error:'that day is over — the schedule can only be changed for today or a later day'};
+  if(isOff(date))return {error:date+' is a day off in the app — nothing can be booked on it'};
+  const sv=String(e.start==null?'':e.start).trim();const now=/^(now|right now|ahora)$/i.test(sv);
+  if(now&&date!==todayK())return {error:"'now' only works for today"};
+  const st=now||!sv?null:minOf(sv);if(sv&&!now&&st==null)return {error:'start time not understood: '+sv};
+  const ev=String(e.end==null?'':e.end).trim();const en=ev?minOf(ev):null;if(ev&&en==null)return {error:'end time not understood: '+ev};
+  if(st!=null&&st!==day0(c.id,date)){let b=null;try{b=P26.atBlock(c.id,date,got.length===1?got[0]:null,st);}catch(x){}
+    if(b)return {error:fmtMin(st)+(b.kind==='late'?' is after the end of the day ('+fmtMin(b.en)+')':' is more than 3 hours before the day starts ('+fmtMin(b.ds)+')')+' — nothing was prepared. Ask what time they mean.'};}
+  const from=now?(()=>{const d=new Date();return d.getHours()*60+d.getMinutes();})():st==null?day0(c.id,date):st;
+  if(en!=null&&en<=from)return {error:'the end time ('+fmtMin(en)+') must be later than the start ('+fmtMin(from)+')'};
+  const dup=n=>got.filter(id=>first(nm(id))===n).length>1;
+  return {row:{crew:c.id,crewName:c.name,site:s.id,date,men:got,menNames:got.map(id=>dup(first(nm(id)))?nm(id):first(nm(id))),start:st,now,end:en,note:String(e.note||''),mode:'part'}};}
+const dayTxt=k=>new Date(k+'T12:00').toLocaleDateString(LG()==='es'?'es-US':'en-US',{weekday:'short',month:'short',day:'numeric'});
+// the time as the person reads it: "8:00 AM – 9:00 AM" · "start of day" · "from 10:00 AM" · "now"
+function whenTxt(r,en){const L=en?(x=>x):T;const a=r.now?L('now'):r.start==null?(r.end!=null?fmtMin(day0(r.crew,r.date)):L('start of day')):fmtMin(r.start);
+  return r.end!=null?a+' – '+fmtMin(r.end):(r.now||r.start==null)?a:L('from {time}').replace('{time}',a);}
+const whoTxt=r=>r.menNames.join(', ')+' ('+r.crewName+')';
+// how far "Start of day" lifts a new job on the Schedule card = the crew's jobs at the end of that day's list that nobody has clocked in at yet
+function upMax(cid,k){const t0=todayK();if(k<t0)return 0;const A=crewJobs(cid,k);if(k>t0)return A.length;
+  const ids=new Set(crewMen(cid).map(e=>e.id));const dayS=new Date(k+'T12:00').toDateString();
+  const Pn=(D.punches||[]).filter(p=>p&&!p.deleted&&!p.voided&&ids.has(p.who)&&new Date(p.in).toDateString()===dayS);
+  let n=0;for(let i=A.length-1;i>=0;i--){const a=A[i];let S=null;if(a.with){try{S=new Set(realA(slotAsgs(a.with+'|'+k)).map(x=>x.site).concat([a.site]));}catch(e){}}
+    if(Pn.some(p=>S?S.has(p.site):p.site===a.site))break;n++;}return n;}
+// the draft the Schedule card builds (P23.dNew + its Time / Men / When done taps) for: these men → this job, start of day | now | at a time, optional Until
+function partDraft(r){const cid=r.crew,k=r.date;const mode=r.now&&k===todayK()?'now':(r.start==null||r.start===day0(cid,k))?'start':'at';
+  const d={cid,k,site:r.site,sec:'',with:'',mp:false,up:0,go:false,tp:false,from:'',until:'',note:String(r.note||'').trim().slice(0,200),sel:r.men.slice(),w:'now',t:null,tm:'',done:'',ret:'',pu:false};
+  if(mode==='start')Object.assign(d,{tm:'start',w:'start',t:'',af:'',up:crewJobs(cid,k).length?upMax(cid,k):0});
+  else if(mode==='now')Object.assign(d,{tm:'now',go:true,w:'now',t:'',af:''});
+  else Object.assign(d,{tm:'at',w:'at',af:'',from:min2hhmm(r.start),t:min2hhmm(r.start)});
+  if(r.end!=null)d.until=min2hhmm(r.end);return d;}
+const pieceOf=(id,r)=>{try{return realA(loansFor(id,r.date)).filter(a=>a.site===r.site).sort((a,b)=>a.start-b.start).pop()||null;}catch(e){return null;}};
+const noBar=()=>{try{const b=document.getElementById('p23undo');if(b)b.remove();}catch(e){}};   // the Schedule page's own 10-second "Undo" bar — here the card's Undo does it
+async function savePart(r){const there=id=>{const a=pieceOf(id,r);return !!a&&(r.end==null?!a.until:(a.until&&a.end===r.end))&&(r.now||a.start===(r.start==null?day0(r.crew,r.date):r.start));};
+  if(r.men.every(there))return {st:'ok'};   // already booked exactly like this (Save tapped again after a refused save)
+  let res=await P26.addDraft(partDraft(r));noBar();if(!res||res.st==='fail')return res||{st:'fail'};
+  // "Until" must be on the men's booking (the card drops it when the crew had no job of its own that day) — set it the way the card's "When done → Until a time" does
+  if(r.end!=null){const bad=r.men.map(id=>pieceOf(id,r)).filter(a=>a&&!(a.until&&a.end===r.end))[0];
+    if(bad){const r2=await P26.saveEdit(r.crew,r.date,'g:'+r.site+':'+bad.start,{d:{mode:'until',at:min2hhmm(r.end)}});noBar();if(!r2||r2.st==='fail')return r2||{st:'fail'};if(r2.st==='queued')res=Object.assign({},res,{st:'queued'});}}
+  return r.men.every(id=>pieceOf(id,r))?res:{st:'fail',lost:true};}
+function saveParts(d){const m=M();const keys=[];d.rows.forEach(r=>{[r.crew+'|'+r.date,'H:'+r.date+':'+r.crew].concat(crewMen(r.crew).map(e=>loanKey(e.id,r.date))).forEach(k=>{if(!keys.includes(k))keys.push(k);});});
+  const before={};keys.forEach(k=>{before[k]=D.sched[k]?JSON.parse(JSON.stringify(D.sched[k])):null;});
+  return (async()=>{let queued=false,fail=null;
+    const whole=d.rows.filter(r=>!isPart(r));if(whole.length)saveSched({rows:whole});   // whole crews first, exactly as before; then the men who go somewhere else
+    for(const r of d.rows.filter(isPart)){if(isOff(r.date)){fail={off:true};break;}let o;try{o=await savePart(r);}catch(e){console.warn(e);o={st:'fail'};}
+      if(!o||o.st==='fail'){fail=o||{};break;}if(o.st==='queued')queued=true;}
+    try{renderSched();}catch(e){}
+    const prev={};keys.forEach(k=>{const now=D.sched[k]||null;if(JSON.stringify(before[k])!==JSON.stringify(now))prev[k]=before[k];});
+    if(fail){   // a refused save changes nothing for these men: what was already written by this card is taken back
+      if(Object.keys(prev).length&&!fail.stale)await putBack(prev);
+      return {error:fail.off?T('This day is a day off.'):fail.stale?T('Not saved — someone else changed this day first. Look at the Schedule and ask again.'):T('Not saved — the schedule did not take this change. Look at the Schedule and ask again.')};}
+    const id='@c:'+Date.now().toString(36);SCHED_UNDO[id]={_rev:true,prev};
+    return {ok:true,_act:'📅 '+T('Schedule saved')+' — '+d.rows.map(r=>isPart(r)?whoTxt(r)+': '+sname(r.site)+' · '+dayTxt(r.date)+' · '+whenTxt(r):r.crewName+': '+sname(r.site)+' · '+dayTxt(r.date)+' '+fmtMin(r.start)).join(' · ')
+      +(queued?' · '+T('Not sent yet — it goes out when the phone is online'):''),_undo:Object.keys(prev).length?id:null};})();}
+// put rows back the way the Schedule page's own Undo does: the old row with the next revision number, sent right away
+async function putBack(prev){const keys=Object.keys(prev);keys.forEach(k=>{const cur=D.sched[k];const rv=((cur&&cur.rev)||0)+1;if(prev[k]==null)delete D.sched[k];else D.sched[k]=Object.assign({},prev[k],{rev:rv,by:M().id,at:Date.now()});});
+  save();try{if(window.EX_saveNow)await EX_saveNow({keys:keys.map(k=>['sched',k]),waitMs:15000});}catch(e){}noBar();try{renderSched();}catch(e){}}
 P17.dt=(i,k,f,v)=>{const x=log[i];if(!x||!x.d.rows[k])return;const r=x.d.rows[k];if(f==='start'||f==='end')r[f]=v?hhmm2min(v):null;else r[f]=v;if(f==='date'){try{r.have=effectiveAsgs(r.crew,v).map(asgTxt);}catch(e){}render();}};
 // ── 11/15: confirm before sending — the AI fills a card, the person checks it and taps Send (or says "send it") ──
 const MATW=[['Now','Now'],['Tomorrow morning','Tomorrow'],['This week','This week']],MATG=['deliver','garage','pickup'],TDUE=['','Today','Tomorrow morning','This week','ASAP'];
@@ -235,17 +321,22 @@ const openDraft=()=>{for(let i=log.length-1;i>=0;i--)if(log[i].who==='draft'&&lo
 P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k])x.d.items[k].q=String(v).trim()||'1';};
 P17.drm=(i,k)=>{const x=log[i];if(!x)return;x.d.items.splice(k,1);if(!x.d.items.length)return P17.dno(i);render();};
 P17.df=(i,f,v)=>{const x=log[i];if(x)x.d[f]=f==='priority'?!!v:v;};
-P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open')return;const m=x.kind==='mat';
-  const out=x.kind==='sched'?saveSched(x.d):m?sendMat(x.d):TOOLS._doTask(x.d);if(!out||out.error||out.ok===false){toast((out&&out.error)||T('Not sent'));return;}
+P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.kind==='mat';
+  const out=x.kind==='sched'?saveSched(x.d):m?sendMat(x.d):TOOLS._doTask(x.d);
+  if(out&&typeof out.then==='function'){x.saving=true;render();const end=o=>{x.saving=false;if(!o||o.error||o.ok===false)render();dsent(x,m,o);};out.then(end,e=>end({error:String(e&&e.message||e).slice(0,200)}));return;}
+  dsent(x,m,out);};
+function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.error)||T('Not sent'));return;}
   x.state='sent';x.who='act';x.kind=x.kind==='sched'?'set_schedule':m?'create_material_request':'create_task';x.text=out._act;x.undo=out._undo||null;buzzOk();
-  pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+']');render(true);};
+  pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+']');render(true);}
 P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';pend.push('[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
 const buzzOk=()=>{try{buzz(20);}catch(e){}};
 function draftHtml(x,i){const d=x.d,o=x.state==='open';
   if(x.kind==='sched'&&x.state!=='cancelled')return '<div class="p17draft"><div class="p17dh"><span class="p17ci">'+IC.cal+'</span><div><b>'+E(T('Schedule'))+'</b><div class="p17dsub">'+E(T('Check it, then tap Save'))+'</div></div></div>'
-    +d.rows.map((r,k)=>'<div class="p17srow"><div><b>'+E(r.crewName)+'</b> → '+E(sname(r.site))+'</div><div class="p17dsel"><input type="date" value="'+E(r.date)+'" onchange="P17.dt('+i+','+k+',\'date\',this.value)"><input type="time" value="'+E(min2hhmm(r.start))+'" onchange="P17.dt('+i+','+k+',\'start\',this.value)"></div>'
+    +d.rows.map((r,k)=>isPart(r)?'<div class="p17srow"><div><b>'+E(r.menNames.join(', '))+'</b> <span class="p17dsub">'+E(T('from {crew}').replace('{crew}',r.crewName))+'</span> → '+E(sname(r.site))+'</div><div class="p17swhen">'+E(dayTxt(r.date))+' · <b>'+E(whenTxt(r))+'</b></div>'
+      +(r.end!=null?'<div class="p17dsub">'+E(T('Then back with {crew}').replace('{crew}',r.crewName))+'</div>':'')+(r.note?'<div class="p17dsub">'+E(r.note)+'</div>':'')+'</div>'
+      :'<div class="p17srow"><div><b>'+E(r.crewName)+'</b> → '+E(sname(r.site))+'</div><div class="p17dsel"><input type="date" value="'+E(r.date)+'" onchange="P17.dt('+i+','+k+',\'date\',this.value)"><input type="time" value="'+E(min2hhmm(r.start))+'" onchange="P17.dt('+i+','+k+',\'start\',this.value)"></div>'
       +(r.have&&r.have.length?'<div class="p17dsub">'+E(T('Already that day'))+': '+E(r.have.join(', '))+'</div><div class="p17dsel"><select onchange="P17.dt('+i+','+k+',\'mode\',this.value)"><option value="replace"'+(r.mode==='replace'?' selected':'')+'>'+E(T('Replace it'))+'</option><option value="add"'+(r.mode==='add'?' selected':'')+'>'+E(T('Add as a second job'))+'</option></select></div>':'')+'</div>').join('')
-    +'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo" onclick="P17.dsend('+i+')">'+E(T('Save'))+'</button></div></div>';
+    +'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo"'+(x.saving?' disabled':'')+' onclick="P17.dsend('+i+')">'+E(T(x.saving?'Saving…':'Save'))+'</button></div></div>';
   if(x.state==='cancelled')return '<div class="p17card p17off"><span class="p17ci">'+(x.kind==='mat'?IC.box:x.kind==='sched'?IC.cal:IC.task)+'</span><span class="p17ct">'+E(T('Cancelled — nothing was sent'))+'</span></div>';
   const sel=(f,opts,v)=>'<select onchange="P17.df('+i+',\''+f+'\',this.value)">'+opts.map(([k,l])=>'<option value="'+E(k)+'"'+(k===v?' selected':'')+'>'+E(T(l))+'</option>').join('')+'</select>';
   let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+(x.kind==='mat'?IC.box:IC.task)+'</span><div><b>'+E(x.kind==='mat'?T('Material request'):T('Task for')+' '+d.who)+'</b><div class="p17dsub">'+E(x.kind==='mat'?d.where:(d.job_id?sname(d.job_id):''))+'</div></div></div>';
@@ -332,6 +423,7 @@ P17.undo=id=>{id=String(id||'');const L=log.find(x=>x.undo===id);const done=t=>{
     D.mats=D.mats.filter(x=>x.id!==r.id);try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==M().id).map(e=>e.id),()=>'❌ '+t('Material request cancelled')+' — '+nameOf(M().id)+' @ '+(r.site?siteName(r.site):r.addr),'mat',{});}catch(e){}
     save();try{renderMat();}catch(e){}done(T('Material request cancelled'));return;}
   if(id.startsWith('@d:')){const [,ph,prev]=id.split(':');setDef(ph,prev||'');done(T('Default put back'));return;}
+  if(id.startsWith('@c:')&&SCHED_UNDO[id]&&SCHED_UNDO[id]._rev){const pv=SCHED_UNDO[id].prev;delete SCHED_UNDO[id];putBack(pv);done(T('Schedule put back'));return;}
   if(id.startsWith('@c:')){const pv=SCHED_UNDO[id];if(pv){Object.keys(pv).forEach(k=>{if(pv[k]==null)delete D.sched[k];else D.sched[k]=pv[k];});save();try{renderSched();}catch(e){}}done(T('Schedule put back'));return;}
   if(id.startsWith('@n:')){D.keep=(D.keep||[]).filter(x=>x.id!==id.slice(3));save();done(T('Note removed'));return;}
   if(id.startsWith('@s:')){const [,sid,was]=id.split(':');const s=(D.sites||[]).find(x=>x.id===sid);if(s){s.stage=was||s.stage;s.stageAt=Date.now();try{sortSites();}catch(e){}save();}done(T('Job step put back'));return;}
@@ -387,7 +479,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17u{display:flex;justify-content:flex-end}.p17u>div{background:var(--a-user);padding:10px 15px;border-radius:20px;max-width:85%;font-size:16px;line-height:1.45;white-space:normal;word-wrap:break-word}'
 +'.p17a{font-size:16.5px;line-height:1.62}.p17a p{margin:0 0 10px}.p17a ul,.p17a ol{margin:0 0 10px;padding-left:22px}.p17a li{margin:3px 0}.p17a b{font-weight:650}'
 +'.p17tools{display:flex;gap:2px;margin-top:-2px;opacity:.75}.p17tools button{border:0;background:transparent;color:var(--a-mute);width:34px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center}.p17tools button:active{background:var(--a-user)}'
-+'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}'
++'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow>div{overflow-wrap:anywhere}.p17swhen b{font-weight:600}.p17dgo:disabled{opacity:.6}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}'
 +'.p17card{display:flex;align-items:center;gap:10px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:10px 12px;font-size:14.5px}.p17ci{width:32px;height:32px;border-radius:9px;background:var(--a-user);display:inline-flex;align-items:center;justify-content:center;color:var(--a-acc);flex:none}.p17ct{flex:1;min-width:0}.p17bad{color:var(--red,#b42318)}'
 +'.p17lnk{border:0;background:transparent;color:var(--a-acc);font-weight:600;font-size:14px;padding:6px}'
 +'.p17st{display:flex;align-items:center;gap:10px;color:var(--a-mute);font-size:14.5px}.p17spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--a-line);border-top-color:var(--a-acc);animation:p17r .8s linear infinite}@keyframes p17r{to{transform:rotate(360deg)}}'
@@ -407,6 +499,9 @@ function btn(){const sb=$('searchBtn');if(!sb)return;let b=$('askBtn');const on=
   if(!b){b=document.createElement('button');b.id='askBtn';b.className='role-sel';b.style.cssText='padding:7px 10px';b.textContent='✨';b.setAttribute('aria-label','Ask');b.onclick=()=>P17.open();sb.parentNode.insertBefore(b,sb);}
   b.hidden=!on;}
 setInterval(btn,3000);setTimeout(btn,800);
+try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
+  "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
+  "Not saved — the schedule did not take this change. Look at the Schedule and ask again.":"No se guardó — el horario no aceptó este cambio. Mire el Horario y pida otra vez."});}catch(e){}
 try{Object.assign(ES,{"Ask":"Preguntar","New":"Nuevo","Opened":"Abierto","Undo":"Deshacer","Ask or tell me what to do…":"Pregunte o dígame qué hacer…",
   "Ask anything, or tell me what to do. For example:":"Pregunte lo que sea, o dígame qué hacer. Por ejemplo:","Pull up 6 Hadassah":"Abre 6 Hadassah",
   "Make a task for Menachem to do billing for 5 Garfield":"Haz una tarea para Menachem: facturar 5 Garfield","Who is working now?":"¿Quién está trabajando ahora?",
