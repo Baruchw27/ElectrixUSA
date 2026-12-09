@@ -710,6 +710,10 @@ const handle = async (req: Request): Promise<Response> => {
       const segs: { s: number; e: number; job: string | null; ids: string[] }[] = [];
       for (const p of mineApp) { const job = p.site ? (codeOfSite[p.site] || null) : null; const pin = payIn(p); const L0 = segs[segs.length - 1];
         if (L0 && Math.abs(pin - L0.e) < 60000 && (!job || !L0.job)) { L0.e = Math.max(L0.e, p.out); L0.job = L0.job === job ? job : null; L0.ids.push(p.id); }
+        // Baruch 12/9: Fingercheck also drops a punch-in at the SAME job within a minute or two of the punch-out before it
+        // (Gabriel 12/2 8:24, Luis Guillen 12/1 7:58 PM) — such pieces go in as one punch with exactly the same paid minutes
+        // (the short gap is not paid, so the punch-out moves earlier by the gap)
+        else if (L0 && job && L0.job === job && pin >= L0.e - 60000 && pin - L0.e <= 120000) { L0.e = L0.e + Math.max(0, p.out - Math.max(pin, L0.e)); L0.ids.push(p.id); }
         else segs.push({ s: pin, e: p.out, job, ids: [p.id] }); }
       it.segs = segs.map((g) => ({ in: g.s, out: g.e, job: g.job, n: g.ids.length }));
       for (const g of segs) { it.ops.push({ kind: "add", what: "in", body: base(0, g.s, g.job, null) });
