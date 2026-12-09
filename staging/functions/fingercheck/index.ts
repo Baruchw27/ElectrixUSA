@@ -13,6 +13,10 @@
 //   push       → (Baruch 11/10) hours fixed in the app → Fingercheck. {ids, send}. Without send=true it only PREVIEWS what would
 //                be sent. Sending needs the server switch server_config fc_write='on' (off by default) — only hours (punches)
 //                are added / changed / removed; rates, employees and paychecks are never touched.
+//   jobnames   → (Baruch 12/9) a job renamed in the app is renamed in Fingercheck too — the SAME Fingercheck job, same code, in every
+//                company that has it; never a new job. {site?, send}. Without send=true it only previews. Also runs by itself
+//                with every hourly "auto" run. Writes only while fc_write='on'. May also be called by the people who may rename
+//                a job in the app (owner, site managers, office with "jobEdit").
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const FC = "https://developer.fingercheck.com/api/";
@@ -73,6 +77,34 @@ function weekHours(punches: Punch[], ws: number, we: number, now: number, startO
   return out;
 }
 const norm = (s: string) => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+// Baruch 12/9 (a job's name can be changed in the app): the names a job had before are kept on it (sites.data.names =
+// [{name, until, by}]). Fingercheck still knows the job under the old address, so everywhere a job is found by its
+// house number + street the old names count too — a renamed job keeps its Fingercheck job and code, never a second one.
+// A name another job uses NOW always belongs to that job.
+const oldNames = (d: any): string[] => (Array.isArray(d?.names) ? d.names : []).map((x: any) => String(x?.name || "")).filter(Boolean).reverse();
+function addOldNameKeys(sites: Record<string, string[]>, srows: any[], skey: (t: string) => string) {
+  const old: Record<string, string[]> = {};
+  for (const s of srows || []) for (const o of oldNames(s.data)) { const k = skey(o); if (k && !sites[k] && !(old[k] ||= []).includes(s.id)) old[k].push(s.id); }
+  for (const k of Object.keys(old)) if (!sites[k]) sites[k] = old[k];
+}
+// Baruch 12/9 ("every time I edit a job in the app, it should change in Fingercheck as well — don't create a new job, just rename
+// that one"). fcDesc = the description a job gets in Fingercheck: exactly what ensureJobs() sends when it adds a job, so
+// renamed and new jobs look alike.
+const fcDesc = (name: unknown) => String(name || "").replace(/\s+/g, " ").trim().slice(0, 100);
+const exq = (t: unknown) => String(t || "").replace(/['"\\<>`]/g, "").toLowerCase().replace(/\s+/g, " ").trim();   // a whole name compared as plain text
+const jobKey = (t: unknown) => { const w = String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" ").filter((x) => !["n", "s", "e", "w", "north", "south", "east", "west"].includes(x)); return w.length >= 2 && /^\d+$/.test(w[0]) ? w[0] + " " + w[1] : ""; };
+const fcCodeOf = (x: any) => String(x?.Code ?? x?.JobCode ?? x?.code ?? "").trim();
+const fcDescOf = (x: any) => String(x?.Description ?? x?.JobDescription ?? x?.Name ?? "").trim();
+// a job whose name is not a street address ("Shul building") has no house number + street to be found by — it is found by its
+// whole name: the names jobs have now first, then the names they had before / the name last sent to Fingercheck
+function exactNameMap(srows: any[]): Record<string, string> {
+  const cur: Record<string, string[]> = {}, old: Record<string, string[]> = {}, out: Record<string, string> = {};
+  for (const s of srows || []) { const k = exq(s.data?.name); if (k) (cur[k] ||= []).push(s.id); }
+  for (const s of srows || []) for (const o of [...oldNames(s.data), String(s.data?.fcName?.name || "")]) { const k = exq(o); if (k && !cur[k] && !(old[k] ||= []).includes(s.id)) old[k].push(s.id); }
+  for (const k in cur) if (cur[k].length === 1) out[k] = cur[k][0];
+  for (const k in old) if (old[k].length === 1 && !out[k]) out[k] = old[k][0];
+  return out;
+}
 const asList = (b: unknown): any[] => Array.isArray(b) ? b : (b && typeof b === "object" && Array.isArray((b as any).Data)) ? (b as any).Data : [];
 
 const handle = async (req: Request): Promise<Response> => {
@@ -81,13 +113,21 @@ const handle = async (req: Request): Promise<Response> => {
   // Baruch 11/11: the server itself (the hourly timer) may run the automatic import — it proves itself with the server
   // secret; it can only bring hours IN from Fingercheck (import / auto), never send anything there
   const pushSecret = req.headers.get("x-push-secret") || "";
+  let a: Record<string, any> = {}; try { a = await req.json(); } catch (_) { /* empty */ }
+  const action = a.action || "status";
   let server = false; let me: any = { id: "server" };
   if (pushSecret) { const { data: sc } = await adm.from("server_config").select("v").eq("k", "secret").maybeSingle(); server = !!sc?.v && sc.v.length >= 16 && sc.v === pushSecret; }
   if (!server) {
     const auth = req.headers.get("authorization") || "";
     const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: m0 } = await user.rpc("my_emp_data"); me = m0;
-    const allowed = me && (me.role === "owner" || (me.role === "office" && me.title === "Payroll"));
+    let allowed = me && (me.role === "owner" || (me.role === "office" && me.title === "Payroll"));
+    // Baruch 12/9: the people who may change a job's name in the app (site managers, office people with "jobEdit" — the app's
+    // canEditFolder) may ask for exactly one thing here: "jobnames" (carry the names already changed in the app over to Fingercheck)
+    if (!allowed && action === "jobnames" && me && me.id) {
+      if (me.role === "manager" || me.all === true) allowed = true;
+      else if (me.role === "office") { const { data: er } = await adm.from("records").select("data").eq("coll", "emps").eq("id", me.id).eq("deleted", false).maybeSingle(); allowed = !!er?.data?.jobEdit && !er.data.inactive; }
+    }
     if (!allowed) return json({ error: "only the owner or Payroll" }, 403);
   }
   const { data: saved } = await adm.rpc("fc_keys_server");
@@ -109,13 +149,11 @@ const handle = async (req: Request): Promise<Response> => {
       return { ok, status: r.status, body: typeof b === "string" ? b.slice(0, 300) : b };
     } catch (e) { return { ok: false, status: 0, body: String(e).slice(0, 200) }; }
   };
-  let a: Record<string, any> = {}; try { a = await req.json(); } catch (_) { /* empty */ }
-  const action = a.action || "status";
   // Baruch 12/2: the server may also run "hours" (read-only: the week's Fingercheck time cards next to the app's hours) so the
   // weekly payroll check can be done without anyone signed in. It still can never write anything to Fingercheck.
   // Baruch 12/2: and it may send hours (push / redo) so payroll goes in without anyone pressing a button — still only while the
   // fc_write switch is on.
-  if (server && !["auto", "import", "hours", "push", "redo"].includes(action)) return json({ error: "the server may not do that" }, 403);
+  if (server && !["auto", "import", "hours", "push", "redo", "jobnames"].includes(action)) return json({ error: "the server may not do that" }, 403);
   if (server && action === "import") { a.write = "true"; a.only = undefined; }
   const co = COS.includes(a.co as any) ? a.co : "inc";
   const has = (c: string) => !!(KEY && secretOf(c));
@@ -133,6 +171,20 @@ const handle = async (req: Request): Promise<Response> => {
       if (rows.length) await adm.from("records").upsert(rows, { onConflict: "coll,id" });
     } catch (_) { /* a notice must never stop the work */ }
   };
+  // Baruch 12/9: the server changes ONE field of a record, never the whole record it read earlier: the record is read again and
+  // written back only if nobody changed it in between (else read again) — a rename or anything else made meanwhile is never overwritten
+  const patchRec = async (coll: string, id: string, patch: Record<string, unknown>, unset: string[] = [], by = "server"): Promise<any | null> => {
+    for (let t = 0; t < 6; t++) {
+      const { data: cur } = await adm.from("records").select("data,updated_at,deleted").eq("coll", coll).eq("id", id).maybeSingle();
+      if (!cur || cur.deleted || !cur.data || typeof cur.data !== "object") return null;
+      const d: any = { ...cur.data, ...patch }; for (const k of unset) delete d[k];
+      if (JSON.stringify(d) === JSON.stringify(cur.data)) return d;
+      const { data: w, error } = await adm.from("records").update({ data: d, updated_at: new Date().toISOString(), updated_by: by }).eq("coll", coll).eq("id", id).eq("updated_at", cur.updated_at).select("id");
+      if (!error && Array.isArray(w) && w.length) return d;
+    }
+    return null;
+  };
+  if (action === "jobnames") return json(await syncJobNames(a.site ? String(a.site) : null, String(a.send) === "true"));
   if (action === "status") {
     const out: Record<string, unknown> = { keys: { api: !!KEY, usa: !!secretOf("usa"), inc: !!secretOf("inc") }, write: false };
     for (const c of COS) {
@@ -150,20 +202,23 @@ const handle = async (req: Request): Promise<Response> => {
   // app and not sent yet are kept (same rules as the import button); the travel recount runs by itself on every change.
   // Switch: server_config fc_auto = 'on'. Never reaches back before fc_auto_from (paid weeks stay as they are).
   if (action === "auto") {
+    // Baruch 12/9: every hourly run first carries job names changed in the app over to Fingercheck (only while fc_write is on;
+    // nothing is asked of Fingercheck when no job is waiting). It must never stop the import.
+    let jobNames: unknown = null; try { jobNames = await syncJobNames(null, true); } catch (e) { jobNames = { error: String((e as Error)?.message || e).slice(0, 200) }; }
     const { data: cf } = await adm.from("server_config").select("k,v").in("k", ["fc_auto", "fc_auto_from"]);
     const cv = Object.fromEntries((cf || []).map((r: any) => [r.k, r.v]));
-    if (cv.fc_auto !== "on" && !a.force) return json({ skipped: "fc_auto is off" });
+    if (cv.fc_auto !== "on" && !a.force) return json({ skipped: "fc_auto is off", jobNames });
     const hr = Number(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date(a.now ? Number(a.now) : Date.now()))) % 24;
     const today = dkey(a.now ? Number(a.now) : Date.now());
     let from = "", to = "";
     const mode = a.mode || (hr === 6 ? "week" : hr >= 8 && hr <= 21 ? "today" : "");
     if (mode === "today") { from = today; to = today; }
     else if (mode === "week") { from = today; for (let i = 0; i < 7; i++) from = dayBefore(from); to = dayBefore(today); }
-    else return json({ skipped: "outside 6 AM and 8 AM–9 PM", hour: hr });
+    else return json({ skipped: "outside 6 AM and 8 AM–9 PM", hour: hr, jobNames });
     const floor = /^\d{4}-\d{2}-\d{2}$/.test(cv.fc_auto_from || "") ? cv.fc_auto_from : "2026-11-01";
     if (from < floor) from = floor;
-    if (to < from) return json({ skipped: "nothing after " + floor });
-    const res: Record<string, unknown> = { mode, from, to };
+    if (to < from) return json({ skipped: "nothing after " + floor, jobNames });
+    const res: Record<string, unknown> = { mode, from, to, jobNames };
     for (const c of COS) {
       if (!has(c)) { res[c] = "keys not saved"; continue; }
       const r = await handle(new Request(req.url, { method: "POST", headers: { "Content-Type": "application/json", "x-push-secret": pushSecret },
@@ -267,10 +322,12 @@ const handle = async (req: Request): Promise<Response> => {
     const skey = (t: string) => { const w = String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" ").filter((x) => !["n", "s", "e", "w", "north", "south", "east", "west"].includes(x)); return w.length >= 2 && /^\d+$/.test(w[0]) ? w[0] + " " + w[1] : ""; };
     const sites: Record<string, string[]> = {};
     for (const s of srows || []) { const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id); }
+    addOldNameKeys(sites, srows || [], skey);
     const clean = (t: string) => String(t || "").replace(/['"\\<>`]/g, "").trim().slice(0, 90);
     const alias: Record<string, string> = {};   // Baruch 11/8: Fingercheck job names that are a job in the app under another name
     for (const s of srows || []) for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id;
-    const siteOf = (jd: string) => { if (alias[jd]) return alias[jd]; const k = skey(jd); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : (jd ? "fc:" + clean(jd) : null); };
+    const exact = exactNameMap(srows || []);   // 12/9: a job renamed to a plain (non-address) name is found by the whole name
+    const siteOf = (jd: string) => { if (alias[jd]) return alias[jd]; const k = skey(jd); const c = k ? sites[k] : null; if (c && c.length === 1) return c[0]; if (!c && exact[exq(jd)]) return exact[exq(jd)]; return jd ? "fc:" + clean(jd) : null; };
     const at = (t: string) => { const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(t || ""); return m ? nyAt(m[1], +m[2], +m[3]) : null; };
     // Baruch 11/10: read one day past the end too, so a shift that ends after midnight comes in with its punch-out
     // (Fingercheck's report only holds punches inside the dates asked for)
@@ -450,20 +507,29 @@ const handle = async (req: Request): Promise<Response> => {
     for (const sid of need) {
       const name = String(byId[sid]?.data?.name || "").replace(/\s+/g, " ").trim(); const k = key(name);
       const it: any = { site: sid, name, add: [] as string[] }; out.push(it);
-      if (!k) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
+      // 12/9: the job's own name first, then the names it had before (newest first) — never a name another job has now.
+      // A name is the same job when house number + street are the same, or (a plain name like "Shul building") the whole name is.
+      const sameAs = (nm: string) => { const kk = key(nm), ee = exq(nm); return (x: any) => (!!kk && key(descOf(x)) === kk) || (!!ee && exq(descOf(x)) === ee); };
+      const olds = [...new Set(oldNames(byId[sid]?.data))].filter((o) => !sameAs(o)({ Description: name }) && !(srows || []).some((r: any) => r.id !== sid && sameAs(o)({ Description: String(r.data?.name || "") })));
+      const tests = [name, ...olds].filter(Boolean).map(sameAs);
+      if (!tests.length) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
       let code: string | null = null;
-      for (const c of COS) { const m = lists[c].filter((x: any) => key(descOf(x)) === k);
-        if (m.length > 1) { it.problem = CO_NAME[c] + " has more than one job for " + name + " — pick one in Fingercheck"; break; }
-        if (m.length === 1 && !code) code = codeOf(m[0]); }
+      for (const tst of tests) {
+        for (const c of COS) { const m = lists[c].filter(tst);
+          if (m.length > 1) { it.problem = CO_NAME[c] + " has more than one job for " + name + " — pick one in Fingercheck"; break; }
+          if (m.length === 1 && !code) code = codeOf(m[0]); }
+        if (it.problem || code) break;
+      }
       if (it.problem) continue;
+      if (!code && !k) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
       if (!code) { do { next++; } while (COS.some((c) => lists[c].some((x: any) => codeOf(x) === String(next)))); code = String(next); it.isNew = true; }
       for (const c of COS) { const same = lists[c].find((x: any) => codeOf(x) === code);
-        if (same && key(descOf(same)) !== k) { it.problem = "code " + code + " is " + descOf(same) + " in " + CO_NAME[c] + " — add " + name + " in Fingercheck by hand"; break; }
+        if (same && !tests.some((tst) => tst(same))) { it.problem = "code " + code + " is " + descOf(same) + " in " + CO_NAME[c] + " — add " + name + " in Fingercheck by hand"; break; }
         if (!same) it.add.push(c); }
       if (it.problem) continue;
       it.code = code;
       if (it.add.length && !write) { it.wouldAdd = true; codeOfSite[sid] = code; continue; }
-      for (const c of it.add) { const r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: name.slice(0, 100) }]);
+      for (const c of it.add) { const r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: fcDesc(name) }]);
         if (!r.ok) { it.problem = "adding the job in " + CO_NAME[c] + " — Fingercheck answered " + r.status; break; } }
       if (it.problem) continue;
       if (it.add.length) { for (const c of it.add) { try { await load(c); } catch (_) { /* checked below */ } }
@@ -471,11 +537,129 @@ const handle = async (req: Request): Promise<Response> => {
         if (miss.length) { it.problem = "the job did not show up in " + miss.map((c: string) => CO_NAME[c]).join(" and ") + " after adding it"; continue; }
         added.push(code + " – " + name); }
       codeOfSite[sid] = code;
-      await adm.from("records").update({ data: { ...(byId[sid].data || {}), fcCode: code }, updated_at: new Date().toISOString(), updated_by: "server" }).eq("coll", "sites").eq("id", sid);
+      // 12/9: only the one field — it used to write back the whole job as it was read at the start of the run, which could undo a
+      // rename (or anything else) made in the app meanwhile
+      await patchRec("sites", sid, { fcCode: code });
     }
     if (added.length) await notifyFc("🏗 Added to Fingercheck (both companies): " + added.join(", "), "🏗 Agregado a Fingercheck (ambas compañías): " + added.join(", "), { tab: "time" });
     const bad = out.filter((x) => x.problem); if (bad.length && write) await notifyFc("⚠️ Fingercheck job not added: " + bad.map((x) => (x.name || x.site) + " — " + x.problem).join("; "), "⚠️ Trabajo no agregado en Fingercheck: " + bad.map((x) => (x.name || x.site) + " — " + x.problem).join("; "), { tab: "time" });
     return out;
+  }
+  // ───────── job names: a job renamed in the app is renamed in Fingercheck too (Baruch 12/9) ─────────
+  // "Every time I edit a job in the app, it should change in Fingercheck as well. Don't create a new job, just rename that one."
+  // Which jobs: only jobs whose name was changed in the app (sites.data.nameAt) and whose new name is not in Fingercheck yet
+  //   (sites.data.fcName = {name, at} is the name last carried over). A job never renamed in the app is never looked at.
+  // Which Fingercheck job, per company: the one with the job's own code (data.fcCode) when its description is a name this job
+  //   has or had; else the one under a name the job had before (newest first), then a Fingercheck name linked to it (fcAlias);
+  //   else the one already under the new name. Never a name another job of the app uses now.
+  // The call: POST v1/Sync/SyncAndUpdateJobs [{Code, Description}] — Fingercheck's "add new jobs and update existing ones based
+  //   on Code". It is only ever sent with a code that is in that company's job list right now, so it can only rename; a job
+  //   that is not in a company is not added there (ensureJobs adds it when someone works there). Then the job list is read back:
+  //   the code must show the new description, and no other job may have appeared or changed.
+  // Refused, and Fingercheck left as it is: another Fingercheck job already has the new name; more than one job fits; sending
+  //   is switched off. A problem is kept on the job (data.fcNameErr = {msg, name, at}) — the app shows it in Job info and on the
+  //   Payroll page — and Baruch + Payroll get one notice. Every hourly run tries again by itself.
+  async function syncJobNames(only: string | null, send: boolean) {
+    let q = adm.from("records").select("id,data").eq("coll", "sites").eq("deleted", false).not("data->>nameAt", "is", null);
+    if (only) q = q.eq("id", only);
+    const { data: cand, error: e0 } = await q;
+    if (e0) return { error: e0.message, items: [] };
+    const waiting = (cand || []).filter((s: any) => { const d = s.data || {}; const D = fcDesc(d.name); return !!D && !d.mergedInto && !d.tgone && !d.removed && d.fcName?.name !== D; });
+    if (!waiting.length) return { items: [] };
+    const missing = COS.filter((c) => !has(c));
+    if (missing.length) return { skipped: "Fingercheck keys are not saved for " + missing.map((c) => CO_NAME[c]).join(" and "), items: [] };
+    const { data: cfg } = await adm.from("server_config").select("v").eq("k", "fc_write").maybeSingle(); const writeOn = cfg?.v === "on";
+    const { data: srows } = await adm.from("records").select("id,data").eq("coll", "sites").eq("deleted", false);
+    const lists: Record<string, any[]> = {};
+    const load = async (c: string) => { const r = await fc(c, "v1/Sync/GetJobList"); if (r.status !== 200) throw new Error("could not read the job list of " + CO_NAME[c] + " (Fingercheck answered " + r.status + ")"); lists[c] = asList(r.body); };
+    const sameAs = (nm: string, whole = false) => { const kk = whole ? "" : jobKey(nm), ee = exq(nm); return (x: any) => { const ds = fcDescOf(x); return (!!kk && jobKey(ds) === kk) || (!!ee && exq(ds) === ee); }; };
+    const flat = (t: unknown) => String(t ?? "").replace(/\s+/g, " ").trim();
+    const items: any[] = []; const done: string[] = [], bad: string[] = [];
+    // the problem is kept on the job; the notice goes out once (a job list that could not be read: only when it fails twice in a row)
+    const fail = async (s: any, it: any, msg: string, soft = false) => {
+      it.problem = msg; if (!send) return;
+      const prev = s.data?.fcNameErr; const same = !!prev && prev.msg === msg && prev.name === it.name;
+      const tell = !(same && prev.told) && (!soft || (same && Date.now() - Number(prev.at || 0) > 45 * 60000));
+      if (same && !tell) return;
+      await patchRec("sites", s.id, { fcNameErr: { msg, name: it.name, at: same ? prev.at : Date.now(), ...(tell || (same && prev.told) ? { told: true } : {}) } });
+      if (tell) bad.push(it.name + " — " + msg);
+    };
+    let listErr = "";
+    try { for (const c of COS) await load(c); } catch (e) { listErr = String((e as Error).message || e); }
+    for (const s of waiting) {
+      const d = s.data || {}; const D = fcDesc(d.name); const it: any = { site: s.id, name: D, changes: [] as any[] }; items.push(it);
+      if (listErr) { await fail(s, it, listErr, true); continue; }
+      const others = (srows || []).filter((r: any) => r.id !== s.id).map((r: any) => String(r.data?.name || ""));
+      const usedNow = (o: string, whole: boolean) => others.some((n) => sameAs(o, whole)({ Description: n }));
+      const isNew = sameAs(D);
+      // the names this job has had, newest first: the name last sent to Fingercheck, the names it had before in the app, then the
+      // Fingercheck names linked to it by hand (whole name only)
+      const olds: { name: string; whole: boolean }[] = [];
+      for (const o of [String(d.fcName?.name || ""), ...oldNames(d)]) if (o && !isNew({ Description: o }) && !usedNow(o, false) && !olds.some((z) => z.name === o)) olds.push({ name: o, whole: false });
+      for (const o of (Array.isArray(d.fcAlias) ? d.fcAlias : []).map(String)) if (o && !isNew({ Description: o }) && !usedNow(o, true) && !olds.some((z) => z.name === o)) olds.push({ name: o, whole: true });
+      const mine = (x: any) => isNew(x) || olds.some((o) => sameAs(o.name, o.whole)(x));
+      const own = d.fcCode ? String(d.fcCode) : "";
+      const tg: Record<string, any> = {}; let problem = ""; const notes: string[] = [];
+      for (const c of COS) {
+        const L = lists[c]; let t: any = null;
+        if (own) { const m = L.filter((x: any) => fcCodeOf(x) === own);
+          if (m.length === 1 && mine(m[0])) t = m[0];
+          // the same code can be another job in the other company (old codes were not always the same in both) — never renamed
+          else if (m.length === 1) notes.push("code " + own + " is " + fcDescOf(m[0]) + " in " + CO_NAME[c] + " — left as it is"); }
+        if (!t) for (const o of olds) { const m = L.filter(sameAs(o.name, o.whole));
+          if (m.length > 1) { problem = CO_NAME[c] + " has more than one job for " + o.name + " — rename the right one in Fingercheck by hand"; break; }
+          if (m.length === 1) { t = m[0]; break; } }
+        if (problem) break;
+        const taken = L.filter((x: any) => x !== t && isNew(x));
+        if (t && taken.length) { problem = CO_NAME[c] + " already has another job named " + fcDescOf(taken[0]) + " (code " + fcCodeOf(taken[0]) + ") — Fingercheck was not changed"; break; }
+        if (!t && taken.length > 1) { problem = CO_NAME[c] + " has more than one job for " + D + " — rename the right one in Fingercheck by hand"; break; }
+        if (!t && taken.length === 1) t = taken[0];   // already under the new name there
+        if (t && !fcCodeOf(t)) { problem = "the job has no code in " + CO_NAME[c] + " — rename it in Fingercheck by hand"; break; }
+        if (t && L.filter((x: any) => fcCodeOf(x) === fcCodeOf(t)).length !== 1) { problem = "code " + fcCodeOf(t) + " is there twice in " + CO_NAME[c] + " — rename the job in Fingercheck by hand"; break; }
+        if (t) tg[c] = t;
+      }
+      if (problem) { await fail(s, it, problem); continue; }
+      const cos = COS.filter((c) => tg[c]); it.codes = Object.fromEntries(cos.map((c) => [c, fcCodeOf(tg[c])]));
+      const todo = cos.filter((c) => flat(fcDescOf(tg[c])) !== D);
+      // the job's own code is saved when it is missing and it is one code everywhere (and not another job's code in the other company)
+      const codes = [...new Set(cos.map((c) => fcCodeOf(tg[c])))];
+      const saveCode = !own && codes.length === 1 && COS.every((c) => tg[c] || !lists[c].some((x: any) => fcCodeOf(x) === codes[0])) ? codes[0] : "";
+      if (!cos.length) it.none = true;   // not a Fingercheck job (yet): nothing to rename — when someone works there it is added under the new name
+      if (todo.length && !send) { it.would = todo.map((c) => ({ co: c, code: fcCodeOf(tg[c]), from: fcDescOf(tg[c]), to: D })); if (notes.length) it.notes = notes; continue; }
+      if (todo.length && !writeOn) { await fail(s, it, "sending to Fingercheck is switched off — the name was not changed there"); continue; }
+      for (const c of todo) {
+        const t = tg[c]; const code = fcCodeOf(t); const before = lists[c];
+        if (!before.some((x: any) => fcCodeOf(x) === code)) { problem = "code " + code + " is not in " + CO_NAME[c] + " anymore"; break; }   // never an add
+        const r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: D, ...(t && typeof t === "object" && "MapCode" in t ? { MapCode: t.MapCode } : {}) }]);
+        if (!r.ok) { problem = "changing the name in " + CO_NAME[c] + " — Fingercheck answered " + r.status + (typeof r.body === "string" && r.body ? ": " + r.body.slice(0, 120) : ""); break; }
+        // read it back — "renamed" is only believed when Fingercheck's own list shows it (and nothing else changed)
+        let why = "";
+        for (let k = 0; k < 3; k++) {
+          if (k) await new Promise((z) => setTimeout(z, k === 1 ? 2500 : 5000));
+          try { await load(c); } catch (e) { why = String((e as Error).message || e); continue; }
+          const now = lists[c]; const m = now.filter((x: any) => fcCodeOf(x) === code); const got = m.length === 1 ? flat(fcDescOf(m[0])) : "";
+          const extra = now.filter((x: any) => !before.some((y: any) => fcCodeOf(y) === fcCodeOf(x)));
+          const moved = before.filter((y: any) => fcCodeOf(y) !== code && !now.some((x: any) => fcCodeOf(x) === fcCodeOf(y) && fcDescOf(x) === fcDescOf(y)));
+          why = m.length !== 1 ? "code " + code + " is there " + m.length + " times in " + CO_NAME[c] + " after the change"
+            : got !== D && !(got.length >= 20 && D.startsWith(got)) ? "after the change " + CO_NAME[c] + " still shows " + (got || "no name") + " for code " + code
+            : extra.length ? "a new job showed up in " + CO_NAME[c] + " after the change (" + extra.map((x: any) => fcCodeOf(x) + " " + fcDescOf(x)).join(", ").slice(0, 120) + ") — check Fingercheck"
+            : moved.length ? "another job changed in " + CO_NAME[c] + " at the same time (" + moved.map((x: any) => fcCodeOf(x) + " " + fcDescOf(x)).join(", ").slice(0, 120) + ") — check Fingercheck" : "";
+          if (!why) break;
+        }
+        if (why) { problem = "checked after sending: " + why; break; }
+        it.changes.push({ co: c, code, from: fcDescOf(t), to: D });
+      }
+      if (notes.length) it.notes = notes;
+      if (problem) { await fail(s, it, problem + (it.changes.length ? " (already changed in " + it.changes.map((x: any) => CO_NAME[x.co]).join(" and ") + ")" : "")); continue; }
+      if (!send) continue;
+      it.ok = true;
+      await patchRec("sites", s.id, { fcName: { name: D, at: Date.now(), ...(cos.length ? { codes: it.codes } : { none: true }) }, ...(saveCode ? { fcCode: saveCode } : {}) }, ["fcNameErr"]);
+      if (saveCode) it.fcCode = saveCode;
+      if (it.changes.length) done.push([...new Set(it.changes.map((x: any) => x.code))].join("/") + " – " + [...new Set(it.changes.map((x: any) => x.from))].join(" / ") + " → " + D + " (" + it.changes.map((x: any) => CO_NAME[x.co]).join(", ") + ")" + (notes.length ? " · " + notes.join(" · ") : ""));
+    }
+    if (done.length) await notifyFc("✏️ Fingercheck job renamed (same job, same code): " + done.join("; "), "✏️ Trabajo renombrado en Fingercheck (mismo trabajo, mismo código): " + done.join("; "), { tab: "time" });
+    if (bad.length) await notifyFc("⚠️ Job name NOT changed in Fingercheck: " + bad.join("; ") + ". It is tried again every hour.", "⚠️ El nombre del trabajo NO se cambió en Fingercheck: " + bad.join("; ") + ". Se intenta de nuevo cada hora.", { tab: "time" });
+    return { writeOn, preview: !send, items };
   }
   if (action === "hours") return await hoursCheck();
   if (action === "push") return await push();
@@ -679,7 +863,9 @@ const handle = async (req: Request): Promise<Response> => {
     const sites: Record<string, string[]> = {}; const alias: Record<string, string> = {}; const sname: Record<string, string> = {};
     for (const s of srows || []) { sname[s.id] = s.data?.name || ""; const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id);
       for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
-    const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
+    addOldNameKeys(sites, srows || [], skey);
+    const exact = exactNameMap(srows || []);
+    const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; if (c && c.length === 1) return c[0]; return !c && exact[exq(c0)] ? exact[exq(c0)] : null; };
     const codeOfSite: Record<string, string> = {};
     // a job's own Fingercheck code (data.fcCode, same in both companies) wins over a code guessed from old time cards
     for (const s of srows || []) if (s.data?.fcCode) codeOfSite[s.id] = String(s.data.fcCode);
@@ -786,7 +972,9 @@ const handle = async (req: Request): Promise<Response> => {
     const sites: Record<string, string[]> = {}; const alias: Record<string, string> = {}; const sname: Record<string, string> = {};
     for (const s of srows || []) { sname[s.id] = s.data?.name || ""; const k = skey(s.data?.name || ""); if (k) (sites[k] ||= []).push(s.id);
       for (const al of (Array.isArray(s.data?.fcAlias) ? s.data.fcAlias : [])) alias[String(al)] = s.id; }
-    const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; return c && c.length === 1 ? c[0] : null; };
+    addOldNameKeys(sites, srows || [], skey);
+    const exact = exactNameMap(srows || []);
+    const siteOfDesc = (jd: string) => { const c0 = String(jd || "").replace(/['"\\<>`]/g, "").trim(); if (alias[c0]) return alias[c0]; const k = skey(c0); const c = k ? sites[k] : null; if (c && c.length === 1) return c[0]; return !c && exact[exq(c0)] ? exact[exq(c0)] : null; };
     const byIn: Record<string, any> = {}; const codeOfSite: Record<string, string> = {};
     for (const s of srows || []) if (s.data?.fcCode) codeOfSite[s.id] = String(s.data.fcCode);
     for (const c of cos) for (const x of rows[c]) { if (x.InPunchID) byIn[String(x.InPunchID)] = { ...x, _co: c };

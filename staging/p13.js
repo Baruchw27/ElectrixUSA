@@ -331,6 +331,7 @@ P13.info=()=>{const s=site();if(!s)return;const m=M();const ed=can(canEditFolder
    '<div class="j2body" style="gap:0">'+(isW(m)?'':'<div class="j2lb" style="margin-top:2px">'+E(T('Owner'))+'</div><div class="j2card" style="padding:0"><div class="j2kv"><span>'+E(T('Name'))+'</span><b>'+(s.client?E(s.client):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div><div class="j2kv"><span>'+E(T('Phone'))+'</span>'+ph+'</div></div>')
    +(isW(m)?'':'<div class="j2lb">'+E(T('Permit'))+'</div><div class="j2card" style="padding:0"><div class="j2kv"><span>'+E(T('Permit #'))+'</span><b>'+(s.permit?E(s.permit):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div></div>')
    +'<div class="j2lb">'+E(T('Job'))+'</div><div class="j2card" style="padding:0"><div class="j2kv"><span>'+E(T('Address'))+'</span><b>'+E(s.name)+'</b></div>'
+     +(()=>{let e=null;try{e=(ed||canSendFC())&&fcNameErrOf(s);}catch(x){}return e?'<div id="j2fcn" style="padding:10px 14px;border-top:1px solid var(--j2line);color:#c0392b;font-size:13.5px;font-weight:600;overflow-wrap:anywhere">⚠️ '+E(T('Fingercheck still has the old name'))+'<div style="font-weight:500;margin-top:2px">'+E(fcNameTr(e.msg))+'</div></div>':'';})()
      +'<div class="j2kv"><span>'+E(T('Door lock'))+'</span><b>'+(s.lock?E(s.lock):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div>'
      +(isW(m)?'':(()=>{const W=(D.orr||[]).filter(x=>x&&!x.deleted&&x.site===s.id&&x.wo);return '<div class="j2kv"><span>'+E(T('O&R project #'))+'</span><b>'+(W.length?W.map(x=>E(x.wo)+(W.length>1?' <span style="color:var(--j2mut);font-weight:500">· '+E(T(orrType(x)))+'</span>':'')).join('<br>'):'<span style="color:var(--j2mut)">'+E(T('Not set'))+'</span>')+'</b></div>';})())
      +'<div class="j2kv"><span>'+E(T(mgr.length>1?'Site managers':'Site manager'))+'</span><b>'+(mgr.length?mgr.map(id=>E(nm(id))+(can(canAssignMgr)?' <button class="j2plus" style="width:20px;height:20px;vertical-align:-4px" onclick="P13.rmMgr(\''+J(id)+'\')" aria-label="'+E(T('Remove'))+'">'+I('x','s')+'</button>':'')).join('<br>'):E(T('Not set'))+'')+'</b></div>'
@@ -429,7 +430,19 @@ P13.saveInfo=()=>{const s=site();if(!s)return;const v=id=>(($(id)||{}).value||''
   const renamed=nw!==null&&renameJob(s,nw);
   s.client=v('j2c');s.phone=v('j2p');s.permit=v('j2pm');{const lk=v('j2lk');if(lk)s.lock=lk;else delete s.lock;}
   (s.info||[]).forEach((x,i)=>{if($('j2x'+i))x.v=v('j2x'+i);});s.info=(s.info||[]).filter(x=>x&&x.k);try{save();}catch(e){}close('m-j2t');refresh();P13.info();
-  if(renamed){try{renderSites();}catch(e){}try{renderJobs();}catch(e){}}};
+  if(renamed){try{renderSites();}catch(e){}try{renderJobs();}catch(e){}fcJobName(s.id);}};
+/* Baruch 12/9: "every time I edit a job in the app, it should change in Fingercheck as well — don't create a new job, just rename
+   that one". Right after the rename is saved the server is asked to rename the job's Fingercheck job (same job, same code; it
+   never makes a new one). The server also does it by itself every hour, so a phone that is offline loses nothing. When it can't
+   (another Fingercheck job has that name, Fingercheck down, sending switched off) the server keeps the reason on the job
+   (fcNameErr): Job info and the Payroll page show it, Baruch + Payroll get a notice. */
+async function fcJobName(id){try{if(!window.EX_sb||!window.EX_saveNow||(D&&D.demo))return;
+  const sv=await window.EX_saveNow({keys:[['sites',id]]});if(!sv||!sv.ok)return;
+  const r=await window.EX_sb.functions.invoke('fingercheck',{body:{action:'jobnames',site:id,send:true}});
+  const it=r&&!r.error&&r.data&&Array.isArray(r.data.items)?r.data.items.find(x=>x&&x.site===id):null;if(!it)return;
+  const tr=x=>{try{return fcNameTr(x);}catch(e){return x;}};
+  if(it.problem)toast('⚠️ '+T('Fingercheck still has the old name')+' — '+tr(it.problem),'red');
+  else if(it.changes&&it.changes.length)toast('✓ '+T('Renamed in Fingercheck too'),'green');}catch(e){}}
 P13.addField=()=>{sheet('m-j2t',T('Add a field'),T('Job info'),'<div class="j2body" style="gap:0"><div class="j2lb" style="margin:6px 4px 6px">'+E(T('Field name'))+'</div><input id="j2fk" class="j2in"><div class="j2lb" style="margin:12px 4px 6px">'+E(T('Value'))+'</div><input id="j2fv" class="j2in"><button class="j2save" onclick="P13.saveField()">'+E(T('Save'))+'</button></div>');setTimeout(()=>{const x=$('j2fk');if(x)x.focus();},250);};
 P13.saveField=()=>{const s=site();const k=(($('j2fk')||{}).value||'').trim(),v=(($('j2fv')||{}).value||'').trim();if(!s||!k)return;(s.info=s.info||[]).push({k,v});try{save();}catch(e){}close('m-j2t');P13.info();};
 
