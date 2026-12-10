@@ -65,7 +65,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs309c1209';</script><script src="config.js?vs291c1207"></script>
+<script>window.EX_VER='vs310c1210';</script><script src="config.js?vs291c1207"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vs309c1209"></script><script src="geofence.js?vs309c1209"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -3123,7 +3123,7 @@ function openFence(id){fn.farOk=null;if(!canFenceEdit()){toast(t('Only the offic
     +(s.lat&&fnFarMi(s.lat,s.lng)>60?'<div class="note" style="margin-bottom:8px;background:#fdecea;color:#8b1a1a;font-weight:700">⚠ '+t('This fence is')+' '+Math.round(fnFarMi(s.lat,s.lng))+' '+t('miles from the office')+(s.geoLabel?' — '+esc(s.geoLabel):'')+'. '+t('Check the town — it may be the wrong address.')+'</div>':'');
   document.getElementById('fnOpenMaps').href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s.lat?(s.lat+','+s.lng):s.name);
   show('m-fence');setTimeout(fnDraw,30);if(!s.lat&&!r)fnLookup(true);}
-function fnSet(lat,lng){const s=D.sites.find(x=>x.id===fn.id);if(!s)return;if(fnFarMi(lat,lng)>60&&fn.farOk!==fn.id){fn.farOk=fn.id;toast('⚠ '+t('This spot is')+' '+Math.round(fnFarMi(lat,lng))+' '+t('miles from the office. Tap again only if that is right.'));return;}s.lat=+(+lat).toFixed(6);s.lng=+(+lng).toFixed(6);s.rad=+document.getElementById('fnRad').value||300;s.fenceOk=true;s.fenceOkBy=me().id;s.fenceAt=Date.now();delete s.trip;delete s.geoCheck;delete s.geoTried;
+function fnSet(lat,lng){const s=D.sites.find(x=>x.id===fn.id);if(!s)return;if(fnFarMi(lat,lng)>60&&fn.farOk!==fn.id){fn.farOk=fn.id;toast('⚠ '+t('This spot is')+' '+Math.round(fnFarMi(lat,lng))+' '+t('miles from the office. Tap again only if that is right.'));return;}s.lat=+(+lat).toFixed(6);s.lng=+(+lng).toFixed(6);s.rad=+document.getElementById('fnRad').value||300;s.fenceOk=true;s.fenceOkBy=me().id;s.fenceAt=Date.now();if(!(s.trip&&s.trip.setBy))delete s.trip;delete s.geoCheck;delete s.geoTried;
   const req=s.fenceReq;delete s.fenceReq;D.punches.filter(p=>p.site===s.id&&p.pending&&!p.lateEntry&&p.lat&&(window.EXFence?EXFence.inside(s,p.lat,p.lng,0,'app'):distFt(p.lat,p.lng,s.lat,s.lng)<=s.rad)).forEach(p=>{p.pending=false;p.approvedBy=me().id;pushTo([p.who],()=>('✅ '+t('Fence fixed — you are clocked in at')+' '+s.name+' '+t('from')+' '+fmtT(p.in)),'info',{tab:'punch'});});save();fn.lat=s.lat;fn.lng=s.lng;fnDraw();toast('✓ '+t('Fence set')+' · '+s.name.split(',')[0],'green');if(req)pushTo([req.who],()=>('✅ '+t('Fixed — you can punch in at')+' '+s.name),'info',{tab:'punch'});
   document.getElementById('fnOpenMaps').href='https://www.google.com/maps/search/?api=1&query='+s.lat+','+s.lng;try{roadTrip(s);}catch(e){}refreshAfterFence();}
 function fnSetHere(){fnSet(fn.lat,fn.lng);}
@@ -3504,10 +3504,11 @@ D.base=D.base||Object.assign({},OFFICE);
 // job locations, fences and drive times are kept by the server (and the office); a worker's phone works them out for itself only
 function canSiteGeo(){if(!window.EX_REAL)return true;const m=me();return !!m&&(m.role==='owner'||m.role==='office'||isBoss(m));}
 const _tripMemo={};
-async function roadTrip(s){if(!s||!s.lat)return null;if(s.trip&&s.trip.fromLat===D.base.lat)return s.trip;if(_tripMemo[s.id]&&_tripMemo[s.id].fromLat===D.base.lat)return _tripMemo[s.id];
+async function roadTrip(s){if(!s||!s.lat)return null;if(s.trip&&s.trip.setBy)return s.trip;   // Baruch 12/10: a drive time set by hand (setBy) is never worked out again or saved over
+  if(s.trip&&s.trip.fromLat===D.base.lat)return s.trip;if(_tripMemo[s.id]&&_tripMemo[s.id].fromLat===D.base.lat)return _tripMemo[s.id];
   let trip=null;try{const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+D.base.lng+','+D.base.lat+';'+s.lng+','+s.lat+'?overview=false');const j=await r.json();if(j&&j.routes&&j.routes[0])trip={mi:j.routes[0].distance/1609.34,min:j.routes[0].duration/60,road:true};}catch(e){}
   if(!trip)trip={mi:distMi(D.base.lat,D.base.lng,s.lat,s.lng)*1.25,min:distMi(D.base.lat,D.base.lng,s.lat,s.lng)*1.25/0.55,road:false};
-  trip.fromLat=D.base.lat;if(canSiteGeo()){s.trip=trip;try{save();}catch(e){}}else _tripMemo[s.id]=trip;return trip;}
+  trip.fromLat=D.base.lat;if(s.trip&&s.trip.setBy)return s.trip;if(canSiteGeo()){s.trip=trip;try{save();}catch(e){}}else _tripMemo[s.id]=trip;return trip;}
 function gmapsDir(s){return 'https://www.google.com/maps/dir/?api=1&destination='+(s&&s.lat?s.lat+','+s.lng:encodeURIComponent((s&&s.name)||''))+'&travelmode=driving';}
 const travelMiMin=()=>D.travelMi!=null&&D.travelMi!==''?+D.travelMi:15;   // Baruch 11/8: travel only past 15 road miles from the office
 const isLocalTrip=(s)=>!(s&&s.trip&&+s.trip.mi>travelMiMin());

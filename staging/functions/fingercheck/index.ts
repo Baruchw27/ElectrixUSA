@@ -413,6 +413,11 @@ const handle = async (req: Request): Promise<Response> => {
       let pays2: any[] = pays;
       if (a.auto) {
         const same = (o: any, p: any) => o && ["who", "site", "in", "out", "fcOpen", "fcHours", "fcJob", "fcJobCode", "fcOutId", "fcEdited"].every((f) => JSON.stringify(o[f] ?? null) === JSON.stringify(p[f] ?? null)) && JSON.stringify(o.fcSync ?? null) === JSON.stringify(p.fcSync ?? null);
+        // Baruch 12/10: men on the app clock (emps.data.appClock) — the automatic import never adds or changes their punches;
+        // for them Fingercheck is only read for the hours check (the app clock is their time card)
+        const appClk = new Set((all || []).filter((e: any) => e.data?.appClock === true).map((e: any) => e.id));
+        const offClk = punches.filter((p) => !appClk.has(p.who)); (summary as any).appClockSkipped = punches.length - offClk.length;
+        punches.length = 0; punches.push(...offClk);
         const changed = punches.filter((p) => !same(keep[p.id], p)); (summary as any).unchanged = punches.length - changed.length;
         punches.length = 0; punches.push(...changed);
         const pids = pays.map((c: any) => c.id), old: Record<string, string> = {};
