@@ -148,18 +148,44 @@ if(typeof window.nGo==='function'){window.nGo=async function(id){const x=(D.inbo
     const ok=await goLink(l||{},x.msg);if(!ok)toast(tt('Nothing to open for this one'));};try{nGo=window.nGo;}catch(e){}}
 // phone notifications: the service worker hands over the message id + where it points; works even before the message has synced
 let wantOpen=null;
+// Baruch 12/9 ("I tap the notification, the app opens, and the bell is still red"): a message opened from its phone
+// notification is READ. Its id is written down on the phone at the tap and stays until the message is here and marked —
+// however late it arrives (no signal, app closed), and again if a copy from the server shows it unread. The mark goes to
+// the server through EX_patch, which also works before the app's sync has started (on a cold start the old save() was
+// dropped there: the bell went red again a moment later and the other devices never heard about it).
+const PRK='ex_pushread';let PR={};try{const o=JSON.parse(localStorage.getItem(PRK)||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))PR=o;}catch(e){}
+const prKeep=()=>{try{localStorage.setItem(PRK,JSON.stringify(PR));}catch(e){}};
+function applyRead(){const ks=Object.keys(PR);if(!ks.length)return 0;if(window.EX_copyWait||typeof D==='undefined'||!D||!Array.isArray(D.inbox))return 0;const m=M();if(!m)return 0;
+  const now=Date.now();let n=0,ch=false;
+  ks.forEach(id=>{const p=PR[id];if(!p||now-(p.t||0)>3*864e5||(p.n||0)>=6){delete PR[id];ch=true;return;}   // kept 3 days; at most 6 tries (a mark the server refuses must not go round forever)
+    const x=D.inbox.find(q=>q&&q.id===id);if(!x||x.read||x.to!==m.id)return;
+    let ok=false;try{ok=!!(window.EX_REAL&&typeof window.EX_patch==='function'&&EX_patch('inbox',id,{read:true}));}catch(e){}
+    if(!ok)x.read=true;p.n=(p.n||0)+1;ch=true;n++;});
+  if(ch)prKeep();
+  if(n){try{save();}catch(e){}const o=$('m-inbox');if(o&&!o.classList.contains('hid'))setTimeout(()=>{try{if(!o.classList.contains('hid'))openInbox();}catch(e){}},0);}
+  return n;}
+function pushRead(ids){const now=Date.now();let ch=false;(Array.isArray(ids)?ids:[]).forEach(id=>{id=String(id||'');if(!id)return;PR[id]={t:now,n:0};ch=true;});if(ch)prKeep();try{renderBell();}catch(e){try{applyRead();}catch(x){}}}
+P15.pushRead=pushRead;
+// every time the bell is counted (after anything arrives from the server, and every 3 seconds) the waiting marks are applied first
+if(typeof window.renderBell==='function'&&!window.renderBell.__p15){const rb=window.renderBell;const w=function(){try{applyRead();}catch(e){}return rb.apply(this,arguments);};w.__p15=1;window.renderBell=w;try{renderBell=w;}catch(e){}}
 function tryOpen(){if(!wantOpen)return;if(!M()||typeof D==='undefined'||!D.inbox){setTimeout(tryOpen,500);return;}
   const w=wantOpen;const x=w.id&&(D.inbox||[]).find(n=>n.id===w.id);
   if(x){wantOpen=null;window.nGo(w.id);return;}
-  if(w.link&&Object.keys(w.link).length){wantOpen=null;goLink(w.link,w.msg||'');if(w.id){let k=0;const mark=()=>{const y=(D.inbox||[]).find(n=>n.id===w.id);if(y){y.read=true;try{save();renderBell();}catch(e){}}else if(k++<20)setTimeout(mark,1500);};mark();}return;}
+  if(w.link&&Object.keys(w.link).length){wantOpen=null;goLink(w.link,w.msg||'');return;}   // (read: pushRead, above)
   if(!w.tries)w.tries=0;if(w.tries++<40){if(w.tries===4)catchUp();setTimeout(tryOpen,750);}else wantOpen=null;}
-P15.openPush=(id,link,msg)=>{wantOpen={id:id||'',link:link||null,msg:msg||''};hideAll();tryOpen();};
+// ids: every message of the tapped card (a stacked card "Electrix · 5 new" carries several). The same tap can reach the app
+// more than one way (message + address + the note the service worker leaves): it is marked every time, opened once.
+let lastOpen=null;
+P15.openPush=(id,link,msg,ids)=>{id=id||'';pushRead((Array.isArray(ids)?ids:[]).concat(id?[id]:[]));
+  const has=!!(link&&typeof link==='object'&&Object.keys(link).length),now=Date.now();
+  if(lastOpen&&lastOpen.id===id&&now-lastOpen.at<8000&&(!has||lastOpen.has))return;lastOpen={id,at:now,has};
+  wantOpen={id,link:link||null,msg:msg||''};hideAll();tryOpen();};
 window.openFromPush=function(id){P15.openPush(id,null,'');return true;};try{openFromPush=window.openFromPush;}catch(e){}
-try{if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='ex-open2'){P15.openPush(d.id,d.link,d.msg);}});}catch(e){}
-try{const q=new URLSearchParams(location.search);const n=q.get('n'),l=q.get('l');if((n||l)&&!q.get('act')){let link=null;try{link=l?JSON.parse(l):null;}catch(e){}try{history.replaceState(null,'',location.pathname);}catch(e){}setTimeout(()=>P15.openPush(n,link,''),300);}}catch(e){}
+try{if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{const d=e.data||{};if(d.type==='ex-open2'){P15.openPush(d.id,d.link,d.msg,d.ids);}});}catch(e){}
+try{const q=new URLSearchParams(location.search);const n=q.get('n'),l=q.get('l'),ns=q.get('ns');if((n||l)&&!q.get('act')){let link=null;try{link=l?JSON.parse(l):null;}catch(e){}try{history.replaceState(null,'',location.pathname);}catch(e){}const ids=ns?ns.split(',').filter(Boolean):[];pushRead(ids.concat(n?[n]:[]));setTimeout(()=>P15.openPush(n,link,'',ids),300);}}catch(e){}
 // an iPhone can open the app without the address: the service worker also leaves the tapped notification here
 async function pendingOpen(){try{if(!('caches' in window))return;const c=await caches.open(/\/staging\//.test(location.pathname)?'electrix-staging-open':'electrix-open');const r=await c.match('./__open');if(!r)return;await c.delete('./__open');const d=await r.json();
-  if(d&&Date.now()-(d.ts||0)<180000)P15.openPush(d.id,d.link,d.msg);}catch(e){}}
+  if(d&&Date.now()-(d.ts||0)<180000)P15.openPush(d.id,d.link,d.msg,d.ids);else if(d)pushRead((Array.isArray(d.ids)?d.ids:[]).concat(d.id?[d.id]:[]));}catch(e){}}   // an old tap is not opened any more, but it was seen: still read
 pendingOpen();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pendingOpen();});
 
 /* ───────── 4. notifications on every phone ───────── */
