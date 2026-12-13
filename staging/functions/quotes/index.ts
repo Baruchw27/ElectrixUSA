@@ -73,18 +73,19 @@ Deno.serve(async (req) => {
   const papers = (Array.isArray(o?.papers) ? o.papers : []).map((p: any) => { const used = new Set<string>(); const f = files[(Number(p?.n) || 0) - 1];
     return { n: Number(p?.n) || 0, file: f?.id ?? null, u: f?.u ?? null, fname: f?.name ?? null, kind: ["quote", "invoice", "order", "other"].includes(p?.kind) ? p.kind : "other", supplier: String(p?.supplier ?? "").slice(0, 60), number: String(p?.number ?? "").slice(0, 40), date: /^\d{4}-\d{2}-\d{2}$/.test(p?.date ?? "") ? p.date : "", total: num(p?.total), fee: num(p?.fee) ?? 0, tax: num(p?.tax) ?? 0,
       lines: (Array.isArray(p?.lines) ? p.lines : []).slice(0, 200).map((l: any) => { let k = typeof l?.k === "string" && ids.has(l.k) && !used.has(l.k) ? l.k : null; if (k) used.add(k); return { k, name: String(l?.name ?? "").slice(0, 120), qty: num(l?.qty), unit: num(l?.unit), total: num(l?.total), stock: l?.stock !== false }; }) }; }).filter((p: any) => p.file);
-  let saved = 0;
+  let saved = 0; let out: any[] = [];
   if (rid && b?.write === true) {
     const { data: sups } = await adm.from("records").select("id,data").eq("coll", "psup").eq("deleted", false);
     const nrm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/\b(inc|llc|corp|co|electric|electrical|supply|supplies|the)\b/g, "").trim();
     const now = Date.now(), rows: any[] = [];
-    for (const p of papers) { if (p.kind === "other" || !p.lines.some((l: any) => l.unit > 0)) continue;
+    for (const p of papers) { const idp = "pqf_" + String(p.file).replace(/[^A-Za-z0-9_]/g, "");
+      if (p.kind === "other" || !p.lines.some((l: any) => l.unit > 0)) { rows.push({ coll: "pq", id: idp, data: { id: idp, req: rid, site, sup: "", kind: "other", lines: {}, file: p.u, fileId: p.file, fname: p.fname, via: "paper", ai: 1, ts: now, by: who }, updated_by: "ai-quotes" }); continue; }
       const pn = nrm(p.supplier); let sup = (sups ?? []).find((s: any) => { const a = nrm(String(s.data?.name ?? "")); return !!a && !!pn && (a === pn || a.includes(pn) || pn.includes(a) || a.split(" ")[0] === pn.split(" ")[0]); })?.id;
       if (!sup && p.supplier) { sup = "psa" + now.toString(36) + rows.length; rows.push({ coll: "psup", id: sup, data: { id: sup, name: p.supplier, via: "email", email: "", phone: "", rep: "", acct: "", cut: "", sameDay: "", note: "Added from a paper", ts: now }, updated_by: "ai-quotes" }); (sups ?? []).push({ id: sup, data: { name: p.supplier } }); }
-      if (!sup) continue; const ls: any = {}; for (const l of p.lines) if (l.k && l.unit > 0) ls[l.k] = { p: l.unit, ns: !l.stock };
+      if (!sup) continue; const ls: any = {}; for (const l of p.lines) if (l.k && l.unit > 0) ls[l.k] = { p: l.unit, t: l.total ?? null, q: l.qty ?? null, n: l.name, ns: !l.stock };
       const id = "pqf_" + String(p.file).replace(/[^A-Za-z0-9_]/g, "");
-      rows.push({ coll: "pq", id, data: { id, req: rid, site, sup, kind: p.kind, lines: ls, items: lines.map((l) => ({ k: l.k, t: l.t, q: Number(l.q) || 1, u: l.u })), extra: p.lines.filter((l: any) => !l.k && l.unit > 0).map((l: any) => ({ t: l.name, q: l.qty, p: l.unit })), fee: p.fee, tax: p.tax, total: p.total, number: p.number, date: p.date, file: p.u, fileId: p.file, fname: p.fname, via: "paper", ai: 1, today: false, note: "", ts: now, by: who }, updated_by: "ai-quotes" }); saved++; }
-    if (rows.length) { const { error } = await adm.from("records").upsert(rows.map((x) => ({ ...x, deleted: false, updated_at: new Date().toISOString() })), { onConflict: "coll,id" }); if (error) return json({ error: "could not save: " + error.message, papers }, 500); }
+      rows.push({ coll: "pq", id, data: { id, req: rid, site, sup, kind: p.kind, lines: ls, items: lines.map((l) => ({ k: l.k, t: l.t, q: Number(l.q) || 1, u: l.u })), extra: p.lines.filter((l: any) => !l.k && l.unit > 0).map((l: any) => ({ t: l.name, q: l.qty, p: l.unit, tot: l.total })), fee: p.fee, tax: p.tax, total: p.total, number: p.number, date: p.date, file: p.u, fileId: p.file, fname: p.fname, via: "paper", ai: 1, today: false, note: "", ts: now, by: who }, updated_by: "ai-quotes" }); saved++; }
+    if (rows.length) { const { error } = await adm.from("records").upsert(rows.map((x) => ({ ...x, deleted: false, updated_at: new Date().toISOString() })), { onConflict: "coll,id" }); if (error) return json({ error: "could not save: " + error.message, papers }, 500); } out = rows.map((x) => ({ coll: x.coll, id: x.id, data: x.data }));
   }
-  return json({ papers, got, saved, ms: Date.now() - t0, usage: { in: j.usage?.input_tokens ?? null, out: j.usage?.output_tokens ?? null } });
+  return json({ papers, rows: out, got, saved, ms: Date.now() - t0, usage: { in: j.usage?.input_tokens ?? null, out: j.usage?.output_tokens ?? null } });
 });
