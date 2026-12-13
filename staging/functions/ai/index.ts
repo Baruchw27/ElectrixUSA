@@ -102,6 +102,9 @@ Deno.serve(async (req) => {
   const { data: allowed, error: capErr } = await sb.rpc("ai_take", { p_kind: kind });
   if (capErr || allowed !== true) return json({ error: "daily AI limit reached — try again tomorrow" }, 429);
   const content: unknown[] = imgs.map((im: any) => ({ type: "image", source: { type: "base64", media_type: im.type, data: im.data } }));
+  // purchasing (p31): one PDF quote / invoice, read as a document (at most ~4.5 MB)
+  const docs = Array.isArray(body?.docs) ? body.docs.slice(0, 1).filter((d: any) => d?.type === "application/pdf" && typeof d?.data === "string" && d.data.length < 6_500_000) : [];
+  for (const d of docs) content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: d.data } });
   const last = messages[messages.length - 1]; content.push({ type: "text", text: kind === "label" ? String(last.content ?? "").slice(0, 4000) : last.content });
   const model = kind === "quick" ? "claude-haiku-5-5" : "claude-sonnet-5-5";
   const t0 = Date.now();
