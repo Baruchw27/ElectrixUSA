@@ -22,7 +22,7 @@ const ago=ts=>{const d=Math.floor((Date.now()-ts)/864e5);return d<=0?'today':d==
 const A=k=>{if(!Array.isArray(D[k]))D[k]=[];return D[k];};
 const SUP=id=>A('psup').find(s=>s.id===id)||{id,name:'?',via:'phone'};
 const siteName=id=>{const s=(D.sites||[]).find(x=>x&&x.id===id);return s?String(s.name||'').split(',')[0]:'';};
-const who=id=>{try{return String(nameOf(id)||'').split(' ')[0];}catch(e){return id||'';}};
+const who=id=>{let n='';try{n=String(nameOf(id)||'');}catch(e){}if(!n){const e=(D.emps||[]).find(x=>x&&x.id===id);n=e?String(e.name||''):'';}return n.split(' ')[0]||'';};
 const sv=()=>{try{save();}catch(e){console.warn('p31 save',e);}};
 const say=(m,c)=>{try{toast(m,c);}catch(e){}};
 const VIA={email:'Email',wa:'WhatsApp',phone:'Phone',web:'Website'};
