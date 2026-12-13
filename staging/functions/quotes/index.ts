@@ -48,11 +48,15 @@ Deno.serve(async (req) => {
   const got: any[] = []; let bytes = 0;
   for (let i = 0; i < files.length; i++) {
     try {
-      const r = await fetch(files[i].u); if (!r.ok) { got.push({ n: i + 1, err: "could not open" }); continue; }
-      const buf = new Uint8Array(await r.arrayBuffer()); bytes += buf.length;
+      // the files bucket is not open to the public: read with the server's own key (bucket/path are taken from the saved address)
+      const mm = files[i].u.match(/\/storage\/v1\/object\/public\/([^/]+)\/(.+)$/); let buf: Uint8Array | null = null, ct = "";
+      if (mm) { const { data: blob } = await adm.storage.from(mm[1]).download(decodeURIComponent(mm[2].split("?")[0])); if (blob) { buf = new Uint8Array(await blob.arrayBuffer()); ct = blob.type || ""; } }
+      if (!buf) { const r = await fetch(files[i].u); if (r.ok) { buf = new Uint8Array(await r.arrayBuffer()); ct = r.headers.get("content-type") || ""; } }
+      if (!buf) { got.push({ n: i + 1, err: "could not open" }); continue; }
+      bytes += buf.length;
       if (buf.length > 4_500_000 || bytes > 12_000_000) { got.push({ n: i + 1, err: "too big" }); continue; }
       let s = ""; for (let j = 0; j < buf.length; j += 0x8000) s += String.fromCharCode(...buf.subarray(j, j + 0x8000)); const data = btoa(s);
-      const ct = (r.headers.get("content-type") || "").split(";")[0]; const pdf = ct === "application/pdf" || /\.pdf$/i.test(files[i].u);
+      ct = ct.split(";")[0]; const pdf = ct === "application/pdf" || /\.pdf$/i.test(files[i].u);
       content.push({ type: "text", text: `Paper ${i + 1} (file name: ${String(files[i].name ?? "").slice(0, 80)}):` });
       content.push(pdf ? { type: "document", source: { type: "base64", media_type: "application/pdf", data } } : { type: "image", source: { type: "base64", media_type: /^image\/(jpeg|png|webp|gif)$/.test(ct) ? ct : "image/jpeg", data } });
       got.push({ n: i + 1 });
