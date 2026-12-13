@@ -29,7 +29,7 @@ const say=(m,c)=>{try{toast(m,c);}catch(e){}};
 const VIA={email:'Email',wa:'WhatsApp',phone:'Phone',web:'Website'};
 const ST={new:'Not sent yet',ordered:'Ordered',confirmed:'Confirmed',way:'On the way',delivered:'Delivered'};
 const RUSH=m=>/^(now|today|asap)$/i.test(String(m.when||''))||/today|asap|uber|now/i.test(String(m.note||''));
-let V={tab:'today'},Q='';
+let V={tab:'orders'},SQ='';
 
 /* ───── data ───── */
 function seed(){const s=A('psup');A('pq');A('po');if(s.length||window.EX_REAL)return;   // on the real server the first suppliers are put in once by sql/purchasing_1213.sql, so two phones never both create them
@@ -41,7 +41,9 @@ function lines(m){const out=[];Object.keys(m||{}).forEach(k=>{const l=m[k];if(k.
   return out.sort((a,b)=>a.ord-b.ord);}
 const key=l=>l.sid||norm(l.t);
 const reqs=()=>(D.mats||[]).filter(m=>m&&m.id&&!m.deleted).sort((a,b)=>(b.ts||0)-(a.ts||0));
-const quotesOf=rid=>{const by={};A('pq').filter(q=>q.req===rid).sort((a,b)=>a.ts-b.ts).forEach(q=>by[q.sup]=q);return Object.values(by);};
+const quotesOf=rid=>{const by={};A('pq').filter(q=>q.req===rid&&q.sup&&(!q.kind||q.kind==='quote')).sort((a,b)=>a.ts-b.ts).forEach(q=>by[q.sup]=q);return Object.values(by);};
+const papersOf=rid=>A('pq').filter(q=>q.req===rid&&q.fileId);
+const Q=l=>l.tot>0&&l.p>0?l.tot/l.p:l.q;   // a paper may price per foot while the request says "1": the paper's own line total decides
 const ordersOf=rid=>A('po').filter(o=>o.req===rid);
 /* price book: every price ever seen, newest first — from invoices (billed), orders (agreed) and quotes */
 function book(){const b={};const put=(k,name,e)=>{if(!k||!(e.p>0))return;(b[k]=b[k]||{k,name,e:[]}).e.push(e);};
@@ -52,14 +54,17 @@ function book(){const b={};const put=(k,name,e)=>{if(!k||!(e.p>0))return;(b[k]=b
 const lastPaid=(B,k)=>{const x=B[k];if(!x)return null;return x.e.find(e=>e.src!=='Quote')||x.e[0];};
 /* the comparison for one request */
 function compare(m){const L=lines(m),qs=quotesOf(m.id),rush=RUSH(m);
-  const cell=(q,l)=>{const c=(q.lines||{})[l.k];return c&&c.p>0?{p:c.p,tot:c.p*l.q,ns:!!c.ns}:null;};
+  const cell=(q,l)=>{const c=(q.lines||{})[l.k];return c&&c.p>0?{p:c.p,tot:c.t>0?c.t:c.p*l.q,ns:!!c.ns,n:c.n||''}:null;};
   const best={};L.forEach(l=>{let b=null;qs.forEach(q=>{const c=cell(q,l);if(c&&!c.ns&&(!b||c.tot<b.tot))b={sup:q.sup,tot:c.tot,p:c.p};});best[l.k]=b;});
-  const single=qs.map(q=>{let tot=num(q.fee),n=0,ns=0;L.forEach(l=>{const c=cell(q,l);if(c){tot+=c.tot;n++;if(c.ns)ns++;}});return {sup:q.sup,tot,n,all:n===L.length,ns,today:!!q.today,fee:num(q.fee)};});
+  const single=qs.map(q=>{let tot=num(q.fee),n=0,ns=0;L.forEach(l=>{const c=cell(q,l);if(c){tot+=c.tot;n++;if(c.ns)ns++;}});const sub=q.total>0?q.total-num(q.tax):0;return {sup:q.sup,tot:sub>0?sub:tot,n,all:n===L.length,ns,today:!!q.today,fee:num(q.fee),no:q.number||'',extra:(q.extra||[]).length};});
+  /* 'fill': one supplier for everything he quoted, the lines he left out from whoever is cheapest for them */
+  const fills=qs.map(q=>{const s=single.find(x=>x.sup===q.sup);const add=[];let ok=true,tot=s.tot;L.forEach(l=>{const c=cell(q,l);if(c&&!c.ns)return;let b=null;qs.forEach(o=>{if(o.sup===q.sup)return;const x=cell(o,l);if(x&&!x.ns&&(!b||x.tot<b.tot))b={k:l.k,t:l.t,sup:o.sup,tot:x.tot};});if(b){add.push(b);tot+=b.tot;}else ok=false;});return {sup:q.sup,add,tot,ok:ok&&add.length>0};}).filter(f=>f.ok).sort((a,b)=>a.tot-b.tot);
   const used={};let split=0,cov=0;L.forEach(l=>{if(best[l.k]){split+=best[l.k].tot;cov++;used[best[l.k].sup]=1;}});Object.keys(used).forEach(s=>{const q=qs.find(x=>x.sup===s);split+=num(q&&q.fee);});
   const full=single.filter(s=>s.all&&!s.ns&&(!rush||s.today||!single.some(x=>x.all&&!x.ns&&x.today))).sort((a,b)=>a.tot-b.tot)[0]||null;
   const nsup=Object.keys(used).length;const save=full?full.tot-split:0;
   const pick=full&&(nsup<2||save<Math.max(15,full.tot*0.03))?'single':(cov===L.length?'split':null);
-  return {L,qs,cell,best,single,split,cov,nsup,full,save,pick,rush};}
+  const fill=fills[0]||null;const way=full&&(!fill||full.tot<=fill.tot)?{kind:'single',sup:full.sup,tot:full.tot}:fill?{kind:'fill',sup:fill.sup,tot:fill.tot,add:fill.add}:null;
+  return {L,qs,cell,best,single,split,cov,nsup,full,save,pick,rush,fill,way};}
 
 /* ───── shell ───── */
 const CSS=`#p31{position:fixed;inset:0;color:var(--p31ink,#1c1c1e);font-family:inherit;z-index:99990;background:var(--g0,#f2f2f7);overflow:auto;-webkit-overflow-scrolling:touch;font-size:14px;line-height:1.35}
@@ -87,29 +92,29 @@ const CSS=`#p31{position:fixed;inset:0;color:var(--p31ink,#1c1c1e);font-family:i
 #p31 td input.i{min-width:84px;text-align:right}#p31 label.f{display:block;font-size:12px;color:var(--g4,#6e6e73);margin-bottom:10px}
 #p31 .note{border-radius:8px;padding:10px 12px;font-size:13px;font-weight:600;margin-top:10px;background:var(--g1,#f2f2f7)}#p31 .note.a{background:var(--amber-bg,#fff4e0);color:var(--amber,#7a4a00)}
 #p31 .msg{border:1px solid var(--g2,#e5e5ea);border-radius:8px;padding:12px;font-size:13px;white-space:pre-wrap}#p31 .bk{border:0;background:none;font:inherit;color:var(--g4,#6e6e73);padding:0;min-height:44px;text-align:left}`;
-const TABS=[['today','Today'],['reqs','Requests'],['orders','Orders'],['inv','Invoices'],['prices','Prices'],['sups','Suppliers'],['jobs','Jobs']];
+const TABS=[['back','Requests'],['orders','Orders'],['inv','Invoices'],['prices','Prices'],['sups','Suppliers'],['jobs','Jobs']];
 const ch=(t,c)=>'<span class="ch '+(c||'')+'">'+esc(t)+'</span>';
 const row=(a,s,r,rs,on)=>'<div class="r"'+(on?' onclick="'+on+'"':'')+'><div><b>'+a+'</b>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'+(r||rs?'<div class="rt">'+(r||'')+(rs?'<div class="s">'+rs+'</div>':'')+'</div>':'')+'</div>';
 const none=t=>'<div class="s" style="padding:6px 0">'+esc(t)+'</div>';
 const go=(tab,extra)=>"P31.go('"+tab+"'"+(extra?","+extra:'')+")";
-function open(){if(!OK())return;seed();let host=document.getElementById('p31h');if(!host){host=document.createElement('div');host.id='p31h';document.body.appendChild(host);}
+function open(tab){if(!OK())return;seed();let host=document.getElementById('p31h');if(!host){host=document.createElement('div');host.id='p31h';document.body.appendChild(host);}
   SR=host.shadowRoot||host.attachShadow({mode:'open'});
-  SR.innerHTML='<style>'+CSS+'</style><div id="p31"><div class="top"><div class="w"><div class="hd"><b><i>Electrix</i> Purchasing</b><button class="x" onclick="P31.close()">Close</button></div><nav id="p31n"></nav></div></div><div class="w"><input class="sr" id="p31q" placeholder="Search: item, job, supplier, order" oninput="P31.q(this.value)"><main id="p31b"></main></div></div>';
+  SR.innerHTML='<style>'+CSS+'</style><div id="p31"><div class="top"><div class="w"><div class="hd"><b><i>Electrix</i> Material</b><button class="x" onclick="P31.close()">Close</button></div><nav id="p31n"></nav></div></div><div class="w"><input class="sr" id="p31q" placeholder="Search: item, job, supplier, order" oninput="P31.q(this.value)"><main id="p31b"></main></div></div>';
   try{SR.getElementById('p31').style.color=getComputedStyle(document.body).color;}catch(e){}
-  V={tab:'today'};Q='';R();}
+  V={tab:typeof tab==='string'&&tab?tab:'orders'};SQ='';R();}
 function close(){const h=document.getElementById('p31h');if(h)h.remove();SR=null;}
 function R(){const n=$('p31n');if(!n)return;const top=V.tab==='req'||V.tab==='quote'?'reqs':V.tab==='order'||V.tab==='send'?'orders':V.tab==='invoice'?'inv':V.tab==='item'?'prices':V.tab==='sup'?'sups':V.tab==='job'?'jobs':V.tab;
   n.innerHTML=TABS.map(t=>'<button class="'+(t[0]===top?'on':'')+'" onclick="'+go(t[0])+'">'+t[1]+'</button>').join('');
-  let h='';try{h=Q?vSearch():({today:vToday,reqs:vReqs,req:vReq,quote:vQuote,orders:vOrders,order:vOrder,send:vSend,inv:vInv,invoice:vInvoice,prices:vPrices,item:vItem,sups:vSups,sup:vSup,jobs:vJobs,job:vJob}[V.tab]||vToday)();}catch(e){console.warn('p31',e);h='<div class="c">Something went wrong on this screen. '+esc(e.message||e)+'</div>';}
+  let h='';try{h=SQ?vSearch():({today:vToday,reqs:vReqs,req:vReq,quote:vQuote,orders:vOrders,order:vOrder,send:vSend,inv:vInv,invoice:vInvoice,prices:vPrices,item:vItem,sups:vSups,sup:vSup,jobs:vJobs,job:vJob}[V.tab]||vToday)();}catch(e){console.warn('p31',e);h='<div class="c">Something went wrong on this screen. '+esc(e.message||e)+'</div>';}
   $('p31b').innerHTML=h;}
-function nav(tab,a,b){V={tab,a,b};Q='';const q=$('p31q');if(q)q.value='';R();const el=$('p31');if(el)el.scrollTop=0;}
+function nav(tab,a,b){if(tab==='back'||tab==='reqs'||tab==='today'){close();try{renderMat();}catch(e){}return;}if(!SR)open(tab);V={tab,a,b};SQ='';const q=$('p31q');if(q)q.value='';R();const el=$('p31');if(el)el.scrollTop=0;}
 
 /* ───── screens ───── */
 const reqState=m=>{const os=ordersOf(m.id),qs=quotesOf(m.id);if(os.length)return os.every(o=>o.st==='delivered')?['Delivered','g']:os.some(o=>o.st==='new')?['Order not sent','d']:['Ordered','g'];
   if(m.status==='delivered')return ['Delivered','g'];if(m.status==='ordered')return ['Ordered',''];return qs.length?[qs.length+' quote'+(qs.length>1?'s':''),'a']:['Not ordered','d'];};
 const reqRow=m=>{const s=reqState(m),L=lines(m);return row(esc(siteName(m.site)||m.addr||'No job')+' · '+L.length+' line'+(L.length===1?'':'s'),esc(who(m.from))+' · '+day(m.ts)+' '+tm(m.ts)+(m.when?' · '+esc(m.when):'')+(m.note?' · "'+esc(String(m.note).slice(0,60))+'"':''),ch(s[0],s[1]),'',go('req',"'"+m.id+"'"));};
 const openReqs=()=>reqs().filter(m=>m.status!=='delivered'&&!ordersOf(m.id).some(o=>o.st!=='new'));
-function invDiff(o){if(!o.inv)return null;let ord=num(o.fee),bil=num(o.inv.fee);(o.lines||[]).forEach(l=>{ord+=l.p*l.q;bil+=(o.inv.lines&&o.inv.lines[l.k]>0?o.inv.lines[l.k]:l.p)*l.q;});if(o.inv.total>0)bil=o.inv.total;return {ord,bil,over:bil-ord};}
+function invDiff(o){if(!o.inv)return null;let ord=num(o.fee),bil=num(o.inv.fee);(o.lines||[]).forEach(l=>{ord+=l.p*Q(l);bil+=(o.inv.lines&&o.inv.lines[l.k]>0?o.inv.lines[l.k]:l.p)*Q(l);});if(o.inv.total>0)bil=o.inv.total;return {ord,bil,over:bil-ord};}
 function vToday(){const op=openReqs(),rush=op.filter(RUSH),cmp=op.filter(m=>quotesOf(m.id).length>=2),way=A('po').filter(o=>o.st!=='delivered'&&o.st!=='new'),bad=A('po').filter(o=>{const d=invDiff(o);return d&&d.over>0.005&&!o.inv.ok;});
   return '<div class="k"><div><span>Needed today, not ordered</span><b>'+rush.length+'</b></div><div><span>Quotes to compare</span><b>'+cmp.length+'</b></div><div><span>Ordered, not delivered</span><b>'+way.length+'</b></div><div><span>Invoices over the order</span><b>'+bad.length+'</b></div></div>'
    +'<div class="cols"><div class="st"><div class="c"><h2>Needed today <small>newest first</small></h2>'+(rush.map(reqRow).join('')||none('Nothing waiting.'))+'</div>'
@@ -120,7 +125,7 @@ function vReqs(){const all=reqs(),op=all.filter(m=>m.status!=='delivered'),done=
   return '<div class="c"><h2>Open requests <small>'+op.length+'</small></h2>'+(op.map(reqRow).join('')||none('No open requests.'))+'</div><div class="c"><h2>Delivered <small>last 15</small></h2>'+(done.map(reqRow).join('')||none('None yet.'))+'</div>';}
 function dup(m,l){const k=key(l),since=Date.now()-30*864e5;const o=A('po').find(o=>o.req!==m.id&&o.site&&o.site===m.site&&o.ts>since&&(o.lines||[]).some(x=>x.key===k));return o||null;}
 function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This request is gone.');const C=compare(m),B=book(),os=ordersOf(m.id);
-  let h='<button class="bk" onclick="'+go('reqs')+'">‹ Requests</button><div class="c"><h2>'+esc(siteName(m.site)||m.addr||'No job')+' <small>'+esc(who(m.from))+' · '+day(m.ts)+' '+tm(m.ts)+(m.when?' · '+esc(m.when):'')+'</small></h2>'+(m.note?'<div class="s">"'+esc(m.note)+'"</div>':'');
+  let h='<button class="bk" onclick="P31.close();openList(\'mats\',\''+m.id+'\')">‹ The request</button><div class="c"><h2>'+esc(siteName(m.site)||m.addr||'No job')+' <small>'+esc(who(m.from))+' · '+day(m.ts)+' '+tm(m.ts)+(m.when?' · '+esc(m.when):'')+'</small></h2>'+(m.note?'<div class="s">"'+esc(m.note)+'"</div>':'');
   h+='<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Last paid</th><th>Where</th></tr></thead><tbody>'+C.L.map(l=>{const p=lastPaid(B,key(l)),d=dup(m,l);return '<tr><th>'+esc(l.t)+(d?'<div class="s">'+ch('Bought for this job '+day(d.ts),'a')+'</div>':'')+'</th><td class="n">'+l.q+' '+esc(l.u)+'</td><td class="n">'+(p?$m(p.p):'—')+'</td><td>'+(p?esc(SUP(p.sup).name)+' · '+day(p.ts):'no price yet')+'</td></tr>';}).join('')+'</tbody></table></div></div>';
   if(os.length)h+='<div class="c"><h2>Orders for this request</h2>'+os.map(ordRow).join('')+'</div>';
   const asked=C.qs.map(q=>q.sup);
@@ -152,13 +157,14 @@ function saveQuote(){const m=reqs().find(x=>x.id===V.a);if(!m)return;const ls={}
 function delQuote(id){D.pq=A('pq').filter(q=>q.id!==id);sv();nav('req',V.a);}
 /* orders */
 function order(rid,how){const m=reqs().find(x=>x.id===rid);if(!m)return;const C=compare(m),by={};
-  C.L.forEach(l=>{const sup=how==='split'?(C.best[l.k]&&C.best[l.k].sup):how;if(!sup)return;const q=C.qs.find(x=>x.sup===sup),c=q&&C.cell(q,l);if(!c)return;(by[sup]=by[sup]||[]).push({k:l.k,key:key(l),t:l.t,q:l.q,u:l.u,p:c.p});});
+  const fillOf=String(how).indexOf('fill:')===0?String(how).slice(5):'';
+  C.L.forEach(l=>{let sup=how==='split'?(C.best[l.k]&&C.best[l.k].sup):fillOf||how;if(fillOf){const q0=C.qs.find(x=>x.sup===fillOf),c0=q0&&C.cell(q0,l);if(!c0||c0.ns)sup=C.best[l.k]&&C.best[l.k].sup;}if(!sup)return;const q=C.qs.find(x=>x.sup===sup),c=q&&C.cell(q,l);if(!c)return;(by[sup]=by[sup]||[]).push({k:l.k,key:key(l),t:l.t,q:l.q,u:l.u,p:c.p,tot:c.tot});});
   const ids=[];Object.keys(by).forEach(sup=>{const q=C.qs.find(x=>x.sup===sup);const o={id:uid('po'),no:ordNo(),req:m.id,site:m.site||'',sup,ts:Date.now(),by:(ME()||{}).id,st:'new',lines:by[sup],fee:num(q&&q.fee),quote:q&&q.id,log:[{ts:Date.now(),by:(ME()||{}).id,txt:'Order made from the quote'}]};A('po').push(o);ids.push(o.id);});
-  if(!ids.length){say('No prices to order from');return;}sv();nav('send',ids[0]);}
+  if(!ids.length){say('No prices to order from');return;}sv();if(!document.getElementById('p31h'))open('orders');nav('send',ids[0]);}
 function ordNo(){const d=new Date(),p=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0');return p+'-'+String(A('po').filter(o=>String(o.no||'').indexOf(p)===0).length+1).padStart(3,'0');}
-const oTot=o=>(o.lines||[]).reduce((s,l)=>s+l.p*l.q,num(o.fee));
+const oTot=o=>(o.lines||[]).reduce((s,l)=>s+l.p*Q(l),num(o.fee));
 const ordRow=o=>{const d=invDiff(o);return row(esc(SUP(o.sup).name)+' · '+esc(siteName(o.site)||'No job'),'Order '+esc(o.no||'')+' · '+day(o.ts)+' · '+(o.lines||[]).length+' lines',$m(oTot(o)),ch(d?(d.over>0.005?$m(d.over)+' over':'Invoice OK'):ST[o.st]||o.st,d?(d.over>0.005?'d':'g'):o.st==='new'?'d':o.st==='delivered'?'g':''),go('order',"'"+o.id+"'"));};
-function ordText(o){const m=(D.mats||[]).find(x=>x.id===o.req)||{};return 'Order '+(o.no||'')+' — Electrix USA\nPlease deliver'+(RUSH(m)?' TODAY':'')+(siteName(o.site)?' to '+((D.sites||[]).find(s=>s.id===o.site)||{}).name:'')+':\n'+(o.lines||[]).map(l=>l.q+' '+(l.u&&l.u!=='pc'?l.u+' ':'')+l.t+' @ '+$m(l.p)).join('\n')+(o.fee?'\nDelivery '+$m(o.fee):'')+'\nTotal '+$m(oTot(o))+' as quoted.\nThank you, '+who((ME()||{}).id);}
+function ordText(o){const m=(D.mats||[]).find(x=>x.id===o.req)||{};return 'Order '+(o.no||'')+' — Electrix USA\nPlease deliver'+(RUSH(m)?' TODAY':'')+(siteName(o.site)?' to '+((D.sites||[]).find(s=>s.id===o.site)||{}).name:'')+':\n'+(o.lines||[]).map(l=>l.q+' '+(l.u&&l.u!=='pc'?l.u+' ':'')+l.t+' — '+$m(l.p*Q(l))).join('\n')+(o.fee?'\nDelivery '+$m(o.fee):'')+'\nTotal '+$m(oTot(o))+' as quoted.\nThank you, '+who((ME()||{}).id);}
 function vSend(){const o=A('po').find(x=>x.id===V.a);if(!o)return none('This order is gone.');const s=SUP(o.sup),txt=ordText(o),e=encodeURIComponent,rest=ordersOf(o.req).filter(x=>x.st==='new'&&x.id!==o.id);
   return '<button class="bk" onclick="'+go('order',"'"+o.id+"'")+'">‹ Order '+esc(o.no)+'</button><div class="c"><h2>Send the order to '+esc(s.name)+' <small>'+$m(oTot(o))+'</small></h2><div class="msg">'+esc(txt)+'</div><div class="bts">'
    +'<a class="bt'+(s.via==='email'?' p':'')+'" href="mailto:'+esc(s.email||'')+'?subject='+e('Order '+(o.no||'')+' — Electrix USA')+'&body='+e(txt)+'" onclick="P31.sent(\''+o.id+'\',\'email\')">Email</a>'
@@ -174,8 +180,8 @@ function vOrders(){const os=A('po').slice().sort((a,b)=>b.ts-a.ts),g=k=>os.filte
   return '<div class="cols">'+[['new','To send'],['ordered','Ordered'],['confirmed','Confirmed'],['way','On the way'],['delivered','Delivered']].map(x=>'<div class="c" style="flex:1 1 200px"><h2>'+x[1]+' <small>'+g(x[0]).length+'</small></h2>'+(g(x[0]).slice(0,x[0]==='delivered'?12:99).map(ordRow).join('')||none('—'))+'</div>').join('')+'</div>';}
 function vOrder(){const o=A('po').find(x=>x.id===V.a);if(!o)return none('This order is gone.');const d=invDiff(o),nx={new:null,ordered:'confirmed',confirmed:'way',way:'delivered'}[o.st];
   return '<button class="bk" onclick="'+go('orders')+'">‹ Orders</button><div class="cols"><div class="c" style="flex:2 1 460px"><h2>Order '+esc(o.no)+' · '+esc(SUP(o.sup).name)+' <small>'+esc(siteName(o.site))+'</small></h2>'
-   +'<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Line</th></tr></thead><tbody>'+(o.lines||[]).map(l=>'<tr><th>'+esc(l.t)+'</th><td class="n">'+l.q+' '+esc(l.u)+'</td><td class="n">'+$m(l.p)+'</td><td class="n">'+$m(l.p*l.q)+'</td></tr>').join('')+'</tbody><tfoot><tr><th>Total'+(o.fee?' (incl. '+$m(o.fee)+' delivery)':'')+'</th><td></td><td></td><td class="n">'+$m(oTot(o))+'</td></tr></tfoot></table></div>'
-   +'<div class="bts">'+(o.st==='new'?'<button class="bt p" onclick="'+go('send',"'"+o.id+"'")+'">Send the order</button><button class="bt" onclick="P31.delOrder(\''+o.id+'\')">Remove</button>':'')+(nx?'<button class="bt p" onclick="P31.setSt(\''+o.id+'\',\''+nx+'\')">Mark: '+ST[nx]+'</button>':'')+(o.st!=='new'?'<button class="bt" onclick="'+go('invoice',"'"+o.id+"'")+'">'+(o.inv?'Open the invoice':'Add the invoice')+'</button>':'')+(o.req?'<button class="bt" onclick="'+go('req',"'"+o.req+"'")+'">The request</button>':'')+'</div></div>'
+   +'<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Each</th><th class="n">Line</th></tr></thead><tbody>'+(o.lines||[]).map(l=>'<tr><th>'+esc(l.t)+'</th><td class="n">'+l.q+' '+esc(l.u)+'</td><td class="n">'+$m(l.p)+'</td><td class="n">'+$m(l.p*Q(l))+'</td></tr>').join('')+'</tbody><tfoot><tr><th>Total'+(o.fee?' (incl. '+$m(o.fee)+' delivery)':'')+'</th><td></td><td></td><td class="n">'+$m(oTot(o))+'</td></tr></tfoot></table></div>'
+   +'<div class="bts">'+(o.st==='new'?'<button class="bt p" onclick="'+go('send',"'"+o.id+"'")+'">Send the order</button><button class="bt" onclick="P31.delOrder(\''+o.id+'\')">Remove</button>':'')+(nx?'<button class="bt p" onclick="P31.setSt(\''+o.id+'\',\''+nx+'\')">Mark: '+ST[nx]+'</button>':'')+(o.st!=='new'?'<button class="bt" onclick="'+go('invoice',"'"+o.id+"'")+'">'+(o.inv?'Open the invoice':'Add the invoice')+'</button>':'')+(o.req?'<button class="bt" onclick="P31.close();openList(\'mats\',\''+o.req+'\')">The request</button>':'')+'</div></div>'
    +'<div class="st"><div class="c"><h2>Status</h2>'+row(ST[o.st]||o.st,o.via?'by '+VIA[o.via]:'')+(d?row('Invoice '+esc(o.inv.no||''),'Ordered '+$m(d.ord)+' · billed '+$m(d.bil),ch(d.over>0.005?$m(d.over)+' over':'OK',d.over>0.005?'d':'g')):'')+'</div>'
    +'<div class="c"><h2>The story</h2>'+(o.log||[]).map(x=>row(esc(x.txt),day(x.ts)+' '+tm(x.ts)+' · '+esc(who(x.by)))).join('')+'</div></div></div>';}
 function delOrder(id){D.po=A('po').filter(o=>o.id!==id);sv();nav('orders');}
@@ -187,7 +193,7 @@ function vInvoice(){const o=A('po').find(x=>x.id===V.a);if(!o)return none('This 
   return '<button class="bk" onclick="'+go('order',"'"+o.id+"'")+'">‹ Order '+esc(o.no)+'</button><div class="c"><h2>Invoice from '+esc(SUP(o.sup).name)+' <small>against order '+esc(o.no)+'</small></h2>'
    +'<div class="bts" style="margin:0 0 10px"><label class="bt">Read the invoice: PDF or picture<input type="file" accept="application/pdf,image/*" style="display:none" onchange="P31.read(this,\'i\')"></label><span class="s" id="p31ai" style="align-self:center">'+(iv.file?'<a href="'+esc(iv.file)+'" target="_blank" rel="noopener">Paper attached</a>':'')+'</span></div>'
    +'<div class="cols"><label class="f">Invoice number<input class="i" id="p31ino" value="'+esc(iv.no||'')+'"></label><label class="f">Delivery charge billed<input class="i" id="p31fee" inputmode="decimal" value="'+(iv.fee||o.fee||'')+'"></label></div>'
-   +'<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Ordered each</th><th class="n">Billed each</th><th class="n">Over</th></tr></thead><tbody>'+(o.lines||[]).map(l=>{const bp=iv.lines&&iv.lines[l.k]>0?iv.lines[l.k]:l.p,ov=(bp-l.p)*l.q;return '<tr><th>'+esc(l.t)+'</th><td class="n">'+l.q+'</td><td class="n">'+$m(l.p)+'</td><td><input class="i" inputmode="decimal" data-k="'+esc(l.k)+'" value="'+bp+'"></td><td class="n">'+(ov>0.005?ch($m(ov),'d'):ov<-0.005?ch($m(ov),'g'):'—')+'</td></tr>';}).join('')+'</tbody></table></div>'
+   +'<div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Ordered each</th><th class="n">Billed each</th><th class="n">Over</th></tr></thead><tbody>'+(o.lines||[]).map(l=>{const bp=iv.lines&&iv.lines[l.k]>0?iv.lines[l.k]:l.p,ov=(bp-l.p)*Q(l);return '<tr><th>'+esc(l.t)+'</th><td class="n">'+l.q+'</td><td class="n">'+$m(l.p)+'</td><td><input class="i" inputmode="decimal" data-k="'+esc(l.k)+'" value="'+bp+'"></td><td class="n">'+(ov>0.005?ch($m(ov),'d'):ov<-0.005?ch($m(ov),'g'):'—')+'</td></tr>';}).join('')+'</tbody></table></div>'
    +(d&&d.over>0.005?'<div class="note a">Billed '+$m(d.bil)+' against '+$m(d.ord)+' ordered: '+$m(d.over)+' over.</div><div class="msg" style="margin-top:8px">'+esc(creditText(o,d))+'</div>':d?'<div class="note">The invoice matches the order.</div>':'')
    +'<div class="bts"><button class="bt p" onclick="P31.saveInv()">Save the invoice</button>'+(d&&d.over>0.005?'<button class="bt" onclick="P31.credit(\''+o.id+'\')">Copy the credit request</button><button class="bt" onclick="P31.accept(\''+o.id+'\')">It is fine, accept</button>':'')+'</div></div>';}
 function creditText(o,d){return 'Hi, invoice '+(o.inv.no||'')+' for our order '+(o.no||'')+' is '+$m(d.over)+' over what was quoted:\n'+(o.lines||[]).filter(l=>o.inv.lines&&o.inv.lines[l.k]>l.p+0.004).map(l=>l.t+': quoted '+$m(l.p)+', billed '+$m(o.inv.lines[l.k])+' x '+l.q).join('\n')+'\nPlease send a credit for '+$m(d.over)+'. Thank you, '+who((ME()||{}).id)+', Electrix USA';}
@@ -215,9 +221,9 @@ function saveSup(){const g=id=>$(id).value.trim(),name=g('ps_name');if(!name){sa
 function vJobs(){const by={};A('po').forEach(o=>{const k=o.site||'';(by[k]=by[k]||{n:0,t:0,last:0});by[k].n++;by[k].t+=oTot(o);by[k].last=Math.max(by[k].last,o.ts);});
   return '<div class="c"><h2>Jobs with orders here <small>this is not the app\'s Reports</small></h2>'+(Object.keys(by).sort((a,b)=>by[b].last-by[a].last).map(k=>row(esc(siteName(k)||'No job'),by[k].n+' orders · last '+day(by[k].last),$m(by[k].t),'',go('job',"'"+k+"'"))).join('')||none('Fills as orders are made.'))+'</div>';}
 function vJob(){const os=A('po').filter(o=>(o.site||'')===V.a).sort((a,b)=>b.ts-a.ts);
-  return '<button class="bk" onclick="'+go('jobs')+'">‹ Jobs</button><div class="c"><h2>'+esc(siteName(V.a)||'No job')+' <small>'+$m(os.reduce((a,o)=>a+oTot(o),0))+' in '+os.length+' orders</small></h2><div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th>Supplier</th><th>Date</th><th class="n">Paid</th></tr></thead><tbody>'+os.map(o=>(o.lines||[]).map(l=>'<tr style="cursor:pointer" onclick="'+go('order',"'"+o.id+"'")+'"><th>'+esc(l.t)+'</th><td class="n">'+l.q+' '+esc(l.u)+'</td><td>'+esc(SUP(o.sup).name)+'</td><td>'+day(o.ts)+'</td><td class="n">'+$m(((o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p)*l.q)+'</td></tr>').join('')).join('')+'</tbody></table></div></div>';}
-function vSearch(){const w=norm(Q).split(' ').filter(Boolean),hit=s=>{const n=norm(s);return w.every(x=>n.indexOf(x)>=0);};
-  const it=[];A('po').forEach(o=>(o.lines||[]).forEach(l=>{if(hit(l.t+' '+siteName(o.site)+' '+SUP(o.sup).name+' '+(o.no||'')+' '+((o.inv||{}).no||'')))it.push(row(esc(l.t)+' · '+l.q,esc(siteName(o.site))+' · '+esc(SUP(o.sup).name)+' · '+day(o.ts)+' · order '+esc(o.no),$m(l.p*l.q),'',go('order',"'"+o.id+"'")));}));
+  return '<button class="bk" onclick="'+go('jobs')+'">‹ Jobs</button><div class="c"><h2>'+esc(siteName(V.a)||'No job')+' <small>'+$m(os.reduce((a,o)=>a+oTot(o),0))+' in '+os.length+' orders</small></h2><div class="tw"><table><thead><tr><th>Item</th><th class="n">Qty</th><th>Supplier</th><th>Date</th><th class="n">Paid</th></tr></thead><tbody>'+os.map(o=>(o.lines||[]).map(l=>'<tr style="cursor:pointer" onclick="'+go('order',"'"+o.id+"'")+'"><th>'+esc(l.t)+'</th><td class="n">'+l.q+' '+esc(l.u)+'</td><td>'+esc(SUP(o.sup).name)+'</td><td>'+day(o.ts)+'</td><td class="n">'+$m(((o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p)*Q(l))+'</td></tr>').join('')).join('')+'</tbody></table></div></div>';}
+function vSearch(){const w=norm(SQ).split(' ').filter(Boolean),hit=s=>{const n=norm(s);return w.every(x=>n.indexOf(x)>=0);};
+  const it=[];A('po').forEach(o=>(o.lines||[]).forEach(l=>{if(hit(l.t+' '+siteName(o.site)+' '+SUP(o.sup).name+' '+(o.no||'')+' '+((o.inv||{}).no||'')))it.push(row(esc(l.t)+' · '+l.q,esc(siteName(o.site))+' · '+esc(SUP(o.sup).name)+' · '+day(o.ts)+' · order '+esc(o.no),$m(l.p*Q(l)),'',go('order',"'"+o.id+"'")));}));
   const rq=reqs().filter(m=>hit(siteName(m.site)+' '+(m.note||'')+' '+lines(m).map(l=>l.t).join(' ')+' '+who(m.from))).slice(0,20).map(reqRow);
   const sp=A('psup').filter(s=>hit(s.name+' '+(s.rep||''))).map(s=>row(esc(s.name),VIA[s.via||'phone'],'','',go('sup',"'"+s.id+"'")));
   return '<div class="c"><h2>Items bought <small>'+it.length+'</small></h2>'+(it.slice(0,40).join('')||none('Nothing.'))+'</div><div class="c"><h2>Requests <small>'+rq.length+'</small></h2>'+(rq.join('')||none('Nothing.'))+'</div>'+(sp.length?'<div class="c"><h2>Suppliers</h2>'+sp.join('')+'</div>':'');}
@@ -240,11 +246,46 @@ async function read(inp,kind){const f=inp.files&&inp.files[0];inp.value='';if(!f
     tell('Read '+n+' of '+L.length+' lines. Check the yellow prices, then Save.');
   }catch(e){tell((FILE.url?'The paper is attached, but ':'')+'the AI could not read it ('+(e.message||e)+'). Type the prices.');}}
 
-/* ───── entry: a line on top of the Material page. The new Material page (p11) hides everything in #pg-mat except its own block, so the line forces display:flex ───── */
-function bar(){try{const pg=document.getElementById('pg-mat');if(!pg)return;const old=document.getElementById('p31bar');if(!OK()){if(old)old.remove();return;}if(old&&old.parentNode===pg&&pg.firstChild===old)return;if(old)old.remove();
-  const b=document.createElement('div');b.id='p31bar';b.style.cssText='margin:10px 16px 0;padding:14px;border:1px solid var(--g2,#e5e5ea);border-radius:14px;background:var(--pnbg,#fff);justify-content:space-between;font-weight:600;cursor:pointer';b.style.setProperty('display','flex','important');b.innerHTML='<span>Purchasing: quotes, orders, prices</span><span>›</span>';b.onclick=open;pg.insertBefore(b,pg.firstChild);}catch(e){}}
-function hook(){if(typeof renderMat==='function'&&!renderMat.__p31){const _r=renderMat;const f=function(){const x=_r.apply(this,arguments);bar();return x;};f.__p31=1;Object.keys(_r).forEach(k=>{try{f[k]=_r[k];}catch(e){}});try{renderMat=f;window.renderMat=f;}catch(e){}}
-  if(typeof goTab==='function'&&!goTab.__p31){const _g=goTab;const f=function(){const x=_g.apply(this,arguments);setTimeout(bar,0);return x;};f.__p31=1;Object.keys(_g).forEach(k=>{try{f[k]=_g[k];}catch(e){}});try{goTab=f;window.goTab=f;}catch(e){}}}
-window.P31={open,close,go:nav,q:v=>{Q=v.trim();R();},saveQuote,delQuote,order,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,lines,book,OK,root:()=>SR}};
+/* ───── inside the app's own request page (#liBox): papers, prices, the answer, orders — nothing of the request page itself is changed ───── */
+const READ={},TRIED={};let SR2=null;
+async function readPapers(m,force){try{const have=new Set(papersOf(m.id).map(q=>q.fileId));const todo=(Array.isArray(m.pdfs)?m.pdfs:[]).filter(p=>p&&p.id&&p.u&&!have.has(p.id)&&(force||!TRIED[m.id+p.id]));
+  if(!todo.length||READ[m.id]==='busy'||!window.EX_REAL)return;READ[m.id]='busy';todo.forEach(p=>TRIED[m.id+p.id]=1);drawIn();
+  const C=window.EX_CFG||{};const ses=window.EX_sb?(await EX_sb.auth.getSession()).data.session:null;
+  const r=await fetch(String(C.url||'').replace(/\/$/,'')+'/functions/v1/quotes',{method:'POST',headers:Object.assign({'Content-Type':'application/json',apikey:C.anonKey},ses?{Authorization:'Bearer '+ses.access_token}:{}),body:JSON.stringify({req:m.id,write:true,only:todo.map(p=>p.id)})});
+  const j=await r.json();if(!r.ok)throw new Error(j.error||'could not read');
+  (j.rows||[]).forEach(x=>{if(x.coll!=='pq'&&x.coll!=='psup')return;const a=A(x.coll),k=a.findIndex(y=>y.id===x.id);if(k>=0)a[k]=x.data;else a.push(x.data);});
+  READ[m.id]='ok';}catch(e){READ[m.id]='err:'+(e.message||e);}drawIn();try{bar();}catch(e){}}
+function vIn(m){const C=compare(m),ps=papersOf(m.id),os=ordersOf(m.id),pdfs=(Array.isArray(m.pdfs)?m.pdfs:[]),st=READ[m.id]||'';let h='';
+  const unread=pdfs.filter(p=>p&&p.id&&!ps.some(q=>q.fileId===p.id));
+  h+='<div class="c"><h2>Papers <small>'+pdfs.length+' on this request</small></h2>'+(pdfs.map(p=>{const q=ps.find(x=>x.fileId===p.id);return row(esc(p.name||'paper'),q?(q.sup?esc(SUP(q.sup).name)+' · '+(q.kind||'quote')+(q.number?' '+esc(q.number):'')+' · '+Object.keys(q.lines||{}).length+' of '+C.L.length+' items':'not a price paper'):(st==='busy'?'reading…':'not read yet'),q&&q.total>0?$m(q.total):'',q&&q.total>0?'with tax':'');}).join('')||none('No papers yet. Attach the quotes to this request and they are read by themselves.'))
+    +(String(st).indexOf('err:')===0?'<div class="note a">The papers could not be read: '+esc(st.slice(4))+'</div>':'')
+    +'<div class="bts">'+(unread.length&&st!=='busy'?'<button class="bt" onclick="P31.reread(\''+m.id+'\')">Read the '+unread.length+' paper'+(unread.length>1?'s':'')+'</button>':'')+'<button class="bt" onclick="P31.go(\'req\',\''+m.id+'\')">Type a price from a call</button></div></div>';
+  if(C.qs.length){h+='<div class="c"><h2>Prices <small>before tax · each number is the whole line</small></h2><div class="tw"><table><thead><tr><th>Item</th>'+C.qs.map(q=>'<th class="n">'+esc(SUP(q.sup).name.replace(/ (Electrical|Electric|Supply|Supplies|Brothers|Inc|LLC|Corp)\b.*$/i,''))+'</th>').join('')+'</tr></thead><tbody>'
+    +C.L.map(l=>'<tr><th>'+esc(l.t)+'</th>'+C.qs.map(q=>{const c=C.cell(q,l),b=C.best[l.k];return c?'<td class="n'+(b&&b.sup===q.sup?' b':'')+'">'+$m(c.tot)+(c.ns?'<div class="s">not in stock</div>':'')+'</td>':'<td class="n">none</td>';}).join('')+'</tr>').join('')
+    +'</tbody><tfoot><tr><th>Total</th>'+C.single.map(x=>'<td class="n">'+$m(x.tot)+(x.all?'':'<div class="s">'+x.n+' of '+C.L.length+'</div>')+'</td>').join('')+'</tr></tfoot></table></div>';
+    h+='<h2 style="margin-top:14px">The answer</h2>';const W=C.way;
+    if(C.fill)h+=row(esc(SUP(C.fill.sup).name)+' + '+esc(C.fill.add.map(a=>a.t).join(', ').slice(0,60))+' from '+esc([...new Set(C.fill.add.map(a=>SUP(a.sup).name))].join(', ')),'everything · '+(1+new Set(C.fill.add.map(a=>a.sup)).size)+' suppliers',$m(C.fill.tot),W&&W.kind==='fill'?ch('Cheapest','g'):'',"P31.order('"+m.id+"','fill:"+C.fill.sup+"')");
+    C.single.filter(x=>x.all).sort((a,b)=>a.tot-b.tot).forEach(x=>{h+=row('All from '+esc(SUP(x.sup).name),'everything · 1 supplier'+(x.ns?' · '+x.ns+' not in stock':''),$m(x.tot),W&&W.kind==='single'&&W.sup===x.sup?ch('Cheapest','g'):(W?$m(x.tot-W.tot)+' more':''),"P31.order('"+m.id+"','"+x.sup+"')");});
+    const miss=C.single.filter(x=>!x.all);if(miss.length)h+='<div class="note a">'+miss.map(x=>esc(SUP(x.sup).name)+' priced '+x.n+' of '+C.L.length+' items').join('. ')+'. A lower total there is not for the whole list.</div>';
+    h+='<div class="s" style="margin-top:8px">Tap an answer to make the order. Nothing is sent until you send it.</div></div>';}
+  if(os.length)h+='<div class="c"><h2>Orders from this request</h2>'+os.map(ordRow).join('')+'</div>';
+  return h;}
+function drawIn(){try{const cur=(typeof liCur!=='undefined')?liCur:null;if(!cur||cur.coll!=='mats'||!OK()){const o=document.getElementById('p31in');if(o)o.remove();return;}const box=document.getElementById('liBox');if(!box)return;const m=reqs().find(x=>x.id===cur.id);if(!m)return;seed();
+  let host=document.getElementById('p31in');if(!host||host.parentNode!==box){if(host)host.remove();host=document.createElement('div');host.id='p31in';host.style.cssText='margin-top:14px';box.appendChild(host);SR2=host.attachShadow({mode:'open'});}
+  SR2.innerHTML='<style>'+CSS.replace('position:fixed;inset:0;','').replace('z-index:99990;background:var(--g0,#f2f2f7);overflow:auto;','')+'#p31 table{min-width:0}#p31 th,#p31 td{padding:7px 4px;font-size:12px}</style><div id="p31" style="color:'+getComputedStyle(document.body).color+'"><main style="padding:0;display:flex;flex-direction:column;gap:12px">'+vIn(m)+'</main></div>';
+  readPapers(m);}catch(e){console.warn('p31 in',e);}}
+/* ───── the Material page: the words on top, and a price line on each request ───── */
+function bar(){try{const pg=document.getElementById('pg-mat');if(!pg)return;const old=document.getElementById('p31bar');if(!OK()){if(old)old.remove();return;}
+  if(!(old&&old.parentNode===pg&&pg.firstChild===old)){if(old)old.remove();const b=document.createElement('div');b.id='p31bar';b.style.cssText='margin:6px 16px 10px;gap:18px;overflow-x:auto;border-bottom:1px solid var(--g2,#e5e5ea);white-space:nowrap';b.style.setProperty('display','flex','important');
+    b.innerHTML=TABS.map((t,i)=>'<span data-t="'+t[0]+'" style="padding:10px 1px 9px;font-size:14px;cursor:pointer;'+(i===0?'font-weight:700;border-bottom:3px solid var(--red,#d93a2b)':'color:var(--g4,#6e6e73);border-bottom:3px solid transparent')+'">'+t[1]+'</span>').join('');
+    b.onclick=e=>{const t=e.target&&e.target.getAttribute&&e.target.getAttribute('data-t');if(t&&t!=='back')open(t);};pg.insertBefore(b,pg.firstChild);}
+  document.querySelectorAll('#pg-mat .p31line').forEach(e=>e.remove());const seen={};document.querySelectorAll('#pg-mat [onclick*="openList(\'mats\'"]').forEach(el=>{const mm=String(el.getAttribute('onclick')).match(/openList\('mats','([^']+)'\)/);if(!mm||seen[mm[1]])return;seen[mm[1]]=1;const m=reqs().find(x=>x.id===mm[1]);if(!m)return;const C=compare(m),np=(Array.isArray(m.pdfs)?m.pdfs:[]).length;let t='';
+    if(C.way)t=C.qs.length+' quote'+(C.qs.length>1?'s':'')+' · cheapest for everything '+$m(C.way.tot);else if(C.qs.length)t=C.qs.length+' quote'+(C.qs.length>1?'s':'')+' read · no one priced everything';else if(np)t=np+' paper'+(np>1?'s':'')+' · open to read';
+    if(t)el.insertAdjacentHTML(el.tagName==='BUTTON'?'beforebegin':'beforeend','<div class="p31line" style="font-size:12px;font-weight:600;margin:8px 0 0;padding-top:8px;border-top:1px solid var(--g2,#e5e5ea);color:var(--green,#1a6b3a)">'+esc(t)+'</div>');});}catch(e){}}
+function hook(){const wrap=(name,get,set,after)=>{try{const g=get();if(typeof g!=='function'||g.__p31)return;const f=function(){const x=g.apply(this,arguments);try{after();}catch(e){}return x;};f.__p31=1;Object.keys(g).forEach(k=>{try{f[k]=g[k];}catch(e){}});set(f);}catch(e){}};
+  wrap('renderMat',()=>typeof renderMat==='function'?renderMat:null,f=>{renderMat=f;window.renderMat=f;},bar);
+  wrap('goTab',()=>typeof goTab==='function'?goTab:null,f=>{goTab=f;window.goTab=f;},()=>setTimeout(bar,0));
+  wrap('liDraw',()=>typeof liDraw==='function'?liDraw:null,f=>{liDraw=f;window.liDraw=f;},drawIn);}
+window.P31={open,close,go:nav,reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R();},saveQuote,delQuote,order,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,lines,book,OK,root:()=>SR,inRoot:()=>SR2}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();setTimeout(hook,1500);
 })();
