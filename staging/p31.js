@@ -1,8 +1,8 @@
 /* Electrix USA — p31: Purchasing (Baruch 12/13: "a whole new purchasing site for Menachem").
-   Only for the owner, Shia (o1) and Menachem (o2). Nobody else sees the entry, and the three collections it keeps
+   Only for the owner and the people in WHO (12/13: Shia, to go over it first; Menachem is added after that). Nobody else sees the entry, and the three collections it keeps
    (psup = suppliers, pq = quotes, po = orders with their invoice) are hidden from everyone else by the database rule in sql/purchasing_1213.sql.
    Separate system: it never reads or writes QuickBooks data (qbexp) and it does not feed the app's Reports.
-   A material request (D.mats) is only READ here, except that placing an order marks an open request "ordered" (the status the men already see).
+   A material request (D.mats) is only READ here. TOUCH_REQ (off while it is being reviewed) lets a sent order mark an open request "ordered" for the men.
    AI (same /functions/v1/ai as the typed material list): reads an uploaded quote or invoice (PDF / picture / screenshot) and fills the prices;
    nothing is saved until the person taps Save.
    Off: remove the <script> tag — nothing else in the app calls this file. */
@@ -11,7 +11,8 @@ let SR=null;   // the screens live in a shadow root, so the app's own styles (.s
 const $=id=>(SR&&SR.getElementById(id))||document.getElementById(id);
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ME=()=>{try{return me();}catch(e){return null;}};
-const OK=()=>{const m=ME();return !!m&&(m.role==='owner'||m.id==='o1'||m.id==='o2');};
+const WHO=['o1'],TOUCH_REQ=false;
+const OK=()=>{const m=ME();return !!m&&(m.role==='owner'||WHO.indexOf(m.id)>=0);};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0;};
 const $m=n=>'$'+(Math.round(n*100)/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -31,7 +32,7 @@ const RUSH=m=>/^(now|today|asap)$/i.test(String(m.when||''))||/today|asap|uber|n
 let V={tab:'today'},Q='';
 
 /* ───── data ───── */
-function seed(){const s=A('psup');A('pq');A('po');if(s.length)return;
+function seed(){const s=A('psup');A('pq');A('po');if(s.length||window.EX_REAL)return;   // on the real server the first suppliers are put in once by sql/purchasing_1213.sql, so two phones never both create them
   [['Aura Electrical Supply','email'],["Light N' Grid",'wa'],['Kandel Brothers','phone'],['Green Mountain Electric Supply','email'],['Hello Lighting','email'],['SupplyHouse','web']]
    .forEach((x,i)=>s.push({id:'ps'+(i+1),name:x[0],via:x[1],email:'',phone:'',rep:'',acct:'',cut:'',sameDay:'',note:'',ts:Date.now()}));sv();}
 function lines(m){const out=[];Object.keys(m||{}).forEach(k=>{const l=m[k];if(k.slice(0,3)==='li_'&&l&&typeof l==='object'&&!l.gone)out.push({k,t:String(l.t||''),q:num(l.q)||1,u:l.u||'',ord:l.ord||0,sid:l.sid||null});});
@@ -166,7 +167,7 @@ function vSend(){const o=A('po').find(x=>x.id===V.a);if(!o)return none('This ord
    +(!s.email&&!s.phone?'<div class="note a">No email or phone saved for '+esc(s.name)+' yet. Add it under Suppliers.</div>':'')
    +(rest.length?'<div class="note">Next: '+rest.map(x=>esc(SUP(x.sup).name)).join(', ')+' still to send.</div>':'')+'</div>';}
 function sent(id,via,stay){const o=A('po').find(x=>x.id===id);if(!o)return;if(o.st==='new'){o.st='ordered';o.via=via;o.sentAt=Date.now();(o.log=o.log||[]).push({ts:Date.now(),by:(ME()||{}).id,txt:'Ordered by '+VIA[via]});
-    const m=(D.mats||[]).find(x=>x.id===o.req);if(m&&m.status==='open'){m.status='ordered';m.st='ordered';m.stAt=Date.now();m.stBy=(ME()||{}).id;}sv();}
+    const m=(D.mats||[]).find(x=>x.id===o.req);if(TOUCH_REQ&&m&&m.status==='open'){m.status='ordered';m.st='ordered';m.stAt=Date.now();m.stBy=(ME()||{}).id;}sv();}
   const nx=ordersOf(o.req).find(x=>x.st==='new');setTimeout(()=>nav(nx?'send':'order',nx?nx.id:o.id),stay?0:600);}
 function setSt(id,st){const o=A('po').find(x=>x.id===id);if(!o)return;o.st=st;(o.log=o.log||[]).push({ts:Date.now(),by:(ME()||{}).id,txt:ST[st]});sv();R();}
 function vOrders(){const os=A('po').slice().sort((a,b)=>b.ts-a.ts),g=k=>os.filter(o=>o.st===k);

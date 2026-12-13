@@ -91,6 +91,8 @@ Deno.serve(async (req) => {
   if (!Array.isArray(messages) || !messages.length) return new Response(JSON.stringify({ error: "bad request" }), { status: 400, headers: cors });
   const content: unknown[] = [];
   for (const im of images ?? []) content.push({ type: "image", source: { type: "base64", media_type: im.type, data: im.data } });
+  // purchasing (p31): one PDF quote / invoice, read as a document (at most ~4.5 MB)
+  for (const d of (Array.isArray(reqBody?.docs) ? reqBody.docs.slice(0, 1) : [])) if (d?.type === "application/pdf" && typeof d?.data === "string" && d.data.length < 6_500_000) content.push({ type: "document", source: { type: "base64", media_type: "application/pdf", data: d.data } });
   const last = messages[messages.length - 1];
   content.push({ type: "text", text: last.content });
   const body = {

@@ -15,3 +15,9 @@ begin
   if d = d0 then raise exception 'can_see2: the closing line was not found'; end if;
   execute d;
 end $$;
+
+-- the first suppliers, put in once (the app never creates them by itself on the real server)
+insert into public.records (coll, id, data, updated_by)
+select 'psup', x.id, jsonb_build_object('id', x.id, 'name', x.name, 'via', x.via, 'email', '', 'phone', '', 'rep', '', 'acct', '', 'cut', '', 'sameDay', '', 'note', '', 'ts', (extract(epoch from now())*1000)::bigint), 'purchasing-setup'
+from (values ('ps1','Aura Electrical Supply','email'),('ps2','Light N'' Grid','wa'),('ps3','Kandel Brothers','phone'),('ps4','Green Mountain Electric Supply','email'),('ps5','Hello Lighting','email'),('ps6','SupplyHouse','web')) as x(id,name,via)
+on conflict (coll, id) do nothing;
