@@ -15,7 +15,7 @@ const M=()=>{try{return me()}catch(e){return null}};
 const ES_ON=()=>{try{return lang()==='es'}catch(e){return false}};
 const E=s=>{try{return esc(String(s==null?'':s))}catch(e){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}};
 const J=s=>{try{return jsq(String(s))}catch(e){return String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'")}};
-const isMen=m=>!!m&&m.role==='office'&&m.title==='Material';
+const isMen=m=>!!m&&((m.role==='office'&&m.title==='Material')||m.id==='o1');   /* 12/13: Shia gets Menachem's Material page */
 const ON=m=>{m=m||M();try{return !!m&&!isMen(m)&&seesMat(m);}catch(e){return false}};
 /* 12/6 Baruch: Menachem keeps his own Material page, but makes his own requests with the same new form as everyone */
 const FORM=m=>{m=m||M();try{return ON(m)||(isMen(m)&&canRequestMat(m));}catch(e){return false}};
@@ -433,7 +433,7 @@ P11.send=function(){const m=M();if(!m)return;if(pdfBusy())return;if(!cartN()&&!P
     CART.forEach(c=>liNew(r,Object.assign({t:c.name,q:fmt(c.n),u:c.unit||'pc'},c.sid?{sid:c.sid}:{cu:true},c.desc?{desc:c.desc}:{},c.img?{img:c.img}:{})));
     if(!CART.length)liNew(r,{t:tt('Photo of a list'),q:'1',u:'pc',cu:true});
     D.mats.unshift(r);const n=liItems(r).length;const where=sName(JOB.site)||JOB.addr;const wl=WHEN,sl=SRC;
-    try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+((r.pdfs||[]).length?' 📄'+r.pdfs.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
+    try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+((r.pdfs||[]).length?' 📄'+r.pdfs.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
     save();clearCart();bq='';closeAll();tabA='open';home();try{renderMat();}catch(e){}
     toast('📦 '+(isMen(m)?L('Request saved'):L('Sent to Menachem'))+' — '+n+' '+L('items'),'green');}catch(e){if(b)b.disabled=false;toast('⚠ '+(e&&e.message||e));}};
 
@@ -513,7 +513,7 @@ let _openList=null,gMore=false;P11.gMore=()=>{gMore=!gMore;P11.track(curT,true);
 P11.check=id=>{try{(_openList||openList)('mats',id);}catch(e){}};
 P11.reply=function(){const ta=$('p11rep');if(!ta||!ta.value.trim())return;const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;r['lc_'+nid('c')]={by:M().id,ts:Date.now(),text:ta.value.trim()};try{liTouch('mats',r);}catch(e){save();}P11.track(curT,true);};
 P11.gotAll=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const m=M();r.got={by:m.id,at:Date.now()};try{liTouch('mats',r);}catch(e){save();}
-  try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('✅ '+t('All here at')+' '+(sName(r.site)||r.addr)+' — '+nameOf(m.id)),'mat',{mat:r.id});}catch(e){}
+  try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('✅ '+t('All here at')+' '+(sName(r.site)||r.addr)+' — '+nameOf(m.id)),'mat',{mat:r.id});}catch(e){}
   toast('✓ '+L('Thanks — Menachem knows everything arrived.'),'green');P11.track(curT,true);home();};
 let missSel=null;
 P11.missing=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const its=(()=>{try{return liItems(r)}catch(e){return []}})();missSel=missSel&&missSel.id===r.id?missSel:{id:r.id,keys:new Set(),note:''};
@@ -524,7 +524,7 @@ P11.mT=k=>{if(missSel.keys.has(k))missSel.keys.delete(k);else missSel.keys.add(k
 P11.mSend=function(){const r=(D.mats||[]).find(x=>x.id===missSel.id);if(!r)return;if(!missSel.keys.size&&!missSel.note.trim()){toast(L('What is missing?'));return;}const m=M();
   r.miss={by:m.id,at:Date.now(),items:[...missSel.keys],note:missSel.note.trim()};try{liTouch('mats',r);}catch(e){save();}
   const names=r.miss.items.map(k=>r[k]&&r[k].t).filter(Boolean);
-  try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('⚠ '+t('Something missing at')+' '+(sName(r.site)||r.addr)+': '+names.join(', ').slice(0,90)+(r.miss.note?' — '+r.miss.note.slice(0,60):'')+' ('+nameOf(m.id)+')'),'mat',{mat:r.id});}catch(e){}
+  try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('⚠ '+t('Something missing at')+' '+(sName(r.site)||r.addr)+': '+names.join(', ').slice(0,90)+(r.miss.note?' — '+r.miss.note.slice(0,60):'')+' ('+nameOf(m.id)+')'),'mat',{mat:r.id});}catch(e){}
   missSel=null;close('m-p11m');toast(L('Menachem knows what is missing.'),'green');P11.track(curT,true);home();};
 
 /* ---------- PDFs on a request (Baruch 12/7: "Menachem should be able to upload PDFs by material request") ----------

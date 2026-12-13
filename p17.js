@@ -136,7 +136,7 @@ const TOOLS={
       liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true}));});
     r.items=(r.addr?'📍 '+r.addr+' ('+T('new address')+')\n':'')+lines.join('\n')+(r.note?'\n'+T('Note')+': '+r.note:'');
     D.mats.unshift(r);const where=s?s.name:r.addr;
-    try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[G]?MC_SRC[G][0]+' '+t(MC_SRC[G][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+lines.length+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+' ('+t(W)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:r.id});}catch(e){}
+    try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[G]?MC_SRC[G][0]+' '+t(MC_SRC[G][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+lines.length+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+' ('+t(W)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:r.id});}catch(e){}
     save();try{renderMat();}catch(e){}
     return {ok:true,request_id:r.id,job:where,items:lines,when:W,get:G,_act:'📦 '+T('Material request sent')+' — '+where+': '+lines.join(', '),_undo:'@m:'+r.id};},
   set_material_default({phrase,stock_id}){if(!canDef())return {error:'Only Menachem (Material) or the owner can set company defaults.'};const st=mcGet(stock_id);phrase=String(phrase||'').toLowerCase().trim();
@@ -422,7 +422,7 @@ P17.copy=i=>{const x=log[i];if(!x)return;try{navigator.clipboard.writeText(x.tex
 P17.ex=el=>{const i=$('p17in');i.value=el.textContent;i.focus();};
 P17.undo=id=>{id=String(id||'');const L=log.find(x=>x.undo===id);const done=t=>{if(L){L.undo=null;L.text='↩ '+t;}pend.push('[The person tapped Undo: '+t+']');render();};
   if(id.startsWith('@m:')){const r=(D.mats||[]).find(x=>x.id===id.slice(3));if(!r)return;if(r.status!=='open'||r.st&&r.st!=='requested'){toast(T('Menachem already started on it — tell him directly.'));return;}
-    D.mats=D.mats.filter(x=>x.id!==r.id);try{pushTo(D.emps.filter(e=>canHandleMat(e)&&e.id!==M().id).map(e=>e.id),()=>'❌ '+t('Material request cancelled')+' — '+nameOf(M().id)+' @ '+(r.site?siteName(r.site):r.addr),'mat',{});}catch(e){}
+    D.mats=D.mats.filter(x=>x.id!==r.id);try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==M().id).map(e=>e.id),()=>'❌ '+t('Material request cancelled')+' — '+nameOf(M().id)+' @ '+(r.site?siteName(r.site):r.addr),'mat',{});}catch(e){}
     save();try{renderMat();}catch(e){}done(T('Material request cancelled'));return;}
   if(id.startsWith('@d:')){const [,ph,prev]=id.split(':');setDef(ph,prev||'');done(T('Default put back'));return;}
   if(id.startsWith('@c:')&&SCHED_UNDO[id]&&SCHED_UNDO[id]._rev){const pv=SCHED_UNDO[id].prev;delete SCHED_UNDO[id];putBack(pv);done(T('Schedule put back'));return;}

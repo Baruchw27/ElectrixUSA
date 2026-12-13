@@ -2,7 +2,7 @@
    Only for the owner and the people in WHO (12/13: Shia, to go over it first; Menachem is added after that). Nobody else sees the entry, and the three collections it keeps
    (psup = suppliers, pq = quotes, po = orders with their invoice) are hidden from everyone else by the database rule in sql/purchasing_1213.sql.
    Separate system: it never reads or writes QuickBooks data (qbexp) and it does not feed the app's Reports.
-   A material request (D.mats) is only READ here. TOUCH_REQ (off while it is being reviewed) lets a sent order mark an open request "ordered" for the men.
+   A material request (D.mats) is only READ here. TOUCH_REQ (on since 12/13) lets a sent order mark an open request "ordered" for the men.
    AI (same /functions/v1/ai as the typed material list): reads an uploaded quote or invoice (PDF / picture / screenshot) and fills the prices;
    nothing is saved until the person taps Save.
    Off: remove the <script> tag — nothing else in the app calls this file. */
@@ -11,7 +11,7 @@ let SR=null;   // the screens live in a shadow root, so the app's own styles (.s
 const $=id=>(SR&&SR.getElementById(id))||document.getElementById(id);
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ME=()=>{try{return me();}catch(e){return null;}};
-const WHO=['o1'],TOUCH_REQ=false;
+const WHO=['o1'],TOUCH_REQ=true;   /* 12/13 Baruch: on — an order sent here marks the open request 'ordered' for the men */
 const OK=()=>{const m=ME();return !!m&&(m.role==='owner'||WHO.indexOf(m.id)>=0);};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0;};
