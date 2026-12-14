@@ -14,7 +14,7 @@ let SR=null;   // the screens live in a shadow root, so the app's own styles (.s
 const $=id=>(SR&&SR.getElementById(id))||document.getElementById(id);
 const esc=x=>String(x==null?'':x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ME=()=>{try{return me();}catch(e){return null;}};
-const WHO=['o1'],TOUCH_REQ=true;   /* 12/13 Baruch: on — an order sent here marks the open request 'ordered' for the men */
+const WHO=['o1','o2'],TOUCH_REQ=true;   /* 12/13 Baruch: on — an order sent here marks the open request 'ordered' for the men. 12/14 Baruch: opened for Menachem (o2), the whole page. */
 const OK=()=>{const m=ME();return !!m&&(m.role==='owner'||WHO.indexOf(m.id)>=0);};
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const num=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^0-9.\-]/g,''));return isFinite(n)?n:0;};
