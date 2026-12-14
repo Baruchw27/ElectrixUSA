@@ -208,7 +208,9 @@ function order(rid){const m=reqs().find(x=>x.id===rid);if(!m)return;const C=comp
     lines:g.items.map(l=>{const c=C.cell(q,l);return {k:l.k,key:key(l),t:l.t,q:l.q,u:l.u,p:c.p,tot:c.tot};}),fee:num(q&&q.fee),quote:q&&q.id,log:[{ts:Date.now(),by:(ME()||{}).id,txt:'Order made from the quote'}]};A('po').push(o);ids.push(o.id);});
   if(!ids.length){say('No prices to order from');return;}sv();nav('send',ids[0]);}
 function setNeed(rid,v){const m=reqs().find(x=>x.id===rid);if(!m)return;const t=v?new Date(v).getTime():0;if(v&&!isFinite(t))return;m.needAt=t||0;try{liTouch('mats',m);}catch(e){sv();}R(true);}
-function setEta(id,v){const o=A('po').find(x=>x.id===id);if(!o)return;const t=v?new Date(v).getTime():0;o.eta=isFinite(t)?t:0;sv();R(true);}
+function setEta(id,v){const o=A('po').find(x=>x.id===id);if(!o)return;const t=v?new Date(v).getTime():0;o.eta=isFinite(t)?t:0;sv();etaToReq(o.req);R(true);}
+/* the men cannot read the orders (prices), so the day it arrives is copied onto the request itself: only the time, nothing else */
+function etaToReq(rid){if(!TOUCH_REQ||!rid)return;const m=reqs().find(x=>x.id===rid);if(!m)return;const es=ordersOf(rid).filter(o=>o.st!=='delivered'&&+o.eta>0).map(o=>+o.eta);const v=es.length?Math.min.apply(null,es):0;if((+m.etaAt||0)===v)return;m.etaAt=v;try{liTouch('mats',m);}catch(e){sv();}}
 /* what to check before ordering */
 function warns(m,C,P,B){const w=[],Qs=s=>C.qs.find(x=>x.sup===s);
   if(P.miss.length&&C.qs.length)w.push(['r','<b>No price for '+P.miss.length+' item'+(P.miss.length>1?'s':'')+'.</b> '+esc(P.miss.map(l=>l.t).join(', ').slice(0,120))]);
@@ -239,8 +241,8 @@ function ordText(o){const m=(D.mats||[]).find(x=>x.id===o.req)||{};return 'Order
 function sent(id,via,stay){const o=A('po').find(x=>x.id===id);if(!o)return;if(o.st==='new'){o.st='ordered';o.via=via;o.sentAt=Date.now();(o.log=o.log||[]).push({ts:Date.now(),by:(ME()||{}).id,txt:'Ordered by '+VIA[via]});
     const m=(D.mats||[]).find(x=>x.id===o.req);if(TOUCH_REQ&&m&&m.status==='open'){m.status='ordered';m.st='ordered';m.stAt=Date.now();m.stBy=(ME()||{}).id;}sv();}
   const nx=ordersOf(o.req).find(x=>x.st==='new');setTimeout(()=>nav(nx?'send':'order',nx?nx.id:o.id),stay?0:600);}
-function setSt(id,st){const o=A('po').find(x=>x.id===id);if(!o)return;o.st=st;(o.log=o.log||[]).push({ts:Date.now(),by:(ME()||{}).id,txt:ST[st]});sv();R();}
-function delOrder(id){D.po=A('po').filter(o=>o.id!==id);sv();nav('orders');}
+function setSt(id,st){const o=A('po').find(x=>x.id===id);if(!o)return;o.st=st;(o.log=o.log||[]).push({ts:Date.now(),by:(ME()||{}).id,txt:ST[st]});sv();etaToReq(o.req);R();}
+function delOrder(id){const o0=A('po').find(o=>o.id===id);D.po=A('po').filter(o=>o.id!==id);sv();if(o0)etaToReq(o0.req);nav('orders');}
 /* invoices */
 function vInv(){const os=A('po').filter(o=>o.st!=='new').sort((a,b)=>b.ts-a.ts),w=os.filter(o=>!o.inv),h=os.filter(o=>o.inv);
   return '<div class="c"><h2>Invoices in <small>'+h.length+'</small></h2>'+(h.map(o=>{const d=invDiff(o);return row(esc(SUP(o.sup).name)+' '+esc(o.inv.no||''),'Order '+esc(o.no)+' · '+esc(siteName(o.site))+' · '+day(o.inv.ts),$m(d.bil),ch(d.over>0.005?(o.inv.ok?'Accepted':o.inv.credit?'Credit asked':$m(d.over)+' over'):'Matches',d.over>0.005&&!o.inv.ok?'d':'g'),go('invoice',"'"+o.id+"'"));}).join('')||none('No invoices yet.'))+'</div>'
@@ -522,6 +524,6 @@ function hook(){const wrap=(get,set,after)=>{try{const g=get();if(typeof g!=='fu
   wrap(()=>typeof save==='function'?save:null,f=>{save=f;window.save=f;},later);
   wrap(()=>typeof setRole==='function'?setRole:null,f=>{setRole=f;window.setRole=f;},()=>setTimeout(ensure,50));
   try{if(!hook.mo){hook.mo=new MutationObserver(()=>{if(SR)R(true);});hook.mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}}catch(e){}}
-window.P31={open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,plan,lines,book,OK,needAt,orderBy,stage,root:()=>SR}};
+window.P31={art:{bulb:BULB,bg:BULBBG},open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,plan,lines,book,OK,needAt,orderBy,stage,root:()=>SR}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();setTimeout(hook,1500);
 })();
