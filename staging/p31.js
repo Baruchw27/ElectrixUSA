@@ -76,6 +76,10 @@ const CSS=`#p31{--card:#fff;--ink:#212229;--mut:#6e6f7b;--soft:#f1f1f4;--soft2:#
 #p31 *{box-sizing:border-box}#p31 .w{max-width:1180px;margin:0 auto;padding:0 14px}
 #p31 .hd{background:var(--hd);color:#fff;padding:14px 0 22px;border-radius:0 0 28px 28px}
 #p31 .top{display:flex;justify-content:space-between;align-items:center;gap:10px}#p31 .wm{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:700;cursor:pointer}#p31 .wm span{color:#ff5a4f;font-weight:500}
+#p31 .x.mb{position:relative}#p31 .x.mb u{position:absolute;top:-5px;right:-5px;min-width:19px;height:19px;border-radius:10px;background:#6e6f7b;color:#fff;font-size:11px;font-weight:800;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:0 4px;box-sizing:border-box}#p31 .x.mb u.nw{background:#e92c2b}
+#p31 .shbg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000}#p31 .sh{position:fixed;left:0;right:0;bottom:0;z-index:9001;background:var(--shb,#f1f1f4);border-radius:24px 24px 0 0;padding:8px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.35);max-width:640px;margin:0 auto;display:flex;flex-direction:column;max-height:78vh}#p31.dk .sh{--shb:#111113}
+#p31 .sh .gr{width:44px;height:5px;border-radius:3px;background:var(--bd);margin:0 auto 8px;cursor:pointer;flex:0 0 auto}#p31 .shh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex:0 0 auto}#p31 .shh b{font-size:17px;display:block}#p31 .shh small{font-size:12.5px;color:var(--mut)}#p31 .shh .x{background:var(--soft);color:var(--ink);width:34px;height:34px;font-size:15px}
+#p31 .shl{overflow-y:auto;flex:1 1 auto;min-height:90px;padding:4px 0 6px}#p31 .whoL{font-size:11.5px;font-weight:700;color:var(--mut);margin:10px 4px -4px}#p31 .sh .wr{flex:0 0 auto}
 #p31 .x{width:38px;height:38px;border-radius:50%;border:0;background:#3b3c47;color:#fff;font-size:17px;font-weight:600;cursor:pointer;flex:0 0 auto}
 #p31 nav{display:flex;gap:18px;margin-top:14px;overflow-x:auto;scrollbar-width:none}#p31 nav::-webkit-scrollbar{display:none}
 #p31 nav button{border:0;background:none;font:inherit;font-size:14px;font-weight:500;color:#a0a1ad;padding:6px 0 7px;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer}#p31 nav button.on{color:#fff;font-weight:700;border-bottom-color:#e92c2b}@media(max-width:480px){#p31 nav{gap:8px;justify-content:space-between}#p31 nav button{font-size:13px}}#p31 .cht.np .chh,#p31 .cht.np .cells{grid-template-columns:repeat(var(--n),1fr)}#p31 .cht.np .chh>span:first-child,#p31 .cht.np .cells>span:first-child{display:none}
@@ -142,7 +146,7 @@ function coil(p,txt,sub){const s=108,r=s/2-9,c=2*Math.PI*r;return '<svg width="'
 function scroller(){try{let e=document.getElementById('p31h');e=e&&e.parentNode;while(e&&e!==document.body&&e!==document.documentElement){const st=getComputedStyle(e);if(/(auto|scroll)/.test(st.overflowY)&&e.scrollHeight>e.clientHeight+4)return e;e=e.parentNode;}}catch(e){}return document.scrollingElement||document.documentElement;}
 function open(tab){if(!OK())return;const pg=document.getElementById('pg-mat');if(!pg)return;seed();let host=document.getElementById('p31h');if(!host||host.parentNode!==pg){if(host)host.remove();host=document.createElement('div');host.id='p31h';pg.insertBefore(host,pg.firstChild);}
   host.style.setProperty('display','block','important');css();pg.classList.add('p31in');SR=host.shadowRoot||host.attachShadow({mode:'open'});
-  SR.innerHTML='<style>'+CSS+'</style><div id="p31"><div class="hd"><div class="w"><div class="top"><div class="wm" onclick="'+go('home')+'">'+BULB+'<div>Electrix <span>Purchasing</span></div></div><button class="x" id="p31x" aria-label="Close" onclick="P31.x()">✕</button></div><nav id="p31n"></nav><div id="p31t"></div></div></div><div class="w"><main id="p31b"></main></div></div>';
+  SR.innerHTML='<style>'+CSS+'</style><div id="p31"><div class="hd"><div class="w"><div class="top"><div class="wm" onclick="'+go('home')+'">'+BULB+'<div>Electrix <span>Purchasing</span></div></div><div style="display:flex;gap:10px;align-items:center"><button class="x mb" id="p31mb" aria-label="Messages" style="display:none" onclick="P31.chat()"><svg viewBox="0 0 24 24" width="19" height="19" style="display:block;margin:auto"><path d="M4 5.5h16v10.5H10l-4.5 3.6V16H4z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg><u id="p31mu"></u></button><button class="x" id="p31x" aria-label="Close" onclick="P31.x()">✕</button></div></div><nav id="p31n"></nav><div id="p31t"></div></div></div><div class="w"><main id="p31b"></main></div><div id="p31sh"></div></div>';
   if(typeof tab==='string'&&tab){V={tab:tab==='back'?'home':tab};HIST=[];}SQ='';R();}
 function close(){const h=document.getElementById('p31h');if(h)h.remove();const pg=document.getElementById('pg-mat');if(pg)pg.classList.remove('p31in');SR=null;}
 function css(){if(document.getElementById('p31css'))return;const st=document.createElement('style');st.id='p31css';st.textContent='#pg-mat.p31in{padding:0!important}#pg-mat.p31in>*:not(#p31h){display:none!important}';document.head.appendChild(st);}
@@ -152,7 +156,7 @@ function xit(){if(!SR)return;if(HIST.length){V=HIST.pop();SQ='';R();return;}if(P
 function R(keep){const n=$('p31n');if(!n)return;const el=$('p31'),sc=scroller(),y=sc?sc.scrollTop:0;const top=TOPOF(V.tab);try{el.classList.toggle('dk',document.documentElement.dataset.theme==='dark');}catch(e){}const xb=$('p31x');if(xb)xb.style.display=PARENT[V.tab]||HIST.length?'':'none';
   n.innerHTML=TABS.map(t=>'<button class="'+(t[0]===top?'on':'')+'" onclick="'+go(t[0])+'">'+t[1]+'</button>').join('');n.style.display=PARENT[V.tab]?'none':'';
   let h='';try{h=({home:vHome,req:vReq,quote:vQuote,ask:vAsk,orders:vOrders,order:vOrder,send:vSend,inv:vInv,invoice:vInvoice,prices:vPrices,item:vItem,sups:vSups,sup:vSup,jobs:vJobs,job:vJob}[V.tab]||vHome)();}catch(e){console.warn('p31',e);h='<div class="c" style="margin-top:14px">Something went wrong on this screen. '+esc(e.message||e)+'</div>';}
-  if(typeof h==='string')h={t:'',b:'<div style="height:14px"></div>'+h};const tp=$('p31t');if(tp.__h!==h.t){tp.innerHTML=h.t||'';tp.__h=h.t;}$('p31b').innerHTML=h.b||'';if(keep&&sc)sc.scrollTop=y;}
+  if(typeof h==='string')h={t:'',b:'<div style="height:14px"></div>'+h};const tp=$('p31t');if(tp.__h!==h.t){tp.innerHTML=h.t||'';tp.__h=h.t;}$('p31b').innerHTML=h.b||'';if(keep&&sc)sc.scrollTop=y;try{if(CHAT&&!(V.tab==='req'&&V.a===CHAT))CHAT='';chatBtn();chatDraw();}catch(e){}}
 function nav(tab,a,b){if(tab==='back'||tab==='reqs'||tab==='today')tab='home';if(!SR||!document.getElementById('p31h')){open();}if(!PARENT[tab])HIST=[];else if(V&&V.tab&&!(V.tab===tab&&V.a===a))HIST.push(V);if(HIST.length>12)HIST.shift();V={tab,a,b};SQ='';EDITK='';R();try{const h=document.getElementById('p31h'),sc=scroller();if(sc&&h){const top=h.getBoundingClientRect().top;if(top<0)sc.scrollTop+=top;}}catch(e){}}
 
 const reqState=m=>{const os=ordersOf(m.id),qs=quotesOf(m.id);if(os.length)return os.every(o=>o.st==='delivered')?['Delivered','g']:os.some(o=>o.st==='new')?['Order not sent','d']:['Ordered','g'];
@@ -405,10 +409,26 @@ function act(what,rid,k,v){const m=reqs().find(x=>x.id===rid);if(!m)return;const
   setTimeout(()=>R(true),0);}
 let HISTON='';
 
+/* messages: a button on top with a number, the conversation slides up from the bottom (12/14 Baruch: "messages 1") */
+let CHAT='',CHATSIG='';
+const seenAll=()=>{try{return JSON.parse(localStorage.getItem('p31seen')||'{}')||{};}catch(e){return {};}};
+const seenKey=rid=>((ME()||{}).id||'')+'|'+rid;
+function markSeen(rid){try{const o=seenAll();o[seenKey(rid)]=Date.now();localStorage.setItem('p31seen',JSON.stringify(o));}catch(e){}}
+function unread(m){let cs=[];try{cs=liComments(m);}catch(e){}const meId=(ME()||{}).id,sn=+seenAll()[seenKey(m.id)]||0;return {all:cs.length,nw:cs.filter(c=>c.by!==meId&&(+c.ts||0)>sn).length};}
+function chatBtn(){const b=$('p31mb'),u=$('p31mu');if(!b||!u)return;const m=V&&V.tab==='req'?reqs().find(x=>x.id===V.a):null;if(!m){b.style.display='none';if(CHAT){CHAT='';chatDraw();}return;}
+  b.style.display='';const n=unread(m);u.textContent=n.nw||n.all||'';u.className=n.nw?'nw':'';u.style.display=n.nw||n.all?'':'none';}
+function chatDraw(force){const el=$('p31sh');if(!el)return;const m=CHAT?reqs().find(x=>x.id===CHAT):null;if(!m){if(el.innerHTML)el.innerHTML='';CHATSIG='';return;}
+  let cs=[];try{cs=liComments(m);}catch(e){}const sig=m.id+'|'+cs.length+'|'+((cs[cs.length-1]||{}).ts||0);if(!force&&sig===CHATSIG)return;CHATSIG=sig;
+  const ta=$('p31m'),draft=ta?ta.value:'',meId=(ME()||{}).id,ppl=[...new Set([m.from,m.to].concat(cs.map(c=>c.by)).filter(Boolean))].map(id=>esc(String(who(id)).split(' ')[0])).join(', ');
+  el.innerHTML='<div class="shbg" onclick="P31.chat()"></div><div class="sh" role="dialog" aria-label="Messages"><div class="gr" onclick="P31.chat()"></div><div class="shh"><div><b>'+esc(siteName(m.site)||m.addr||'Request')+'</b><small>Messages on this request'+(ppl?' · '+ppl:'')+'</small></div><button class="x" aria-label="Close messages" onclick="P31.chat()">✕</button></div><div class="shl" id="p31ml">'
+   +(cs.map(c=>(c.by===meId?'':'<div class="whoL">'+esc(who(c.by))+'</div>')+'<div class="'+(c.by===meId?'me':'ot')+'">'+esc(c.text||'')+'<small>'+(dayName(c.ts)==='today'?'':cap(dayName(c.ts))+' ')+tm(c.ts)+'</small></div>').join('')||'<div class="mut" style="font-size:14px;padding:18px 4px;text-align:center">No messages on this request yet.</div>')
+   +'</div><div class="wr"><textarea id="p31m" rows="1" placeholder="Write a message"></textarea><button aria-label="Send" onclick="P31.say(\''+m.id+'\')">↑</button></div></div>';
+  const t2=$('p31m');if(t2&&draft)t2.value=draft;const l=$('p31ml');if(l)l.scrollTop=l.scrollHeight;markSeen(m.id);chatBtn();}
+function chatToggle(){if(CHAT){CHAT='';chatDraw();chatBtn();return;}if(!V||V.tab!=='req')return;CHAT=V.a;chatDraw(true);}
 function msgs(m){let cs=[];try{cs=liComments(m);}catch(e){}const meId=(ME()||{}).id;
   return (cs.map(c=>'<div class="'+(c.by===meId?'me':'ot')+'">'+esc(c.text||'')+'<small>'+esc(who(c.by))+', '+(dayName(c.ts)==='today'?'':cap(dayName(c.ts))+' ')+tm(c.ts)+'</small></div>').join('')||'<div class="mut" style="font-size:13.5px;padding:0 4px">No messages on this request yet.</div>')
    +'<div class="wr"><textarea id="p31m" rows="1" placeholder="Write a message"></textarea><button aria-label="Send" onclick="P31.say(\''+m.id+'\')">↑</button></div>';}
-function sayMsg(rid){const m=reqs().find(x=>x.id===rid),ta=$('p31m');if(!m||!ta||!ta.value.trim())return;m['lc_'+uid('c')]={by:(ME()||{}).id,ts:Date.now(),text:ta.value.trim()};try{liTouch('mats',m);}catch(e){sv();}R(true);}
+function sayMsg(rid){const m=reqs().find(x=>x.id===rid),ta=$('p31m');if(!m||!ta||!ta.value.trim())return;m['lc_'+uid('c')]={by:(ME()||{}).id,ts:Date.now(),text:ta.value.trim()};ta.value='';try{liTouch('mats',m);}catch(e){sv();}R(true);chatDraw(true);}
 function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This request is gone.');const C=compare(m),P=plan(m,C),B=book(),os=ordersOf(m.id),s=stage(m),L=C.L,st=READ[m.id]||'';
   const pdfs=(Array.isArray(m.pdfs)?m.pdfs:[]),ps=papersOf(m.id),unread=pdfs.filter(p=>p&&p.id&&!ps.some(q=>q.fileId===p.id)),n=needAt(m),sent=os.filter(o=>o.st!=='new'),nw=os.find(o=>o.st==='new');
   const ob=!sent.length&&n?orderBy(m,P.by.map(x=>x.sup)):0,src={garage:'from the garage',pickup:'picked up',deliver:'delivered to the job'}[m.src]||'';
@@ -440,8 +460,8 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
   let src2='';try{src2=String(MC_SRC[mcSrc(m)][1]).replace(' — ',', ').toLowerCase();}catch(e){}
   let low='<div style="height:14px"></div>'+fold('det','Details',esc(src2||'job, where from, status'),LS.details.replace(/^<div class="sec">.*?<\/div>/,''))
     +fold('pap','Papers',pdfs.length?(unread.length?unread.length+' not read yet':ps.filter(p=>p.sup).length+' of '+pdfs.length+' read'):'none yet',papH)
-    +fold('his','History','',('<div class="c">'+(HISTON===m.id?'<slot name="hist"></slot>':'<button class="bt" onclick="P31.act(\'hist\',\''+m.id+'\')">Show who changed what</button>')+'</div>'))
-    +sec('Messages',(()=>{try{return liComments(m).length||'';}catch(e){return '';}})())+msgs(m);
+    +fold('his','History','',('<div class="c">'+(HISTON===m.id?'<slot name="hist"></slot>':'<button class="bt" onclick="P31.act(\'hist\',\''+m.id+'\')">Show who changed what</button>')+'</div>'));
+
   return {t,b:'<div class="two"><div>'+left+'</div><div>'+right+'</div></div>'+low};}
 
 /* ───── ask the suppliers for a price ───── */
@@ -499,6 +519,6 @@ function hook(){const wrap=(get,set,after)=>{try{const g=get();if(typeof g!=='fu
   wrap(()=>typeof save==='function'?save:null,f=>{save=f;window.save=f;},later);
   wrap(()=>typeof setRole==='function'?setRole:null,f=>{setRole=f;window.setRole=f;},()=>setTimeout(ensure,50));
   try{if(!hook.mo){hook.mo=new MutationObserver(()=>{if(SR)R(true);});hook.mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}}catch(e){}}
-window.P31={open,close,x:xit,go:nav,act,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,plan,lines,book,OK,needAt,orderBy,stage,root:()=>SR}};
+window.P31={open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,plan,lines,book,OK,needAt,orderBy,stage,root:()=>SR}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();setTimeout(hook,1500);
 })();
