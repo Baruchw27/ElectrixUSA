@@ -65,7 +65,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vh200c1214';</script><script src="config.js?vh165c1206"></script>
+<script>window.EX_VER='vh201c1216';</script><script src="config.js?vh165c1206"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vh187c1210"></script><script src="geofence.js?vh187c1210"></script>
 <script src="extras.js?vh165c1206"></script>
@@ -3513,7 +3513,8 @@ const travelMiMin=()=>D.travelMi!=null&&D.travelMi!==''?+D.travelMi:15;   // Bar
 const isLocalTrip=(s)=>!(s&&s.trip&&+s.trip.mi>travelMiMin());
 // Hourly rates (coll 'rates', id = worker id): the server lets only the owner and Payroll read or change them
 D.rates=D.rates||[];
-function rateOf(who){const r=(D.rates||[]).find(x=>x&&x.id===who&&!x.deleted);return r&&r.rate!=null&&r.rate!==''?+r.rate:null;}
+// Baruch 12/16: a raise counts only from its first week (r.from = that week's Sunday) — earlier weeks keep the rate from before (r.prevRate)
+function rateOf(who,wk){const r=(D.rates||[]).find(x=>x&&x.id===who&&!x.deleted);if(r&&wk&&r.from&&String(wk)<String(r.from)&&r.prevRate!=null&&r.prevRate!=='')return +r.prevRate;return r&&r.rate!=null&&r.rate!==''?+r.rate:null;}
 function setTravelMin(){const v=prompt(t('Travel pay only for jobs more than how many road miles from the office?'),travelMiMin());if(v===null)return;const n=parseFloat(v);if(isNaN(n)||n<0){toast(t('Type a number'));return;}D.travelMi=n;save();try{renderTravel();}catch(e){}try{renderPunch();}catch(e){}toast('✓ '+t('Travel pay starts past')+' '+n+' '+t('miles'),'green');}
 // Baruch 11/8: Travel To (first clock-in of the day) and Travel Home (last clock-out), each = one-way drive minutes / 60 × his hourly rate.
 // The server makes the travel records (private.travel_rebuild); the phone only shows them.
@@ -4635,7 +4636,7 @@ function laborModel(from,until,H){const wk={},pay={},paidTr={};const wkey=ts=>dk
   (D.fcpay||[]).forEach(c=>{if(!c||c.deleted||!c.periodBegin)return;const k=c.who+'|'+c.periodBegin;const o=pay[k]||(pay[k]={wages:0,h:0,tr:0,gross:0,ot:0});o.wages+=(+c.reg||0)+(+c.ot||0);o.h+=(+c.regH||0)+(+c.otH||0);o.ot+=+c.otH||0;o.tr+=+c.travel||0;o.gross+=+c.gross||0;if(+c.travel>0)paidTr[k]=1;});
   const perHour=k=>{const P=pay[k];if(P&&P.h>0)return {r:P.wages/P.h,est:false};
   // Baruch 11/22: a paid week whose checks net to 0 hours (check cancelled, e.g. a loan taken back) costs what payroll paid, spread over his punched hours
-  if(P&&(wk[k]||0)>0)return {r:Math.max(0,P.wages)/wk[k],est:false};const who=k.split('|')[0];const r=rateOf(who);if(r==null)return {r:0,est:true,none:true};const h=wk[k]||0;const ot=Math.max(0,h-OT_AFTER);return {r:h?r*(h+0.5*ot)/h:r,est:true};};
+  if(P&&(wk[k]||0)>0)return {r:Math.max(0,P.wages)/wk[k],est:false};const who=k.split('|')[0];const r=rateOf(who,k.split('|')[1]);if(r==null)return {r:0,est:true,none:true};const h=wk[k]||0;const ot=Math.max(0,h-OT_AFTER);return {r:h?r*(h+0.5*ot)/h:r,est:true};};
   return {wk,pay,wkey,perHour,paidTr};}
 function repLabor(from,until,money_,H){const L=laborModel(from,until,H);const inR=ts=>ts>=from&&ts<until;
   const pun=repPun(from,until,H);const wkOf=p=>p.wk||L.wkey(p.in);
@@ -6064,7 +6065,7 @@ document.addEventListener&&document.addEventListener('visibilitychange',()=>{if(
 })();
 
 </script>
-<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh176c1207"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh178c1207"></script><script src="p11.js?vh200c1214"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh187c1210"></script><script src="p14.js?vh178c1207"></script><script src="p15.js?vh187c1210"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh190c1213"></script><script src="p18.js?vh165c1206"></script><script src="p19.js?vh187c1210"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh186c1209"></script><script src="p22.js?vh187c1210"></script><script src="p23.js?vh185c1209"></script><script src="p24.js?vh183c1208"></script><script src="p26.js?vh185c1209"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh182c1208"></script><script src="p29.js?vh178c1207"></script><script src="p30.js?vh178c1207"></script><script src="p31.js?vh200c1214"></script><script src="yi_words.js?vh183c1208"></script><script src="yi.js?vh165c1206"></script>
+<script src="scanner-v2.js?vh165c1206"></script><script src="scanner-v2-ui.js?vh165c1206"></script><script src="sched-v21.js?vh165c1206"></script><script src="p2.js?vh165c1206"></script><script src="p4.js?vh165c1206"></script><script src="p5.js?vh165c1206"></script><script src="p6.js?vh165c1206"></script><script src="p7.js?vh176c1207"></script><script src="p8.js?vh165c1206"></script><script src="p9.js?vh165c1206"></script><script src="p10.js?vh178c1207"></script><script src="p11.js?vh200c1214"></script><script src="p12.js?vh165c1206"></script><script src="p13.js?vh187c1210"></script><script src="p14.js?vh178c1207"></script><script src="p15.js?vh187c1210"></script><script src="p16.js?vh165c1206"></script><script src="p17.js?vh190c1213"></script><script src="p18.js?vh201c1216"></script><script src="p19.js?vh187c1210"></script><script src="p20.js?vh165c1206"></script><script src="p21.js?vh186c1209"></script><script src="p22.js?vh187c1210"></script><script src="p23.js?vh185c1209"></script><script src="p24.js?vh183c1208"></script><script src="p26.js?vh185c1209"></script><script src="p27.js?vh165c1206"></script><script src="p28.js?vh182c1208"></script><script src="p29.js?vh178c1207"></script><script src="p30.js?vh178c1207"></script><script src="p31.js?vh200c1214"></script><script src="yi_words.js?vh183c1208"></script><script src="yi.js?vh165c1206"></script>
 
 <script>
 // T1 personal Trello: a person's own Trello boards (all of them) on their own Tasks page. Only they see it (and the owner,
