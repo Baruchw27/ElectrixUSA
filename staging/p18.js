@@ -64,7 +64,7 @@ function calc(a,b){const L=laborModel(a,b,H);const inR=ts=>ts>=a&&ts<b;
   Object.keys(wkH).forEach(k=>{const [who,wk]=k.split('|');const w=tsOf(wk);if(w<a-DAY||w>=b)return;
     const c=(D.fcpay||[]).filter(x=>x&&!x.deleted&&x.who===who&&x.periodBegin===wk);let oh=0,op=0;
     if(c.length){c.forEach(x=>{oh+=+x.otH||0;op+=+x.ot||0;});}
-    else{const h=L.wk[k]||0;oh=Math.max(0,h-OT_AFTER);const r=rateOf(who);op=r!=null?oh*r*1.5:0;}
+    else{const h=L.wk[k]||0;oh=Math.max(0,h-OT_AFTER);const r=rateOf(who,wk);op=r!=null?oh*r*1.5:0;}
     if(oh>0){const P1=pp(who);P1.otH+=oh;P1.otPay+=op;tot.otH+=oh;tot.otPay+=op;P1.otWk=Math.max(P1.otWk||0,L.wk[k]||0);}});
   const stores={},mats=[],gas=[];
   (D.exps||[]).forEach(x=>{if(!x||x.deleted||!x.date||!inR(tsOf(x.date)))return;const v=+x.amt||0;
