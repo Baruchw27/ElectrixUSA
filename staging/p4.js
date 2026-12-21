@@ -122,7 +122,7 @@ function myTask(j,m){try{return has(j,m.id)||(m.crew&&has(j,m.crew));}catch(e){r
 function eventsFor(k,m){ // one day's list: [{kind,at,tm,title,sub,open}]
   const L=[];const dayStart=new Date(k+'T00:00').getTime(),dayEnd=dayStart+86400000;
   (D.meets||[]).forEach(x=>{if(!(x.at>=dayStart&&x.at<dayEnd))return;if(x.insp&&m.role==='worker')return;let mine=true;try{mine=inMeet(x,m.id);}catch(e){}if(!mine)return;
-    L.push({kind:x.insp?'insp':'meet',at:x.at,tm:fmtT(x.at),title:x.title,sub:(x.site?siteN(x.site):'')+(x.note&&!x.insp?' · '+x.note:''),open:()=>{try{if(canEditMeet(x,m))openMeet(x.id);else if(x.site)openFolder(x.site);}catch(e){}}});});
+    L.push({kind:x.insp?'insp':'meet',dir:(()=>{try{return P15.meetDir(x);}catch(e){return '';}})(),at:x.at,tm:fmtT(x.at),title:x.title,sub:(x.site?siteN(x.site):'')+(x.note&&!x.insp?' · '+x.note:''),open:()=>{try{if(window.P15&&P15.meet){P15.meet(x.id);return;}if(canEditMeet(x,m))openMeet(x.id);else if(x.site)openFolder(x.site);}catch(e){}}});});
   (D.jobs||[]).forEach(j=>{if(j.status==='done')return;if(!(myTask(j,m)||(boss(m)&&P4.filter==='all'&&false)))return;if(dueKey(j)!==k)return;
     L.push({kind:'task',at:dayStart+8*3600000,tm:tt('Due'),title:j.desc,sub:(j.site?siteN(j.site):'')+(j.from&&j.from!==m.id?' · '+nameOf(j.from):''),open:()=>{try{openJobDetail(j.id);}catch(e){}}});});
   if(boss(m)){(D.crews||[]).forEach(c=>{let r=null;try{r=schedDay(c.id+'|'+k);}catch(e){}if(!r||!r.site)return;let mins=null;try{const a=rawDayAsgs(c.id+'|'+k)[0];if(a&&a.start!=null)mins=a.start;}catch(e){}
@@ -161,7 +161,7 @@ function renderCalP4(){
    +comingUp(m);
   P4._ev=ev;}
 const KIND=e=>({meet:tt('Meeting'),task:tt('Task'),crew:tt('Crew'),insp:tt('Inspection'),off:tt('Time off')}[e.kind]);
-function evHtml(e,oc){return '<div class="p4ev" style="border-left-color:'+COL[e.kind]+'" onclick="'+oc+'"><div class="tm">'+esc(e.tm||'—')+'<small>'+esc(KIND(e))+'</small></div><div class="what"><b>'+esc(e.title)+'</b>'+(e.sub?'<span>'+esc(e.sub)+'</span>':'')+'</div></div>';}
+function evHtml(e,oc){return '<div class="p4ev" style="border-left-color:'+COL[e.kind]+'" onclick="'+oc+'"><div class="tm">'+esc(e.tm||'—')+'<small>'+esc(KIND(e))+'</small></div><div class="what"><b>'+esc(e.title)+'</b>'+(e.sub?'<span>'+esc(e.sub)+'</span>':'')+'</div>'+(e.dir?'<a href="'+esc(e.dir)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" aria-label="'+esc(tt('Directions'))+'" style="flex:0 0 auto;align-self:center;margin-left:8px;padding:8px 12px;border-radius:10px;background:#1a73e8;color:#fff;font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap">📍 '+esc(tt('Directions'))+'</a>':'')+'</div>';}
 function comingUp(m){ // the next 7 days after the picked one, meetings / tasks / inspections only (crews live on the Schedule page)
   const base=new Date(P4.day+'T12:00');let h='';P4._up=[];
   for(let i=1;i<=7;i++){const d=new Date(base);d.setDate(base.getDate()+i);const k=dk(d);const L=eventsFor(k,m).filter(e=>e.kind!=='crew'&&e.kind!=='off');if(!L.length)continue;
