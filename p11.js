@@ -57,7 +57,7 @@ trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 
 const I=(n,s,w)=>'<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IP[n]||'')+'</svg>';
 
 /* ---------- Spanish ---------- */
-const S_ES={"On the way":"En camino","Arrives":"Llega","Needed at the job":"Se necesita en el trabajo","When does it have to be at the job?":"¿Cuándo tiene que estar en el trabajo?","today":"hoy","tomorrow":"mañana","Today":"Hoy","Pick a day":"Elegir día","Other time":"Otra hora","Something is missing":"Falta algo","{n} delivery today":"{n} entrega hoy","{n} deliveries today":"{n} entregas hoy","{n} on order":"{n} en pedido","{n} waiting for Menachem":"{n} esperando a Menachem","Nothing open":"Nada abierto","Write a message":"Escribe un mensaje","No messages yet.":"Todavía no hay mensajes.","Messages on this request":"Mensajes de este pedido","Close":"Cerrar","When is it needed at the job":"Cuándo se necesita en el trabajo","New request":"Nuevo pedido","Open":"Abiertos","Done":"Terminados","Say it":"Dilo","Photo":"Foto","Order again":"Pedir otra vez","Kits":"Kits",
+const S_ES={"Who is it for":"Para quién es","Someone else":"Otra persona","They see this request and get told when it arrives.":"Ven este pedido y reciben aviso cuando llega.","Search a name":"Buscar un nombre","Nobody found":"No se encontró a nadie","for":"para","Take a picture of the material":"Tome una foto del material","Add another picture":"Agregar otra foto","It's here":"Ya llegó","Arrived":"Llegó","Marked as arrived.":"Marcado como recibido.","Material arrived at":"El material llegó a","picture":"foto","pictures":"fotos","New picture of the material at":"Nueva foto del material en","Material for you":"Material para usted","Up to {n} pictures":"Máximo {n} fotos","On the way":"En camino","Arrives":"Llega","Needed at the job":"Se necesita en el trabajo","When does it have to be at the job?":"¿Cuándo tiene que estar en el trabajo?","today":"hoy","tomorrow":"mañana","Today":"Hoy","Pick a day":"Elegir día","Other time":"Otra hora","Something is missing":"Falta algo","{n} delivery today":"{n} entrega hoy","{n} deliveries today":"{n} entregas hoy","{n} on order":"{n} en pedido","{n} waiting for Menachem":"{n} esperando a Menachem","Nothing open":"Nada abierto","Write a message":"Escribe un mensaje","No messages yet.":"Todavía no hay mensajes.","Messages on this request":"Mensajes de este pedido","Close":"Cerrar","When is it needed at the job":"Cuándo se necesita en el trabajo","New request":"Nuevo pedido","Open":"Abiertos","Done":"Terminados","Say it":"Dilo","Photo":"Foto","Order again":"Pedir otra vez","Kits":"Kits",
 "Search 12/2, GFI, 4 square…":"Buscar 12/2, GFI, caja 4…","My usual":"Lo de siempre","Browse all materials":"Ver todos los materiales","My list":"Mi lista",
 "Review & send":"Revisar y enviar","All materials":"Todos los materiales","Search all materials":"Buscar en todos","Categories":"Categorías",
 "Something else":"Otra cosa","Type it, add a photo":"Escríbelo, agrega foto","Check the list":"Revisa la lista","You said":"Dijiste","Photo of a list":"Foto de una lista",
@@ -160,11 +160,11 @@ function search(q,lim){lim=lim||40;q=String(q||'').trim();if(!q)return [];const 
   return [...out.values()].slice(0,lim);}
 
 /* ---------- state ---------- */
-let CART=[];let JOB={site:'',addr:''};let WHEN='Now';let SRC='deliver';let NOTE='';let PHOTOS=[];let PDFS=[],PDFS_BY='';let SPOKEN='';let FOUND=[];
+let CART=[];let FOR=[];let JOB={site:'',addr:''};let WHEN='Now';let SRC='deliver';let NOTE='';let PHOTOS=[];let PDFS=[],PDFS_BY='';let SPOKEN='';let FOUND=[];
 const ck=()=>'p11cart_'+((M()||{}).id||'x');
 function saveCart(){try{localStorage.setItem(ck(),JSON.stringify({c:CART,j:JOB,w:WHEN,s:SRC,n:NOTE,ts:Date.now()}));}catch(e){}}
 function loadCart(){try{const o=JSON.parse(localStorage.getItem(ck())||'null');if(o&&Date.now()-(o.ts||0)<3*86400000){CART=Array.isArray(o.c)?o.c:[];JOB=o.j||JOB;WHEN=o.w||WHEN;SRC=o.s||SRC;NOTE=o.n||'';return true;}}catch(e){}return false;}
-function clearCart(){CART=[];NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{NDAY='today';NTIME='now';NTIME_O=false;DSTRIP=false;}catch(e){}try{localStorage.removeItem(ck());}catch(e){}}
+function clearCart(){CART=[];FOR=[];try{forQ='';}catch(e){}NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{NDAY='today';NTIME='now';NTIME_O=false;DSTRIP=false;}catch(e){}try{localStorage.removeItem(ck());}catch(e){}}
 const cartN=()=>CART.length;
 function cartGet(sid,name){return sid?CART.find(c=>c.sid===sid):CART.find(c=>!c.sid&&norm(c.name)===norm(name));}
 function stepOf(s){return s&&isFt(s)?10:1;}
@@ -184,7 +184,7 @@ let zTop=120;
 function ovEl(id){let el=$(id);if(!el){el=document.createElement('div');el.id=id;el.className='ov hid p11ov p11';document.body.appendChild(el);}return el;}
 function open(id,html,sheet){const el=ovEl(id);el.classList.toggle('p11sheet',!!sheet);el.innerHTML=html;el.style.zIndex=String(zTop++);if(el.classList.contains('hid'))show(id);if(sheet){el.onclick=e=>{if(e.target===el)close(id);};}return el;}
 function close(id){const el=$(id);if(el&&!el.classList.contains('hid'))hide(id);}
-function closeAll(){['m-p11g','m-p11h','m-p11b','m-p11c','m-p11d','m-p11e','m-p11f','m-p11j','m-p11k','m-p11o','m-p11x','m-p11m','m-p11p','m-p11z'].forEach(close);}
+function closeAll(){['m-p11g','m-p11h','m-p11b','m-p11c','m-p11d','m-p11e','m-p11f','m-p11j','m-p11k','m-p11o','m-p11x','m-p11m','m-p11p','m-p11z','m-p11w'].forEach(close);}
 const opened=id=>{const el=$(id);return !!el&&!el.classList.contains('hid');};
 function hdr(title,left,act){return '<div class="p11hdr"><button class="p11hb" onclick="'+(act||'')+'" aria-label="'+E(L('Back'))+'">'+I(left||'back',22,2)+'</button><h3>'+E(title)+'</h3><span class="p11hb"></span></div>';}
 function stepper(key,n,st){const K=J(key);return '<div class="p11stp"><button onclick="P11.q(\''+K+'\','+(Math.max(0,(+n||0)-(st||1)))+')" aria-label="'+E(L('Less'))+'">'+I('minus',16,2.2)+'</button><input data-nomic="1" inputmode="decimal" value="'+E(fmt(n))+'" onchange="P11.q(\''+K+'\',this.value)" aria-label="'+E(L('How many'))+'"><button onclick="P11.q(\''+K+'\','+((+n||0)+(st||1))+')" aria-label="'+E(L('More'))+'">'+I('plus',16,2.2)+'</button></div>';}
@@ -428,6 +428,31 @@ function matchOne(it){const raw=norm(it.said||'').trim();let q=it.en||toEn(raw);
 /* ---------- F: review & send ---------- */
 const WHENS=[['Now','Now','clock'],['Tomorrow morning','Tomorrow',''],['This week','This week','']];
 const SRCS=[['deliver','Deliver','truck'],['garage','Garage','gar'],['pickup','Store','store']];
+/* 12/21 Baruch: the office makes a request FOR someone — those people (r.collab) see it, get told, and can say it arrived */
+let forQ='';
+const first=id=>{try{return String(nameOf(id)||'').split(' ')[0]}catch(e){return ''}};
+const canH=m=>{try{return !!m&&canHandleMat(m)}catch(e){return false}};
+function forSug(){const m=M()||{};const act=(D.emps||[]).filter(e=>e&&e.id&&!e.inactive&&e.id!==m.id);const by=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));const out=[];
+  act.filter(e=>e.role==='manager').sort(by).concat(act.filter(e=>e.lead&&e.role!=='manager').sort(by)).forEach(e=>{if(out.length<6&&!out.includes(e.id))out.push(e.id);});
+  FOR.forEach(id=>{if(!out.includes(id))out.push(id);});return out;}
+function forSec(){if(!canH(M()))return '';
+  return '<div class="p11sec">'+E(L('Who is it for'))+'</div><div class="p11chips">'+forSug().map(id=>{const on=FOR.includes(id);return '<button class="'+(on?'on':'')+'" onclick="P11.forT(\''+J(id)+'\')">'+(on?I('chk',14,2.6):'')+E(first(id))+'</button>';}).join('')
+   +'<button onclick="P11.forPick()">'+I('plus',15,2.2)+E(L('Someone else'))+'</button></div>'
+   +(FOR.length?'<div class="p11meta" style="margin:8px 2px 0">'+E(L('They see this request and get told when it arrives.'))+'</div>':'');}
+function forList(){const m=M()||{};const q=norm(forQ);const cn=e=>{try{const c=(D.crews||[]).find(c=>c.id===e.crew);return c?c.name:''}catch(x){return ''}};
+  const sub=e=>e.role==='manager'?tt('Site manager'):e.role==='owner'?tt('Owner'):e.role==='office'?tt(e.title||'Office'):[cn(e),e.lead?tt('Crew leader'):''].filter(Boolean).join(' · ');
+  const L0=(D.emps||[]).filter(e=>e&&e.id&&e.name&&!e.inactive&&e.id!==m.id&&(!q||norm(e.name).includes(q))).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return L0.map(e=>{const on=FOR.includes(e.id);const sb=sub(e);return '<div class="p11it" onclick="P11.forT(\''+J(e.id)+'\',1)"><div class="p11w"><b>'+E(e.name)+'</b>'+(sb?'<small>'+E(sb)+'</small>':'')+'</div><span class="p11ck'+(on?' on':'')+'">'+(on?I('chk',15,2.6):'')+'</span></div>';}).join('')||'<div class="p11meta" style="padding:14px 2px">'+E(L('Nobody found'))+'</div>';}
+function reReview(){const sc=()=>{const el=$('m-p11f');return el&&el.querySelector('.p11sh');};const a=sc(),y=a?a.scrollTop:0;P11.review(true);const b=sc();if(b)b.scrollTop=y;}
+P11.forT=(id,inPick)=>{const i=FOR.indexOf(id);if(i>=0)FOR.splice(i,1);else FOR.push(id);if(inPick){const l=$('p11wl');if(l)l.innerHTML=forList();}else reReview();};
+P11.forQ=v=>{forQ=v;const l=$('p11wl');if(l)l.innerHTML=forList();};
+P11.forDone=()=>{forQ='';close('m-p11w');if(opened('m-p11f'))reReview();};
+P11.forPick=function(){if(!canH(M()))return;forQ='';
+  const h='<div class="p11sh p11shbig p11who"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(L('Who is it for'))+'</h2><button class="p11hb" onclick="P11.forDone()" aria-label="'+E(L('Close'))+'">'+I('x',20,2)+'</button></div>'
+   +'<div class="p11srch" style="margin-top:8px">'+I('srch',18)+'<input class="p11in" type="text" inputmode="search" enterkeyhint="search" data-nomic="1" autocomplete="off" placeholder="'+E(L('Search a name'))+'" oninput="P11.forQ(this.value)"></div>'
+   +'<div class="p11rlist p11wl" id="p11wl">'+forList()+'</div>'
+   +'<button class="p11btn" style="margin-top:12px" onclick="P11.forDone()">'+E(ES_ON()?'Listo':'Done')+'</button></div>';
+  const el=open('m-p11w',h,true);el.onclick=e=>{if(e.target===el)P11.forDone();};};
 P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is empty'));return;}
   const nm=JOB.site?sName(JOB.site):JOB.addr;
   let h='<div class="p11sh p11shbig"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(L('My list'))+' · '+cartN()+' '+E(L(cartN()===1?'item':'items'))+'</h2><button class="p11hb" onclick="P11.close(\'m-p11f\')">'+I('x',20,2)+'</button></div>'
@@ -436,6 +461,7 @@ P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is 
      return '<div class="p11it"><div class="p11w"><b>'+E(nmx.a)+(c.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(nmx.b?'<small>'+E(nmx.b)+'</small>':'')+'</div>'+stepper(key,c.n,c.sid?stepOf(gst(c.sid)):1)+'</div>';}).join('')+'</div>'
    +(CART.length>3?'<button class="p11link p11l" onclick="P11.fMore()">'+E(fMore?L('Show less'):L('Show {n} more').replace('{n}',CART.length-3))+'</button>':'')
    +(PHOTOS.length?'<div class="p11sec">'+E(L('Photos'))+'</div><div class="p11thumbs">'+PHOTOS.map((p,i)=>'<span><img src="'+E(p.d)+'"><button onclick="P11.rmPhoto('+i+')">'+I('x',13,2.4)+'</button></span>').join('')+'</div>':'')
+   +forSec()
    +'<div class="p11sec">'+E(L('When is it needed at the job'))+'</div><div class="p11chips">'+[['today','Today'],['tomorrow','Tomorrow']].map(w=>'<button class="'+(NDAY===w[0]?'on':'')+'" onclick="P11.nday(\''+w[0]+'\')">'+E(L(w[1]))+'</button>').join('')+'<button class="'+(/^\d/.test(NDAY)||DSTRIP?'on':'')+'" onclick="P11.dstrip()">'+E(/^\d/.test(NDAY)?whenAt(new Date(NDAY+'T12:00').getTime(),true):L('Pick a day'))+'</button></div>'
    +(DSTRIP?'<div class="p11days">'+nextDays().map(d=>'<button class="'+(NDAY===d.v?'on':'')+'" onclick="P11.nday(\''+d.v+'\')"><small>'+E(d.w)+'</small><b>'+d.n+'</b><small>'+E(d.m)+'</small></button>').join('')+'</div>':'')
    +'<div class="p11chips" style="margin-top:8px">'+(NDAY==='today'?[['now','Now']]:[]).concat([['08:00','8:00 AM'],['12:00','12:00 PM'],['15:00','3:00 PM']]).map(w=>'<button class="'+(NTIME===w[0]&&!NTIME_O?'on':'')+'" onclick="P11.ntime(\''+w[0]+'\')">'+E(w[0]==='now'?L('Now'):w[1])+'</button>').join('')+'<label class="p11dchip'+(NTIME_O?' on':'')+'">'+E(NTIME_O?(()=>{try{return fmtT(new Date('2026-01-01T'+NTIME).getTime())}catch(e){return NTIME}})():L('Other time'))+'<input type="time" value="'+(NTIME_O?NTIME:'')+'" onchange="P11.ntime(this.value,1)"></label></div>'
@@ -460,11 +486,13 @@ P11.send=function(){const m=M();if(!m)return;if(pdfBusy())return;if(!cartN()&&!P
   try{const lines=CART.map(c=>fmt(c.n)+' '+unitL(c.unit)+' '+c.name+(c.cu?' ('+tt('custom')+')':''));
     const items=(JOB.addr?'📍 '+JOB.addr+' ('+tt('new address')+')\n':'')+lines.join('\n')+(NOTE.trim()?'\n'+tt('Note')+': '+NOTE.trim():'');
     const mid=nid('m');const r={id:mid,from:m.id,addr:JOB.addr||'',site:JOB.site||'',items,when:WHEN,needAt:needTs(),status:'open',st:'requested',ts:Date.now(),photos:PHOTOS.slice(),src:SRC,note:NOTE.trim()||'',v2:1};
+    const forIds=canH(m)?FOR.filter(id=>id&&id!==m.id&&(D.emps||[]).some(e=>e.id===id&&!e.inactive)):[];if(forIds.length)r.collab=forIds.slice();
     {const pf=pdfNewEntries(m);if(pf.length)r.pdfs=pf;}
     CART.forEach(c=>liNew(r,Object.assign({t:c.name,q:fmt(c.n),u:c.unit||'pc'},c.sid?{sid:c.sid}:{cu:true},c.desc?{desc:c.desc}:{},c.img?{img:c.img}:{})));
     if(!CART.length)liNew(r,{t:tt('Photo of a list'),q:'1',u:'pc',cu:true});
     D.mats.unshift(r);const n=liItems(r).length;const where=sName(JOB.site)||JOB.addr;const wl=WHEN,sl=SRC;
     try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+((r.pdfs||[]).length?' 📄'+r.pdfs.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
+    if(forIds.length){try{const off=D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id);pushTo(forIds.filter(id=>!off.includes(id)),()=>(t('Material for you')+' @ '+where+': '+n+' '+t('items')+' — '+nameOf(m.id)),'mat',{mat:mid});}catch(e){}}
     save();clearCart();bq='';closeAll();tabA='open';home();try{renderMat();}catch(e){}
     toast('📦 '+(isMen(m)?L('Request saved'):L('Sent to Menachem'))+' — '+n+' '+L('items'),'green');}catch(e){if(b)b.disabled=false;toast('⚠ '+(e&&e.message||e));}};
 
@@ -526,7 +554,7 @@ P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).fin
   const glass=ar?'<div class="p11gl"><p>'+E(L(ar[0]))+'</p><h2>'+E(whenAt(ar[1]))+'</h2><p>'+E(srcTxt)+(ar[0]!=='Arrives'&&ed0?' · <button class="p11lk" onclick="P11.needEdit()">'+E(L('Change'))+'</button>':'')+'</p>'+(needEd?'<input type="datetime-local" class="p11dt" value="'+dtVal(ar[1])+'" onchange="P11.need(this.value)">':'')+'</div>'
     :(ed0&&!isDone(r)?'<div class="p11gl"><p>'+E(L('When does it have to be at the job?'))+'</p><input type="datetime-local" class="p11dt" onchange="P11.need(this.value)"><p>'+E(srcTxt)+'</p></div>':'');
   const lastC=cs0[cs0.length-1];const mb='<button class="p11rb" onclick="P11.chat()" aria-label="'+E(L('Messages'))+'">'+I('msg',19)+(cs0.length?'<u class="'+(lastC.by!==m.id?'nw':'')+'">'+cs0.length+'</u>':'')+'</button><button class="p11rb" onclick="P11.close(\'m-p11x\')" aria-label="'+E(L('Close'))+'">'+I('x',19,2.2)+'</button>';
-  let h='<div class="p11body p11tb0">'+topBox('<h1>'+E(sName(r.site)||r.addr||L('No job picked'))+'</h1><div class="p11meta">'+its.length+' '+E(L('items'))+' · '+E(whoName(r.from))+' · '+E(day(r.ts))+'</div>'+glass,mb)
+  let h='<div class="p11body p11tb0">'+topBox('<h1>'+E(sName(r.site)||r.addr||L('No job picked'))+'</h1><div class="p11meta">'+its.length+' '+E(L('items'))+' · '+E(whoName(r.from))+' · '+E(day(r.ts))+forTxt(r)+'</div>'+glass,mb)
    +'<div class="p11stp">'+steps.map((s,i)=>'<div class="'+(i<ix?'d':(i===ix?'x':''))+'"><i>'+(i<ix?I('chk',14,2.6):(i+1))+'</i>'+E([L('Asked'),L('Ordered'),L('On the way'),L('At the job')][i])+'</div>').join('')+'</div>';
   if(r.miss&&!r.got)h+='<div class="p11card p11bad">'+I('alert',18)+'<div class="p11w"><b>'+E(L('Missing at the job'))+'</b><small>'+E((r.miss.items||[]).map(k=>{const i=r[k];return i?nmItem(i).a:'';}).filter(Boolean).join(', ')+(r.miss.note?' — '+r.miss.note:''))+'</small></div></div>';
   if(r.note)h+='<div class="p11note">'+I('note',16)+'<span>'+E(r.note)+'</span></div>';
@@ -534,15 +562,42 @@ P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).fin
    +(its.length>3?'<div class="p11it"><button class="p11link p11l" onclick="P11.gMore()">'+E(gMore?L('Show less'):L('Show {n} more').replace('{n}',its.length-3))+'</button></div>':'')+'</div>';
   if(r.photos&&r.photos.length)h+='<div class="p11thumbs" onclick="viewMatPhotos(\''+J(r.id)+'\')">'+r.photos.slice(0,6).map(p=>'<span><img src="'+E(p.d)+'"></span>').join('')+'</div>';
   if(canPdf(m))h+=pdfBlock(r,m);
+  h+=arrBlock(r,m,ed0);
   const cs=(()=>{try{return liComments(r)}catch(e){return []}})();const ed=(()=>{try{return liCanEdit('mats',r,m)}catch(e){return r.from===m.id}})();const prep=(()=>{try{return mcPrep(r,m)}catch(e){return false}})();
   const canMsg=ed&&(prep||cs.some(c=>c.by!==m.id));
   /* messages moved to the button on top (P11.chat) */
   const more=[];if(prep&&r.from!==m.id)more.push('<button class="p11btn p11ghost" onclick="P11.check(\''+J(r.id)+'\')">'+I('list',18)+E(L('Open checklist'))+'</button>');
   if(ed&&!isDone(r))more.push('<button class="p11link" onclick="P11.check(\''+J(r.id)+'\')">'+E(L('Edit list'))+'</button>');
   h+=more.join('')+'<div style="height:120px"></div></div>';
-  if(ed&&r.from&&!r.got&&ix>=2)h+='<div class="p11foot"><div class="p11dual"><button class="p11btn p11ok" onclick="P11.gotAll()">'+I('chk',18,2.4)+E(L('All here'))+'</button><button class="p11btn p11ghost p11redt" onclick="P11.missing()">'+E(L('Something missing'))+'</button></div></div>';
-  else if(ed&&r.from&&!r.got&&!isDone(r))h+='<div class="p11foot"><button class="p11btn p11ghost p11redt" onclick="P11.missing()">'+E(L('Something missing'))+'</button></div>';
+  if(ed&&!r.got&&!isDone(r))h+='<div class="p11foot"><div class="p11dual"><button class="p11btn p11ok" onclick="P11.gotAll()">'+I('chk',18,2.4)+E(L("It's here"))+'</button><button class="p11btn p11ghost p11redt" onclick="P11.missing()">'+E(L('Something missing'))+'</button></div></div>';
   open('m-p11x',h);};
+/* 12/21 Baruch: pictures of the material at the job (r.arr) + "It's here" for everyone on the request */
+const ARR_MAX=8;
+const jobNm=r=>sName(r.site)||r.addr||'';
+function forTxt(r){const n=(Array.isArray(r.collab)?r.collab:[]).map(first).filter(Boolean);return n.length?' · '+E(L('for'))+' '+E(n.join(', ')):'';}
+function matPeople(r,m){/* everyone on the request except the person doing it */const s=new Set();try{D.emps.forEach(e=>{if(matNotify(e))s.add(e.id);});}catch(e){}[r.from,r.to].concat(Array.isArray(r.collab)?r.collab:[]).forEach(id=>{if(id)s.add(id);});if(m)s.delete(m.id);return [...s];}
+function arrBlock(r,m,ed){const a=Array.isArray(r.arr)?r.arr:[];const rid=J(r.id);
+  const th=a.length?'<div class="p11thumbs p11arrt">'+a.map((p,i)=>'<span><img src="'+E(p.d)+'" alt="" onclick="P11.arrView(\''+rid+'\','+i+')">'+(ed&&(p.by===m.id||canH(m))?'<button onclick="P11.arrRm('+i+')" aria-label="'+E(L('Remove'))+'">'+I('x',13,2.4)+'</button>':'')+'</span>').join('')+'</div>':'';
+  const inp='<input type="file" accept="image/*" capture="environment" multiple hidden onchange="P11.arrAdd(this)">';
+  if(r.got)return '<div class="p11card p11arrd"><div class="p11arrh"><span class="p11d">'+I('chk',15,2.6)+'</span><div class="p11w"><b>'+E(L('Arrived'))+'</b><small>'+E(whenAt(r.got.at))+' · '+E(first(r.got.by))+'</small></div></div>'+th
+    +(ed&&a.length<ARR_MAX?'<label class="p11btn p11ghost">'+I('cam',18)+E(L('Add another picture'))+inp+'</label>':'')+'</div>';
+  if(!ed||isDone(r))return th;
+  return th+(a.length<ARR_MAX?'<label class="p11cam">'+I('cam',24)+'<span>'+E(L(a.length?'Add another picture':'Take a picture of the material'))+'</span>'+inp+'</label>':'');}
+function reTrack(){const sc=()=>{const el=$('m-p11x');return el&&el.querySelector('.p11body');};const a=sc(),y=a?a.scrollTop:0;P11.track(curT,true);const b=sc();if(b)b.scrollTop=y;}
+P11.arrAdd=function(inp){const r=(D.mats||[]).find(x=>x.id===curT);const m=M();if(!r||!m)return;let ok=false;try{ok=liCanEdit('mats',r,m);}catch(e){ok=r.from===m.id;}if(!ok)return;
+  const have=(Array.isArray(r.arr)?r.arr:[]).length;let fs=Array.from(inp.files||[]).filter(f=>!f.type||/^image\//.test(f.type));if(!fs.length)return;
+  if(have+fs.length>ARR_MAX){toast(L('Up to {n} pictures').replace('{n}',ARR_MAX));fs=fs.slice(0,Math.max(0,ARR_MAX-have));}
+  const wasGot=!!r.got;let told=false;
+  fs.forEach(f=>{try{shrink(f,d=>{if(!d)return;if(!Array.isArray(r.arr))r.arr=[];if(r.arr.length>=ARR_MAX)return;r.arr.push({d,by:m.id,ts:Date.now()});try{liTouch('mats',r);}catch(e){save();}
+    /* a picture before "It's here" tells nobody on its own; after arrival: one message for the pictures picked together */
+    if(wasGot&&!told){told=true;try{pushTo(matPeople(r,m),()=>(t('New picture of the material at')+' '+jobNm(r)+' — '+nameOf(m.id)),'mat',{mat:r.id});}catch(e){}}
+    if(curT===r.id&&opened('m-p11x'))reTrack();});}catch(e){}});
+  try{inp.value='';}catch(e){}};
+P11.arrRm=function(i){const r=(D.mats||[]).find(x=>x.id===curT);const m=M();if(!r||!m||!Array.isArray(r.arr)||!r.arr[i])return;let ok=false;try{ok=liCanEdit('mats',r,m);}catch(e){}if(!ok||!(r.arr[i].by===m.id||canH(m)))return;
+  r.arr.splice(i,1);try{liTouch('mats',r);}catch(e){save();}reTrack();};
+P11.arrView=function(id,i){const r=(D.mats||[]).find(x=>x.id===id);if(!r||!Array.isArray(r.arr)||!r.arr.length)return;
+  try{viewPhotos(r.arr.map(p=>p.d),i||0);const pv=document.getElementById('pv');if(pv&&zTop>=400)pv.style.zIndex=String(zTop+1);}
+  catch(e){try{const w=document.getElementById('photoWrap');w.innerHTML=r.arr.map(p=>'<div style="flex:0 0 100%"><img src="'+E(p.d)+'" style="max-width:100%;max-height:70vh;border-radius:10px"></div>').join('');show('m-photo');}catch(e2){}}};
 let needEd=false;const dtVal=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());};
 P11.needEdit=()=>{needEd=!needEd;P11.track(curT,true);};
 P11.need=function(v){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const ts=v?new Date(v).getTime():0;if(v&&!isFinite(ts))return;r.needAt=ts||0;needEd=false;try{liTouch('mats',r);}catch(e){save();}P11.track(curT,true);home();};
@@ -555,9 +610,10 @@ P11.chat=function(re){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;if(
 let _openList=null,gMore=false;P11.gMore=()=>{gMore=!gMore;P11.track(curT,true);};
 P11.check=id=>{try{(_openList||openList)('mats',id);}catch(e){}};
 P11.reply=function(){const ta=$('p11rep');if(!ta||!ta.value.trim())return;const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;r['lc_'+nid('c')]={by:M().id,ts:Date.now(),text:ta.value.trim()};try{liTouch('mats',r);}catch(e){save();}P11.track(curT,true);P11.chat(true);};
-P11.gotAll=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const m=M();r.got={by:m.id,at:Date.now()};try{liTouch('mats',r);}catch(e){save();}
-  try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('✅ '+t('All here at')+' '+(sName(r.site)||r.addr)+' — '+nameOf(m.id)),'mat',{mat:r.id});}catch(e){}
-  toast('✓ '+L('Thanks — Menachem knows everything arrived.'),'green');P11.track(curT,true);home();};
+P11.gotAll=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const m=M();if(!m||r.got)return;r.got={by:m.id,at:Date.now()};try{liTouch('mats',r);}catch(e){save();}
+  const np=(Array.isArray(r.arr)?r.arr:[]).length;
+  try{pushTo(matPeople(r,m),()=>(t('Material arrived at')+' '+jobNm(r)+' — '+nameOf(m.id)+(np?' · '+np+' '+t(np===1?'picture':'pictures'):'')),'mat',{mat:r.id});}catch(e){}
+  toast('✓ '+L(canH(m)?'Marked as arrived.':'Thanks — Menachem knows everything arrived.'),'green');P11.track(curT,true);home();};
 let missSel=null;
 P11.missing=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const its=(()=>{try{return liItems(r)}catch(e){return []}})();missSel=missSel&&missSel.id===r.id?missSel:{id:r.id,keys:new Set(),note:''};
   const h='<div class="p11sh p11shbig"><div class="p11grab"></div><h2>'+E(L('What is missing?'))+'</h2><div class="p11rlist">'+its.map(i=>{const on=missSel.keys.has(i.k);const n=nmItem(i);return '<div class="p11it'+(on?'':' dim2')+'" onclick="P11.mT(\''+J(i.k)+'\')"><span class="p11ck'+(on?' on red':'')+'">'+(on?I('x',14,2.6):'')+'</span><div class="p11w"><b>'+E(n.a)+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+'</div><b class="p11qty">'+E(i.q||'')+'</b></div>';}).join('')+'</div>'
@@ -796,6 +852,10 @@ select.p11box{width:auto}
 .p11ck{width:26px;height:26px;border-radius:8px;border:2px solid var(--p11line)!important;flex:none;display:flex!important;align-items:center;justify-content:center;color:#fff}
 .p11ck.on{background:var(--p11btn)!important;border-color:var(--p11btn)!important;color:var(--p11btnInk)}.p11ck.on.red{background:var(--p11red)!important;border-color:var(--p11red)!important;color:#fff}
 .p11inj{margin:6px 0 10px}
+.p11cam{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;width:100%;border:1px dashed var(--p11mut);border-radius:12px;padding:18px 12px;margin:10px 0;color:var(--p11mut);font-size:14.5px;font-weight:600;text-align:center;cursor:pointer}.p11cam span{color:var(--p11ink)}
+.p11arrt img{cursor:pointer}.p11arrt{margin:14px 0 10px}
+.p11 .p11arrd{margin:10px 0}.p11arrh{display:flex;gap:12px;align-items:center}.p11arrh .p11d{width:30px;height:30px}.p11arrd .p11arrt{margin:14px 0 0}.p11arrd .p11btn{margin-top:14px;padding:12px!important;font-size:15px!important;cursor:pointer}
+.p11who{display:flex;flex-direction:column;overflow:hidden}.p11who>*{flex:none}.p11who .p11wl{flex:1 1 auto;min-height:120px;overflow:auto;-webkit-overflow-scrolling:touch;margin-top:6px}.p11wl .p11it{cursor:pointer}
 .p11pdfs{display:flex;flex-direction:column;gap:6px;margin:12px 0 4px}.p11pdfs:empty{display:none}
 .p11pdf{display:flex;align-items:center;gap:4px;background:var(--p11soft);border:1px solid var(--p11line);border-radius:12px;padding:0 4px 0 0;min-width:0}
 .p11pdfo{flex:1;min-width:0;display:flex!important;align-items:center;gap:9px;padding:10px 6px 10px 12px!important;background:none!important;border:0!important;color:var(--p11ink)!important;font-size:14px;font-weight:600;text-align:left}

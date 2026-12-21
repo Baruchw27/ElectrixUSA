@@ -172,7 +172,7 @@ function nav(tab,a,b){if(tab==='back'||tab==='reqs'||tab==='today')tab='home';if
 const reqState=m=>{const os=ordersOf(m.id),qs=quotesOf(m.id);if(os.length)return os.every(o=>o.st==='delivered')?['Delivered','g']:os.some(o=>o.st==='new')?['Order not sent','d']:['Ordered','g'];
   if(m.status==='delivered')return ['Delivered','g'];if(m.status==='ordered')return ['Ordered',''];return qs.length?[qs.length+' quote'+(qs.length>1?'s':''),'a']:['Not ordered','d'];};
 const reqRow=m=>{const s=reqState(m),L=lines(m);return row(esc(siteName(m.site)||m.addr||'No job')+' · '+L.length+' line'+(L.length===1?'':'s'),esc(who(m.from))+' · '+day(m.ts)+' '+tm(m.ts)+(m.when?' · '+esc(m.when):'')+(m.note?' · "'+esc(String(m.note).slice(0,60))+'"':''),ch(s[0],s[1]),'',go('req',"'"+m.id+"'"));};
-const openReqs=()=>reqs().filter(m=>m.status!=='delivered'&&!ordersOf(m.id).some(o=>o.st!=='new'));
+const openReqs=()=>reqs().filter(m=>m.status!=='delivered'&&!m.got&&!ordersOf(m.id).some(o=>o.st!=='new'));
 function invDiff(o){if(!o.inv)return null;let ord=num(o.fee),bil=num(o.inv.fee);(o.lines||[]).forEach(l=>{ord+=l.p*Q(l);bil+=(o.inv.lines&&o.inv.lines[l.k]>0?o.inv.lines[l.k]:l.p)*Q(l);});if(o.inv.total>0)bil=o.inv.total;return {ord,bil,over:bil-ord};}
 function dup(m,l){const k=key(l),since=Date.now()-30*864e5;const o=A('po').find(o=>o.req!==m.id&&o.site&&o.site===m.site&&o.ts>since&&(o.lines||[]).some(x=>x.key===k));return o||null;}
 
@@ -459,7 +459,7 @@ function arrAdd(rid,inp){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u)ret
     if(wasGot&&!told){told=true;try{pushTo(ajPeople(m),()=>(t('New picture of the material at')+' '+ajJob(m)+' — '+ajFull(u.id)),'mat',{mat:m.id});}catch(e){}}R(true);});}catch(e){console.warn('p31 arrAdd',e);}});try{inp.value='';}catch(e){}}
 function arrRm(rid,i){const m=reqs().find(x=>x.id===rid);if(!m||!Array.isArray(m.arr)||!m.arr[i])return;m.arr.splice(i,1);ajTouch(m);R(true);}
 function arrView(rid,i){const m=reqs().find(x=>x.id===rid);if(!m||!Array.isArray(m.arr)||!m.arr.length)return;try{viewPhotos(m.arr.map(p=>p.d),i||0);}catch(e){console.warn('p31 arrView',e);}}
-function here(rid){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u||m.got)return;m.got={by:u.id,at:Date.now()};m.status='delivered';ajTouch(m);const np=(Array.isArray(m.arr)?m.arr:[]).length;
+function here(rid){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u||m.got)return;m.got={by:u.id,at:Date.now()};/* only 'got', like the men's button: a status change would make the server send a second 'Status: Completed' message to the same people */ajTouch(m);const np=(Array.isArray(m.arr)?m.arr:[]).length;
   try{pushTo(ajPeople(m),()=>(t('Material arrived at')+' '+ajJob(m)+' — '+ajFull(u.id)+(np?' · '+np+' '+t(np===1?'picture':'pictures'):'')),'mat',{mat:m.id});}catch(e){console.warn('p31 here',e);}
   say('Marked as arrived.','green');R(true);}
 let FORPK='',FORQ='';
