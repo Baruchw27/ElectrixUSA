@@ -164,7 +164,7 @@ let CART=[];let JOB={site:'',addr:''};let WHEN='Now';let SRC='deliver';let NOTE=
 const ck=()=>'p11cart_'+((M()||{}).id||'x');
 function saveCart(){try{localStorage.setItem(ck(),JSON.stringify({c:CART,j:JOB,w:WHEN,s:SRC,n:NOTE,ts:Date.now()}));}catch(e){}}
 function loadCart(){try{const o=JSON.parse(localStorage.getItem(ck())||'null');if(o&&Date.now()-(o.ts||0)<3*86400000){CART=Array.isArray(o.c)?o.c:[];JOB=o.j||JOB;WHEN=o.w||WHEN;SRC=o.s||SRC;NOTE=o.n||'';return true;}}catch(e){}return false;}
-function clearCart(){CART=[];NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{NDAY='today';NTIME='now';NTIME_O=false;}catch(e){}try{localStorage.removeItem(ck());}catch(e){}}
+function clearCart(){CART=[];NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{NDAY='today';NTIME='now';NTIME_O=false;DSTRIP=false;}catch(e){}try{localStorage.removeItem(ck());}catch(e){}}
 const cartN=()=>CART.length;
 function cartGet(sid,name){return sid?CART.find(c=>c.sid===sid):CART.find(c=>!c.sid&&norm(c.name)===norm(name));}
 function stepOf(s){return s&&isFt(s)?10:1;}
@@ -436,7 +436,8 @@ P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is 
      return '<div class="p11it"><div class="p11w"><b>'+E(nmx.a)+(c.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(nmx.b?'<small>'+E(nmx.b)+'</small>':'')+'</div>'+stepper(key,c.n,c.sid?stepOf(gst(c.sid)):1)+'</div>';}).join('')+'</div>'
    +(CART.length>3?'<button class="p11link p11l" onclick="P11.fMore()">'+E(fMore?L('Show less'):L('Show {n} more').replace('{n}',CART.length-3))+'</button>':'')
    +(PHOTOS.length?'<div class="p11sec">'+E(L('Photos'))+'</div><div class="p11thumbs">'+PHOTOS.map((p,i)=>'<span><img src="'+E(p.d)+'"><button onclick="P11.rmPhoto('+i+')">'+I('x',13,2.4)+'</button></span>').join('')+'</div>':'')
-   +'<div class="p11sec">'+E(L('When is it needed at the job'))+'</div><div class="p11chips">'+[['today','Today'],['tomorrow','Tomorrow']].map(w=>'<button class="'+(NDAY===w[0]?'on':'')+'" onclick="P11.nday(\''+w[0]+'\')">'+E(L(w[1]))+'</button>').join('')+'<label class="p11dchip'+(/^\d/.test(NDAY)?' on':'')+'">'+E(/^\d/.test(NDAY)?whenAt(new Date(NDAY+'T12:00').getTime(),true):L('Pick a day'))+'<input type="date" min="'+dtVal(Date.now()).slice(0,10)+'" value="'+(/^\d/.test(NDAY)?NDAY:'')+'" onchange="P11.nday(this.value)"></label></div>'
+   +'<div class="p11sec">'+E(L('When is it needed at the job'))+'</div><div class="p11chips">'+[['today','Today'],['tomorrow','Tomorrow']].map(w=>'<button class="'+(NDAY===w[0]?'on':'')+'" onclick="P11.nday(\''+w[0]+'\')">'+E(L(w[1]))+'</button>').join('')+'<button class="'+(/^\d/.test(NDAY)||DSTRIP?'on':'')+'" onclick="P11.dstrip()">'+E(/^\d/.test(NDAY)?whenAt(new Date(NDAY+'T12:00').getTime(),true):L('Pick a day'))+'</button></div>'
+   +(DSTRIP?'<div class="p11days">'+nextDays().map(d=>'<button class="'+(NDAY===d.v?'on':'')+'" onclick="P11.nday(\''+d.v+'\')"><small>'+E(d.w)+'</small><b>'+d.n+'</b><small>'+E(d.m)+'</small></button>').join('')+'</div>':'')
    +'<div class="p11chips" style="margin-top:8px">'+(NDAY==='today'?[['now','Now']]:[]).concat([['08:00','8:00 AM'],['12:00','12:00 PM'],['15:00','3:00 PM']]).map(w=>'<button class="'+(NTIME===w[0]&&!NTIME_O?'on':'')+'" onclick="P11.ntime(\''+w[0]+'\')">'+E(w[0]==='now'?L('Now'):w[1])+'</button>').join('')+'<label class="p11dchip'+(NTIME_O?' on':'')+'">'+E(NTIME_O?(()=>{try{return fmtT(new Date('2026-01-01T'+NTIME).getTime())}catch(e){return NTIME}})():L('Other time'))+'<input type="time" value="'+(NTIME_O?NTIME:'')+'" onchange="P11.ntime(this.value,1)"></label></div>'
    +'<div class="p11sec">'+E(L('Get it'))+'</div><div class="p11chips">'+SRCS.map(w=>'<button class="'+(SRC===w[0]?'on':'')+'" onclick="P11.src(\''+w[0]+'\')">'+I(w[2],16)+E(L(w[1]))+'</button>').join('')+'</div>'
    +'<div class="p11srch p11ta" style="margin-top:16px">'+I('note',18)+'<textarea id="p11note" class="p11in" rows="1" placeholder="'+E(L('Note for Menachem'))+'" oninput="P11.note(this.value)">'+E(NOTE)+'</textarea></div>'
@@ -446,7 +447,10 @@ P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is 
 let fMore=false;P11.fMore=()=>{fMore=!fMore;P11.review(true);};
 P11.when=v=>{WHEN=v;saveCart();P11.review(true);};
 let NDAY='today',NTIME='now',NTIME_O=false;
-P11.nday=v=>{if(!v)return;NDAY=v;if(NDAY!=='today'&&NTIME==='now'){NTIME='08:00';NTIME_O=false;}needSync();P11.review(true);};
+let DSTRIP=false;P11.dstrip=()=>{DSTRIP=!DSTRIP;P11.review(true);};
+function nextDays(){const out=[],lc=ES_ON()?'es':'en-US';for(let i=2;i<23;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);if(d.getDay()===6)continue;const p=n=>String(n).padStart(2,'0');
+  out.push({v:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),w:d.toLocaleDateString(lc,{weekday:'short'}),n:d.getDate(),m:d.toLocaleDateString(lc,{month:'short'})});}return out;}
+P11.nday=v=>{if(!v)return;NDAY=v;if(!/^\d/.test(v))DSTRIP=false;if(NDAY!=='today'&&NTIME==='now'){NTIME='08:00';NTIME_O=false;}needSync();P11.review(true);};
 P11.ntime=(v,o)=>{if(!v)return;NTIME=v;NTIME_O=!!o;needSync();P11.review(true);};
 function needTs(){const n=new Date();let d=NDAY==='today'?n:NDAY==='tomorrow'?new Date(n.getTime()+86400000):new Date(NDAY+'T12:00');if(isNaN(d))d=n;if(NTIME==='now')return Date.now();const p=String(NTIME).split(':');d=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+p[0]||8,+p[1]||0,0,0);return d.getTime();}
 function needSync(){WHEN=NDAY==='today'?(NTIME==='now'?'Now':'Today'):NDAY==='tomorrow'?'Tomorrow morning':(needTs()-Date.now()<7*86400000?'This week':'');saveCart();}P11.src=v=>{SRC=v;saveCart();P11.review(true);};P11.note=v=>{NOTE=v;saveCart();};
@@ -750,7 +754,7 @@ html[data-theme=dark] .p11seg button.on{background:#3a3a3c!important}
 .p11rlist .p11it{padding:10px 0}
 .p11x{color:var(--p11mut);width:30px;display:flex;justify-content:center;flex:none}
 .p11tag{display:inline-block;font-size:10.5px;font-weight:600;background:var(--p11soft);color:var(--p11mut);border-radius:6px;padding:1px 6px;vertical-align:2px}
-.p11chips{display:flex;gap:8px;flex-wrap:wrap}
+.p11chips{display:flex;gap:8px;flex-wrap:wrap}.p11days{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px;-webkit-overflow-scrolling:touch}.p11days button{flex:0 0 auto;min-width:54px;display:flex;flex-direction:column;align-items:center;gap:1px;background:var(--p11card);border:1px solid var(--p11line);border-radius:12px;padding:6px 4px;color:inherit;font:inherit;cursor:pointer}.p11days button b{font-size:17px}.p11days button small{font-size:11px;opacity:.75}.p11days button.on{background:var(--p11btn);color:var(--p11btnInk);border-color:var(--p11btn)}
 .p11chips button{display:flex!important;gap:7px;align-items:center;background:var(--p11card)!important;border:1px solid var(--p11line)!important;border-radius:12px!important;padding:9px 13px!important;font-size:14px;font-weight:600}
 .p11chips button.on{background:var(--p11btn)!important;color:var(--p11btnInk)!important;border-color:var(--p11btn)!important}
 .p11lbl{display:block;font-size:12.5px;font-weight:600;color:var(--p11mut);margin:12px 2px 6px}

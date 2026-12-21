@@ -526,6 +526,10 @@ function hook(){const wrap=(get,set,after)=>{try{const g=get();if(typeof g!=='fu
   try{if(!hook.mo){hook.mo=new MutationObserver(()=>{if(SR)R(true);});hook.mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}}catch(e){}}
 // Baruch 12/17: a paper opens in the app's own viewer. The files are private — a plain link to a new tab is refused by the server.
 const paper=u=>{if(!u||typeof EX_view!=='function')return;EX_view(u,'Paper',/\.(jpe?g|png|gif|webp|heic)(\?|$)/i.test(u)?'img':'pdf');};
+/* 12/21 Menachem: a request opened from his tasks or a notification opened the old request page — send it to the new Purchasing request */
+(function hookOL(){if(typeof openList!=='function'){setTimeout(hookOL,500);return;}if(openList.__p31)return;const _ol=openList;
+  const f=function(c,id){try{if(c==='mats'&&id&&OK()&&reqs().some(x=>x.id===id)){try{goTab('mat');}catch(e){}setTimeout(()=>nav('req',id),80);return;}}catch(e){}return _ol.apply(this,arguments);};
+  f.__p31=1;window.openList=f;})();
 window.P31={paper,art:{bulb:BULB,bg:BULBBG},open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,plan,lines,book,OK,needAt,orderBy,stage,root:()=>SR}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();setTimeout(hook,1500);
 })();
