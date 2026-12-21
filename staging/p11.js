@@ -448,7 +448,7 @@ let fMore=false;P11.fMore=()=>{fMore=!fMore;P11.review(true);};
 P11.when=v=>{WHEN=v;saveCart();P11.review(true);};
 let NDAY='today',NTIME='now',NTIME_O=false;
 let DSTRIP=false;P11.dstrip=()=>{DSTRIP=!DSTRIP;P11.review(true);};
-function nextDays(){const out=[],lc=ES_ON()?'es':'en-US';for(let i=2;i<23;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);const p=n=>String(n).padStart(2,'0');
+function nextDays(){const out=[],lc=ES_ON()?'es':'en-US';for(let i=2;i<23;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);if(d.getDay()===6)continue;const p=n=>String(n).padStart(2,'0');
   out.push({v:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),w:d.toLocaleDateString(lc,{weekday:'short'}),n:d.getDate(),m:d.toLocaleDateString(lc,{month:'short'})});}return out;}
 P11.nday=v=>{if(!v)return;NDAY=v;if(!/^\d/.test(v))DSTRIP=false;if(NDAY!=='today'&&NTIME==='now'){NTIME='08:00';NTIME_O=false;}needSync();P11.review(true);};
 P11.ntime=(v,o)=>{if(!v)return;NTIME=v;NTIME_O=!!o;needSync();P11.review(true);};
