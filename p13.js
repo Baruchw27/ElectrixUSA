@@ -687,7 +687,7 @@ window.renderHome=function(){const r=_rh.apply(this,arguments);try{const m=M();c
   if(!L.length){if(old)old.remove();return r;}
   let f=false;try{f=localStorage.getItem('p7f_meets')==='1';}catch(e){}
   const todayN=L.filter(x=>new Date(x.at).toDateString()===td).length;
-  const rows=L.slice(0,5).map(x=>'<div class="p7r one" onclick="goTab(\'cal\')"><span class="tm">'+E(day(x.at))+'</span><div class="w">'+E(x.title||T('Meeting'))+'<small>'+[x.site?E(String(siteName(x.site)).split(',')[0]):'',(()=>{try{return E(meetWhoLine(x));}catch(e){return '';}})()].filter(Boolean).join(' · ')+'</small></div></div>').join('');
+  const rows=L.slice(0,5).map(x=>'<div class="p7r one" onclick="try{P15.meet(\''+String(x.id).replace(/[^\w-]/g,'')+'\')}catch(e){goTab(\'cal\')}"><span class="tm">'+E(day(x.at))+'</span><div class="w">'+E(x.title||T('Meeting'))+'<small>'+[x.site?E(String(siteName(x.site)).split(',')[0]):'',(()=>{try{return E(meetWhoLine(x));}catch(e){return '';}})()].filter(Boolean).join(' · ')+'</small></div></div>').join('');
   const ic=old?(old.querySelector('.p7h .ic')||{}).outerHTML||'':'<span class="ic" style="background:#e8912d1f;color:#e8912d">'+I()+'</span>';
   const h='<div class="p7h" onclick="P7.fold(\'meets\')">'+ic+'<b>'+E(T('Meetings'))+'</b><span class="n">'+(todayN?todayN+' '+E(T('today')):L.length)+'</span><span class="ch">▾</span></div><div class="bd">'+rows+'</div>';
   if(old){old.innerHTML=h;}else{const d=document.createElement('div');d.className='p7c'+(f?' fold':'');d.dataset.k='meets';d.innerHTML=h;hb.appendChild(d);}

@@ -120,15 +120,22 @@ document.addEventListener('visibilitychange',clearShade);setTimeout(clearShade,3
 // (or to the office), the note and who is coming. Everyone invited can open it, workers too.
 const MES={'Meeting':'Reunión','Directions':'Cómo llegar','Open the job':'Abrir el trabajo','At the office':'En la oficina','Who':'Quién','Note':'Nota','Close':'Cerrar','Edit':'Editar','Today':'Hoy','Tomorrow':'Mañana'};
 const mt_=x=>{try{if(typeof lang==='function'&&lang()==='es'&&MES[x])return MES[x];}catch(e){}return tt(x);};
+// 12/21 Baruch: Directions for a meeting everywhere it shows — its job, the office, or a street address typed in the title or note
+const meetAddr=x=>{const m=String((x.title||'')+' \n '+(x.note||'')).match(/\d{1,5}\s+(?:[NSEW]\.?\s+)?[A-Za-z][A-Za-z.' ]{1,30}?\s(?:St|Street|Rd|Road|Ave|Avenue|Ln|Lane|Dr|Drive|Ct|Court|Pl|Place|Blvd|Way|Ter|Terrace|Pkwy|Hwy|Rt|Route|Tpke|Turnpike|Cir|Circle)\b\.?(?:\s*,\s*[A-Za-z ]{2,25})?(?:\s*,?\s*N[YJ])?(?:\s+\d{5})?/i);return m?m[0].trim():'';};
+P15.meetDir=x=>{if(!x)return '';const G='https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=';const s=x.site&&(D.sites||[]).find(q=>q.id===x.site);
+  if(s)return G+(s.lat?s.lat+','+s.lng:encodeURIComponent(s.name||''));
+  if(x.type==='office'){const b=D.base||{};return G+(b.lat?b.lat+','+b.lng:encodeURIComponent('73 N Airmont Rd, Suffern, NY 10901'));}
+  const a=meetAddr(x);return a?G+encodeURIComponent(/\bN[YJ]\b/i.test(a)?a:a+', NY'):'';};
 P15.meet=id=>{const x=(D.meets||[]).find(q=>q.id===id);if(!x)return;let o=$('m-p15m');
   if(!o){o=document.createElement('div');o.id='m-p15m';o.className='ov hid';o.style.zIndex='260';o.innerHTML='<div class="md"></div>';o.onclick=e=>{if(e.target===o)hide('m-p15m');};document.body.appendChild(o);}
   const s=x.site&&(D.sites||[]).find(q=>q.id===x.site);let loc='';try{loc=LOC();}catch(e){}
   const d=new Date(x.at),dk=v=>{try{return dkey(v);}catch(e){return v.toDateString();}};const today=new Date(),tmr=new Date(Date.now()+864e5);
   const day=dk(d)===dk(today)?mt_('Today'):dk(d)===dk(tmr)?mt_('Tomorrow'):d.toLocaleDateString(loc||undefined,{weekday:'long',month:'short',day:'numeric'});
   const tm=d.toLocaleTimeString(loc||undefined,{hour:'numeric',minute:'2-digit'});
-  let place='',dir='';
-  if(s){place='<div style="font-weight:600">'+E(s.name)+'</div>';try{dir=gmapsDir(s);}catch(e){dir='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(s.name)+'&travelmode=driving';}}
-  else if(x.type==='office'){place='<div style="font-weight:600">'+E(mt_('At the office'))+'</div>';const b=D.base||{};dir='https://www.google.com/maps/dir/?api=1&destination='+(b.lat?b.lat+','+b.lng:encodeURIComponent('73 N Airmont Rd, Suffern, NY 10901'))+'&travelmode=driving';}
+  let place='',dir=P15.meetDir(x);
+  if(s)place='<div style="font-weight:600">'+E(s.name)+'</div>';
+  else if(x.type==='office')place='<div style="font-weight:600">'+E(mt_('At the office'))+'</div>';
+  else if(dir)place='<div style="font-weight:600">'+E(meetAddr(x))+'</div>';
   let ppl=[];try{ppl=(typeof meetPeople==='function'?meetPeople(x):[x.by].concat(x.with||[])).map(w=>nameOf(w)).filter(Boolean);}catch(e){}
   const m=M();let canEd=false;try{canEd=typeof canEditMeet==='function'&&canEditMeet(x,m);}catch(e){}
   const btn='display:block;width:100%;text-align:center;padding:13px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;margin-top:10px;border:0;cursor:pointer';
