@@ -57,7 +57,7 @@ trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 
 const I=(n,s,w)=>'<svg width="'+(s||20)+'" height="'+(s||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(w||1.8)+'" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(IP[n]||'')+'</svg>';
 
 /* ---------- Spanish ---------- */
-const S_ES={"Who is it for":"Para quién es","Someone else":"Otra persona","They see this request and get told when it arrives.":"Ven este pedido y reciben aviso cuando llega.","Search a name":"Buscar un nombre","Nobody found":"No se encontró a nadie","for":"para","Take a picture of the material":"Tome una foto del material","Add another picture":"Agregar otra foto","It's here":"Ya llegó","Arrived":"Llegó","Marked as arrived.":"Marcado como recibido.","Material arrived at":"El material llegó a","picture":"foto","pictures":"fotos","New picture of the material at":"Nueva foto del material en","Material for you":"Material para usted","Up to {n} pictures":"Máximo {n} fotos","On the way":"En camino","Arrives":"Llega","Needed at the job":"Se necesita en el trabajo","When does it have to be at the job?":"¿Cuándo tiene que estar en el trabajo?","today":"hoy","tomorrow":"mañana","Today":"Hoy","Pick a day":"Elegir día","Other time":"Otra hora","Something is missing":"Falta algo","{n} delivery today":"{n} entrega hoy","{n} deliveries today":"{n} entregas hoy","{n} on order":"{n} en pedido","{n} waiting for Menachem":"{n} esperando a Menachem","Nothing open":"Nada abierto","Write a message":"Escribe un mensaje","No messages yet.":"Todavía no hay mensajes.","Messages on this request":"Mensajes de este pedido","Close":"Cerrar","When is it needed at the job":"Cuándo se necesita en el trabajo","New request":"Nuevo pedido","Open":"Abiertos","Done":"Terminados","Say it":"Dilo","Photo":"Foto","Order again":"Pedir otra vez","Kits":"Kits",
+const S_ES={"Order it":"Pedirlo","Just a price":"Solo el precio","Menachem gets you a price. Nothing is ordered until someone taps Order it.":"Menachem le consigue un precio. No se pide nada hasta que alguien toque Pedirlo.","Price only":"Solo precio","Price ready":"Precio listo","The price is ready":"El precio está listo","Menachem is getting a price":"Menachem está buscando el precio","Nothing is ordered yet.":"Todavía no se pidió nada.","Look in the messages. Nothing is ordered yet.":"Mire los mensajes. Todavía no se pidió nada.","The price is ready — look in the messages":"El precio está listo — mire los mensajes","Order it now":"Pedirlo ahora","{n} price request":"{n} pedido de precio","{n} price requests":"{n} pedidos de precio","Any date":"Otra fecha","Pick a time":"Elija una hora","Entered later. Nobody gets a notification.":"Anotado después. Nadie recibe aviso.","Expected":"Se espera el","Back ordered":"Pendiente con el proveedor","Pick a day and time":"Elija día y hora","Price needed":"Se necesita precio","The price is ready for":"El precio está listo para","Previous month":"Mes anterior","Next month":"Mes siguiente","Check delivery":"Revisar la entrega","expected":"se espera el","{a} of {b} ordered":"{a} de {b} pedidos","Who is it for":"Para quién es","Someone else":"Otra persona","They see this request and get told when it arrives.":"Ven este pedido y reciben aviso cuando llega.","Search a name":"Buscar un nombre","Nobody found":"No se encontró a nadie","for":"para","Take a picture of the material":"Tome una foto del material","Add another picture":"Agregar otra foto","It's here":"Ya llegó","Arrived":"Llegó","Marked as arrived.":"Marcado como recibido.","Material arrived at":"El material llegó a","picture":"foto","pictures":"fotos","New picture of the material at":"Nueva foto del material en","Material for you":"Material para usted","Up to {n} pictures":"Máximo {n} fotos","On the way":"En camino","Arrives":"Llega","Needed at the job":"Se necesita en el trabajo","When does it have to be at the job?":"¿Cuándo tiene que estar en el trabajo?","today":"hoy","tomorrow":"mañana","Today":"Hoy","Pick a day":"Elegir día","Other time":"Otra hora","Something is missing":"Falta algo","{n} delivery today":"{n} entrega hoy","{n} deliveries today":"{n} entregas hoy","{n} on order":"{n} en pedido","{n} waiting for Menachem":"{n} esperando a Menachem","Nothing open":"Nada abierto","Write a message":"Escribe un mensaje","No messages yet.":"Todavía no hay mensajes.","Messages on this request":"Mensajes de este pedido","Close":"Cerrar","When is it needed at the job":"Cuándo se necesita en el trabajo","New request":"Nuevo pedido","Open":"Abiertos","Done":"Terminados","Say it":"Dilo","Photo":"Foto","Order again":"Pedir otra vez","Kits":"Kits",
 "Search 12/2, GFI, 4 square…":"Buscar 12/2, GFI, caja 4…","My usual":"Lo de siempre","Browse all materials":"Ver todos los materiales","My list":"Mi lista",
 "Review & send":"Revisar y enviar","All materials":"Todos los materiales","Search all materials":"Buscar en todos","Categories":"Categorías",
 "Something else":"Otra cosa","Type it, add a photo":"Escríbelo, agrega foto","Check the list":"Revisa la lista","You said":"Dijiste","Photo of a list":"Foto de una lista",
@@ -162,9 +162,9 @@ function search(q,lim){lim=lim||40;q=String(q||'').trim();if(!q)return [];const 
 /* ---------- state ---------- */
 let CART=[];let FOR=[];let JOB={site:'',addr:''};let WHEN='Now';let SRC='deliver';let NOTE='';let PHOTOS=[];let PDFS=[],PDFS_BY='';let SPOKEN='';let FOUND=[];
 const ck=()=>'p11cart_'+((M()||{}).id||'x');
-function saveCart(){try{localStorage.setItem(ck(),JSON.stringify({c:CART,j:JOB,w:WHEN,s:SRC,n:NOTE,ts:Date.now()}));}catch(e){}}
-function loadCart(){try{const o=JSON.parse(localStorage.getItem(ck())||'null');if(o&&Date.now()-(o.ts||0)<3*86400000){CART=Array.isArray(o.c)?o.c:[];JOB=o.j||JOB;WHEN=o.w||WHEN;SRC=o.s||SRC;NOTE=o.n||'';return true;}}catch(e){}return false;}
-function clearCart(){CART=[];FOR=[];try{forQ='';}catch(e){}NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{NDAY='today';NTIME='now';NTIME_O=false;DSTRIP=false;}catch(e){}try{localStorage.removeItem(ck());}catch(e){}}
+function saveCart(){try{localStorage.setItem(ck(),JSON.stringify({c:CART,j:JOB,w:WHEN,s:SRC,n:NOTE,nw:NW,qt:QUOTE,ts:Date.now()}));}catch(e){}}
+function loadCart(){try{const o=JSON.parse(localStorage.getItem(ck())||'null');if(o&&Date.now()-(o.ts||0)<3*86400000){CART=Array.isArray(o.c)?o.c:[];JOB=o.j||JOB;WHEN=o.w||WHEN;SRC=o.s||SRC;NOTE=o.n||'';try{if(o.nw&&typeof o.nw==='object'&&o.nw.day&&o.nw.time)NW=Object.assign(mkW(),o.nw,{strip:false});QUOTE=!!o.qt;}catch(e){}return true;}}catch(e){}return false;}
+function clearCart(){CART=[];FOR=[];try{forQ='';}catch(e){}NOTE='';PHOTOS=[];PDFS=[];WHEN='Now';SRC='deliver';try{NW=mkW();QUOTE=false;}catch(e){}try{localStorage.removeItem(ck());}catch(e){}}
 const cartN=()=>CART.length;
 function cartGet(sid,name){return sid?CART.find(c=>c.sid===sid):CART.find(c=>!c.sid&&norm(c.name)===norm(name));}
 function stepOf(s){return s&&isFt(s)?10:1;}
@@ -184,7 +184,7 @@ let zTop=120;
 function ovEl(id){let el=$(id);if(!el){el=document.createElement('div');el.id=id;el.className='ov hid p11ov p11';document.body.appendChild(el);}return el;}
 function open(id,html,sheet){const el=ovEl(id);el.classList.toggle('p11sheet',!!sheet);el.innerHTML=html;el.style.zIndex=String(zTop++);if(el.classList.contains('hid'))show(id);if(sheet){el.onclick=e=>{if(e.target===el)close(id);};}return el;}
 function close(id){const el=$(id);if(el&&!el.classList.contains('hid'))hide(id);}
-function closeAll(){['m-p11g','m-p11h','m-p11b','m-p11c','m-p11d','m-p11e','m-p11f','m-p11j','m-p11k','m-p11o','m-p11x','m-p11m','m-p11p','m-p11z','m-p11w'].forEach(close);}
+function closeAll(){['m-p11g','m-p11h','m-p11b','m-p11c','m-p11d','m-p11e','m-p11f','m-p11j','m-p11k','m-p11o','m-p11x','m-p11m','m-p11p','m-p11z','m-p11w','m-p11q','m-p11n'].forEach(close);}
 const opened=id=>{const el=$(id);return !!el&&!el.classList.contains('hid');};
 function hdr(title,left,act){return '<div class="p11hdr"><button class="p11hb" onclick="'+(act||'')+'" aria-label="'+E(L('Back'))+'">'+I(left||'back',22,2)+'</button><h3>'+E(title)+'</h3><span class="p11hb"></span></div>';}
 function stepper(key,n,st){const K=J(key);return '<div class="p11stp"><button onclick="P11.q(\''+K+'\','+(Math.max(0,(+n||0)-(st||1)))+')" aria-label="'+E(L('Less'))+'">'+I('minus',16,2.2)+'</button><input data-nomic="1" inputmode="decimal" value="'+E(fmt(n))+'" onchange="P11.q(\''+K+'\',this.value)" aria-label="'+E(L('How many'))+'"><button onclick="P11.q(\''+K+'\','+((+n||0)+(st||1))+')" aria-label="'+E(L('More'))+'">'+I('plus',16,2.2)+'</button></div>';}
@@ -199,13 +199,15 @@ function mineList(m){const all=D.mats||[];if(canHandleMat(m)&&whoA==='all')retur
   return all.filter(x=>x.from===m.id||x.to===m.id||(x.collab||[]).includes(m.id)||(m.crew&&(D.emps||[]).some(e=>e.id===x.from&&e.crew===m.crew)));}
 function stOf(r){try{return mcStatus(r)}catch(e){return r.status==='delivered'?'completed':r.status==='ordered'?'ordered':'requested'}}
 function stepIx(r){if(r.got)return 4;const s=stOf(r);return s==='completed'?4:(s==='ready'||s==='partpicked')?3:(['ordered','preparing','partial'].includes(s))?2:1;}
-function pillOf(r){if(r.miss&&!r.got)return ['Missing','p11p-bad'];if(r.got)return ['All here','p11p-ok'];const s=stOf(r);
+function pillOf(r){if(r.quote)return ['Price only',r.qdone?'p11p-ok':'p11p-ask'];if(r.miss&&!r.got)return ['Missing','p11p-bad'];if(r.got)return ['All here','p11p-ok'];const s=stOf(r);
   return s==='completed'?['Done','p11p-ok']:s==='ready'?['Ready','p11p-ok']:s==='partpicked'?['Picked up','p11p-ok']:['ordered','preparing','partial'].includes(s)?[s==='ordered'?'Ordered':'Preparing','p11p-amb']:[s==='reviewing'?'Seen':'Asked','p11p-ask'];}
 const isDone=r=>!!r.got||stOf(r)==='completed';
 function srcL(r){const v=(()=>{try{return mcSrc(r)}catch(e){return r.src||'garage'}})();return v;}
 function hintOf(r){const cs=(()=>{try{return liComments(r)}catch(e){return []}})();const last=cs[cs.length-1];
+  if(r.quote)return r.qdone?[I('chk',15),L('The price is ready — look in the messages')]:[I('clock',15),L('Menachem is getting a price')];
   if(r.miss&&!r.got)return [I('alert',15),L('Missing at the job')];
-  if(last&&last.by!==(M()||{}).id&&!isDone(r))return [I('msg',15),E(nameOf(last.by).split(' ')[0])+': “'+E(String(last.text||'').slice(0,60))+'”'];
+  /* the message that carried a price ("Price is ready") is not repeated on the card in the list */
+  if(last&&last.by!==(M()||{}).id&&!isDone(r)&&!(r.qdone&&Math.abs((+last.ts||0)-(+r.qdone.at||0))<10000))return [I('msg',15),E(nameOf(last.by).split(' ')[0])+': “'+E(String(last.text||'').slice(0,60))+'”'];
   const s=stepIx(r),v=srcL(r);
   if(s>=4)return [I('chk',15),L('Everything arrived')];
   if(s===3)return v==='garage'?[I('gar',15),L('Ready at the garage — pick up')]:v==='pickup'?[I('store',15),L('Ready at the store — pick up')]:[I('truck',15),L('Ready — on the way to the job')];
@@ -218,23 +220,25 @@ function topBox(inner,btns){let a={};try{a=(window.P31&&window.P31.art)||{};}cat
 function sameDay(a,b){return new Date(a).toDateString()===new Date(b).toDateString();}
 function whenAt(ts,noTime){ts=+ts||0;if(!ts)return '';const d=new Date(ts),n=Date.now();let day;
   if(sameDay(ts,n))day=L('today');else if(sameDay(ts,n+86400000))day=L('tomorrow');
-  else{const far=Math.abs(ts-n)>6*86400000;try{day=d.toLocaleDateString(ES_ON()?'es':'en-US',far?{month:'short',day:'numeric'}:{weekday:'long'});}catch(e){day=d.toDateString();}}
+  else{const far=Math.abs(ts-n)>6*86400000||ts<n;   /* a day that passed is shown as a date: "Friday" would read as the coming Friday */try{day=d.toLocaleDateString(ES_ON()?'es':'en-US',far?{month:'short',day:'numeric'}:{weekday:'long'});}catch(e){day=d.toDateString();}}
   if(noTime!=='low')day=day.charAt(0).toUpperCase()+day.slice(1);if(noTime===true)return day;let tm='';try{tm=fmtT(ts);}catch(e){tm=d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});}return day+' '+tm;}
 function arrOf(r){if(!r||isDone(r))return null;if(+r.etaAt>0)return ['Arrives',+r.etaAt,sameDay(r.etaAt,Date.now())?'ok':''];if(+r.needAt>0)return ['Needed at the job',+r.needAt,''];return null;}
 function arrPill(r){const a=arrOf(r);return a?'<div class="p11arr"><span class="p11arp '+a[2]+'">'+E(L(a[0]))+' '+E(whenAt(a[1],'low'))+'</span></div>':'';}
-function headline(op){const n=k=>op.filter(k).length,nm=n(r=>r.miss&&!r.got),nt=n(r=>+r.etaAt>0&&sameDay(r.etaAt,Date.now())&&stepIx(r)>=2),no=n(r=>stepIx(r)>=2),nw=n(r=>stepIx(r)<2);
+function headline(op){const nq=op.filter(r=>r.quote).length;op=op.filter(r=>!r.quote);   /* a price-only request is never counted as on order or waiting */
+  const n=k=>op.filter(k).length,nm=n(r=>r.miss&&!r.got),nt=n(r=>+r.etaAt>0&&sameDay(r.etaAt,Date.now())&&stepIx(r)>=2),no=n(r=>stepIx(r)>=2),nw=n(r=>stepIx(r)<2);
   const P=(k,x)=>L(k).replace('{n}',x),ord=P('{n} on order',no),wait=P('{n} waiting for Menachem',nw);let big,sub=[];
   if(nm){big=L('Something is missing');if(no)sub.push(ord);if(nw)sub.push(wait);}
   else if(nt){big=P(nt===1?'{n} delivery today':'{n} deliveries today',nt);if(no-nt>0)sub.push(P('{n} on order',no-nt));if(nw)sub.push(wait);}
   else if(no){big=ord;if(nw)sub.push(wait);}
   else if(nw){big=wait;}
   else big=L('Nothing open');
+  if(nq){const qt=P(nq===1?'{n} price request':'{n} price requests',nq);if(!op.length)big=qt;else sub.push(qt);}
   return '<div class="p11gl"><h2>'+E(big)+'</h2>'+(sub.length?'<p>'+E(sub.join(' · '))+'</p>':'')+'</div>';}
 function prog(n){let h='<div class="p11pr">';for(let i=0;i<4;i++)h+='<i class="'+(i<n?'on':'')+'"></i>';return h+'</div>';}
 function whoName(id){const m=M();if(m&&id===m.id)return L('You');try{return nameOf(id).split(' ')[0]}catch(e){return ''}}
 function reqCard(r){const its=(()=>{try{return liItems(r)}catch(e){return []}})();const p=pillOf(r);const h=hintOf(r);
   return '<button class="p11card p11rq" onclick="P11.track(\''+J(r.id)+'\')"><div class="p11rt"><b>'+E(sName(r.site)||r.addr||L('No job picked'))+'</b><span class="p11pill '+p[1]+'">'+E(L(p[0]))+'</span></div>'
-   +'<div class="p11meta">'+its.length+' '+E(L(its.length===1?'item':'items'))+' · '+E(whoName(r.from))+' · '+E((()=>{try{return when(r.ts)}catch(e){return ''}})())+'</div>'+prog(stepIx(r))+arrPill(r)+'<div class="p11hint">'+h[0]+'<span>'+h[1]+'</span></div></button>';}
+   +'<div class="p11meta">'+its.length+' '+E(L(its.length===1?'item':'items'))+' · '+E(whoName(r.from))+' · '+E((()=>{try{return when(r.ts)}catch(e){return ''}})())+'</div>'+(r.quote?'':prog(stepIx(r))+arrPill(r))+'<div class="p11hint">'+h[0]+'<span>'+h[1]+'</span></div></button>';}
 function home(){const m=M();const pg=$('pg-mat');if(!pg)return;if(!ON(m)){try{renderMat();}catch(e){}return;}   /* Menachem: back to his own page */
   pg.classList.add('p11on','p11');let el=$('p11home');if(!el){el=document.createElement('div');el.id='p11home';pg.appendChild(el);}
   esLoad();const L0=mineList(m);const op=L0.filter(r=>!isDone(r)),dn=L0.filter(isDone);const list=(tabA==='open'?op:dn).slice().sort((a,b)=>(b.ts||0)-(a.ts||0));
@@ -455,44 +459,44 @@ P11.forPick=function(){if(!canH(M()))return;forQ='';
   const el=open('m-p11w',h,true);el.onclick=e=>{if(e.target===el)P11.forDone();};};
 P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is empty'));return;}
   const nm=JOB.site?sName(JOB.site):JOB.addr;
+  if(QUOTE&&!canQ())QUOTE=false;if(wBack(NW)&&!pOK())NW=mkW();if(NW.time==='now'&&NW.day!=='today'){NW.time='08:00';NW.o=false;}const q=QUOTE;
   let h='<div class="p11sh p11shbig"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(L('My list'))+' · '+cartN()+' '+E(L(cartN()===1?'item':'items'))+'</h2><button class="p11hb" onclick="P11.close(\'m-p11f\')">'+I('x',20,2)+'</button></div>'
    +'<button class="p11joblink" onclick="P11.jobPick()">'+I('pin',14)+'<span>'+E(nm||L('Pick the job'))+'</span>'+I('chev',14,2)+'</button>'
+   +(canQ()?'<div class="p11seg"><button class="'+(q?'':'on')+'" onclick="P11.quote(0)">'+E(L('Order it'))+'</button><button class="'+(q?'on':'')+'" onclick="P11.quote(1)">'+E(L('Just a price'))+'</button></div>'+(q?'<div class="p11meta p11segn">'+E(L('Menachem gets you a price. Nothing is ordered until someone taps Order it.'))+'</div>':''):'')
    +'<div class="p11rlist">'+CART.slice(0,fMore?999:3).map(c=>{const nmx=c.sid?nmOf(c.name):{a:c.name,b:c.desc||''};const key=c.sid||'c:'+c.name;
      return '<div class="p11it"><div class="p11w"><b>'+E(nmx.a)+(c.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(nmx.b?'<small>'+E(nmx.b)+'</small>':'')+'</div>'+stepper(key,c.n,c.sid?stepOf(gst(c.sid)):1)+'</div>';}).join('')+'</div>'
    +(CART.length>3?'<button class="p11link p11l" onclick="P11.fMore()">'+E(fMore?L('Show less'):L('Show {n} more').replace('{n}',CART.length-3))+'</button>':'')
    +(PHOTOS.length?'<div class="p11sec">'+E(L('Photos'))+'</div><div class="p11thumbs">'+PHOTOS.map((p,i)=>'<span><img src="'+E(p.d)+'"><button onclick="P11.rmPhoto('+i+')">'+I('x',13,2.4)+'</button></span>').join('')+'</div>':'')
    +forSec()
-   +'<div class="p11sec">'+E(L('When is it needed at the job'))+'</div><div class="p11chips">'+[['today','Today'],['tomorrow','Tomorrow']].map(w=>'<button class="'+(NDAY===w[0]?'on':'')+'" onclick="P11.nday(\''+w[0]+'\')">'+E(L(w[1]))+'</button>').join('')+'<button class="'+(/^\d/.test(NDAY)||DSTRIP?'on':'')+'" onclick="P11.dstrip()">'+E(/^\d/.test(NDAY)?whenAt(new Date(NDAY+'T12:00').getTime(),true):L('Pick a day'))+'</button></div>'
-   +(DSTRIP?'<div class="p11days">'+nextDays().map(d=>'<button class="'+(NDAY===d.v?'on':'')+'" onclick="P11.nday(\''+d.v+'\')"><small>'+E(d.w)+'</small><b>'+d.n+'</b><small>'+E(d.m)+'</small></button>').join('')+'</div>':'')
-   +'<div class="p11chips" style="margin-top:8px">'+(NDAY==='today'?[['now','Now']]:[]).concat([['08:00','8:00 AM'],['12:00','12:00 PM'],['15:00','3:00 PM']]).map(w=>'<button class="'+(NTIME===w[0]&&!NTIME_O?'on':'')+'" onclick="P11.ntime(\''+w[0]+'\')">'+E(w[0]==='now'?L('Now'):w[1])+'</button>').join('')+'<label class="p11dchip'+(NTIME_O?' on':'')+'">'+E(NTIME_O?(()=>{try{return fmtT(new Date('2026-01-01T'+NTIME).getTime())}catch(e){return NTIME}})():L('Other time'))+'<input type="time" value="'+(NTIME_O?NTIME:'')+'" onchange="P11.ntime(this.value,1)"></label></div>'
-   +'<div class="p11sec">'+E(L('Get it'))+'</div><div class="p11chips">'+SRCS.map(w=>'<button class="'+(SRC===w[0]?'on':'')+'" onclick="P11.src(\''+w[0]+'\')">'+I(w[2],16)+E(L(w[1]))+'</button>').join('')+'</div>'
+   +(q?'':'<div class="p11sec">'+E(L('When is it needed at the job'))+'</div>'+whenH(NW,'n',{any:pOK()})
+     +'<div class="p11sec">'+E(L('Get it'))+'</div><div class="p11chips">'+SRCS.map(w=>'<button class="'+(SRC===w[0]?'on':'')+'" onclick="P11.src(\''+w[0]+'\')">'+I(w[2],16)+E(L(w[1]))+'</button>').join('')+'</div>')
    +'<div class="p11srch p11ta" style="margin-top:16px">'+I('note',18)+'<textarea id="p11note" class="p11in" rows="1" placeholder="'+E(L('Note for Menachem'))+'" oninput="P11.note(this.value)">'+E(NOTE)+'</textarea></div>'
    +pdfNewH()
    +'<button class="p11btn" id="p11send" style="margin-top:14px" onclick="P11.send()"'+(pdfBusy()?' disabled':'')+'>'+E(L('Send to Menachem'))+'</button></div>';
   open('m-p11f',h,true);};
 let fMore=false;P11.fMore=()=>{fMore=!fMore;P11.review(true);};
 P11.when=v=>{WHEN=v;saveCart();P11.review(true);};
-let NDAY='today',NTIME='now',NTIME_O=false;
-let DSTRIP=false;P11.dstrip=()=>{DSTRIP=!DSTRIP;P11.review(true);};
+let NW={day:'today',time:'now',o:false,strip:false},QUOTE=false;   /* when it is needed (day, time, the day strip open) · just a price */
+P11.dstrip=()=>P11.wstrip('n');
 function nextDays(){const out=[],lc=ES_ON()?'es':'en-US';for(let i=2;i<23;i++){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+i);if(d.getDay()===6)continue;const p=n=>String(n).padStart(2,'0');
   out.push({v:d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()),w:d.toLocaleDateString(lc,{weekday:'short'}),n:d.getDate(),m:d.toLocaleDateString(lc,{month:'short'})});}return out;}
-P11.nday=v=>{if(!v)return;NDAY=v;if(!/^\d/.test(v))DSTRIP=false;if(NDAY!=='today'&&NTIME==='now'){NTIME='08:00';NTIME_O=false;}needSync();P11.review(true);};
-P11.ntime=(v,o)=>{if(!v)return;NTIME=v;NTIME_O=!!o;needSync();P11.review(true);};
-function needTs(){const n=new Date();let d=NDAY==='today'?n:NDAY==='tomorrow'?new Date(n.getTime()+86400000):new Date(NDAY+'T12:00');if(isNaN(d))d=n;if(NTIME==='now')return Date.now();const p=String(NTIME).split(':');d=new Date(d.getFullYear(),d.getMonth(),d.getDate(),+p[0]||8,+p[1]||0,0,0);return d.getTime();}
-function needSync(){WHEN=NDAY==='today'?(NTIME==='now'?'Now':'Today'):NDAY==='tomorrow'?'Tomorrow morning':(needTs()-Date.now()<7*86400000?'This week':'');saveCart();}P11.src=v=>{SRC=v;saveCart();P11.review(true);};P11.note=v=>{NOTE=v;saveCart();};
+P11.nday=v=>P11.wd('n',v);P11.ntime=(v,o)=>P11.wt('n',v,o);
+function needTs(){return wTs(NW);}
+function needSync(){WHEN=wWhen(NW);saveCart();}P11.src=v=>{SRC=v;saveCart();reReview();};P11.note=v=>{NOTE=v;saveCart();};
 P11.rmPhoto=i=>{PHOTOS.splice(i,1);P11.review(true);};
 P11.send=function(){const m=M();if(!m)return;if(pdfBusy())return;if(!cartN()&&!PHOTOS.length){toast(L('Your list is empty'));return;}if(!JOB.site&&!JOB.addr){toast('📍 '+L('Pick the job first'));P11.jobPick();return;}
   const b=$('p11send');if(b)b.disabled=true;
   try{const lines=CART.map(c=>fmt(c.n)+' '+unitL(c.unit)+' '+c.name+(c.cu?' ('+tt('custom')+')':''));
     const items=(JOB.addr?'📍 '+JOB.addr+' ('+tt('new address')+')\n':'')+lines.join('\n')+(NOTE.trim()?'\n'+tt('Note')+': '+NOTE.trim():'');
-    const mid=nid('m');const r={id:mid,from:m.id,addr:JOB.addr||'',site:JOB.site||'',items,when:WHEN,needAt:needTs(),status:'open',st:'requested',ts:Date.now(),photos:PHOTOS.slice(),src:SRC,note:NOTE.trim()||'',v2:1};
+    const isQ=QUOTE&&canQ(m),back=!isQ&&wBack(NW)&&pOK();   /* just a price: no day, no "get it" · a day that already passed: entered later, nobody is told */
+    const mid=nid('m');const r={id:mid,from:m.id,addr:JOB.addr||'',site:JOB.site||'',items,when:isQ?'':wWhen(NW),needAt:isQ?0:needTs(),status:'open',st:'requested',ts:Date.now(),photos:PHOTOS.slice(),src:SRC,note:NOTE.trim()||'',v2:1};if(isQ)r.quote=true;if(back)r.back=true;
     const forIds=canH(m)?FOR.filter(id=>id&&id!==m.id&&(D.emps||[]).some(e=>e.id===id&&!e.inactive)):[];if(forIds.length)r.collab=forIds.slice();
     {const pf=pdfNewEntries(m);if(pf.length)r.pdfs=pf;}
     CART.forEach(c=>liNew(r,Object.assign({t:c.name,q:fmt(c.n),u:c.unit||'pc'},c.sid?{sid:c.sid}:{cu:true},c.desc?{desc:c.desc}:{},c.img?{img:c.img}:{})));
     if(!CART.length)liNew(r,{t:tt('Photo of a list'),q:'1',u:'pc',cu:true});
-    D.mats.unshift(r);const n=liItems(r).length;const where=sName(JOB.site)||JOB.addr;const wl=WHEN,sl=SRC;
-    try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+((r.pdfs||[]).length?' 📄'+r.pdfs.length:'')+' ('+t(wl)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
-    if(forIds.length){try{const off=D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id);pushTo(forIds.filter(id=>!off.includes(id)),()=>(t('Material for you')+' @ '+where+': '+n+' '+t('items')+' — '+nameOf(m.id)),'mat',{mat:mid});}catch(e){}}
+    D.mats.unshift(r);const n=liItems(r).length;const where=sName(JOB.site)||JOB.addr;const wl=r.when,sl=SRC;
+    if(!back){try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>((isQ?'💬 '+t('Price needed'):'📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material')))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(r.photos.length?' 📷'+r.photos.length:'')+((r.pdfs||[]).length?' 📄'+r.pdfs.length:'')+(isQ||!wl?'':' ('+t(wl)+')')+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:mid});}catch(e){}
+    if(forIds.length){try{const off=D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id);pushTo(forIds.filter(id=>!off.includes(id)),()=>(t('Material for you')+' @ '+where+': '+n+' '+t('items')+' — '+nameOf(m.id)),'mat',{mat:mid});}catch(e){}}}
     save();clearCart();bq='';closeAll();tabA='open';home();try{renderMat();}catch(e){}
     toast('📦 '+(isMen(m)?L('Request saved'):L('Sent to Menachem'))+' — '+n+' '+L('items'),'green');}catch(e){if(b)b.disabled=false;toast('⚠ '+(e&&e.message||e));}};
 
@@ -542,6 +546,92 @@ P11.hGo=async function(){if(gBusy||!gMv)return;const s=gst(gMv.sid);if(!s)return
     drawG();refreshRows(s.id);}catch(e){toast('⚠ '+(e&&e.message||e));}
   gBusy=false;};
 
+/* ---------- 12/21 Baruch: just a price · any date · the app's own day and time sheets · expected dates ---------- */
+function mkW(){return {day:'today',time:'now',o:false,strip:false};}
+const pOK=()=>{try{return !!(window.P31&&P31._&&P31._.OK());}catch(e){return false}};   /* the Purchasing users (owner, Shia, Menachem) */
+const canQ=m=>{m=m||M();return !!m&&(canH(m)||pOK());};   /* who may ask for "just a price": office / Purchasing, owner, site managers — not the workers */
+const p2=n=>String(n).padStart(2,'0');
+const ymdOf=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const todayY=()=>ymdOf(new Date());
+const tomY=()=>{const d=new Date();d.setDate(d.getDate()+1);return ymdOf(d);};
+const matOf=id=>(D.mats||[]).find(x=>x&&x.id===id);
+let XW=null,XC=null,XSRC='deliver';
+const WSTATE={n:()=>NW,x:()=>XW};
+function wDayY(S){return S.day==='today'?todayY():S.day==='tomorrow'?tomY():S.day;}
+function wTs(S){if(S.time==='now'&&S.day==='today')return Date.now();let d=new Date(wDayY(S)+'T12:00');if(isNaN(d))d=new Date();const p=String(S.time==='now'?'08:00':S.time).split(':');return new Date(d.getFullYear(),d.getMonth(),d.getDate(),+p[0]||8,+p[1]||0,0,0).getTime();}
+const wBack=S=>wDayY(S)<todayY();
+function wWhen(S){if(wBack(S))return '';return S.day==='today'?(S.time==='now'?'Now':'Today'):S.day==='tomorrow'?'Tomorrow morning':(wTs(S)-Date.now()<7*86400000?'This week':'');}
+const hmL=v=>{try{return fmtT(new Date('2026-01-01T'+v).getTime())}catch(e){return v}};
+function dayL(y){const d=new Date(y+'T12:00');if(isNaN(d))return String(y||'');let s;try{s=d.toLocaleDateString(ES_ON()?'es':'en-US',d.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'});}catch(e){s=y;}return s.charAt(0).toUpperCase()+s.slice(1);}
+const W_T=[['08:00','8:00 AM'],['12:00','12:00 PM'],['15:00','3:00 PM']];
+/* the day chips, the day strip and the time chips — one piece, used by the new request, "Order it now" and "Change" on a request */
+function whenH(S,k,o){o=o||{};const days=nextDays(),isD=/^\d/.test(S.day),inS=isD&&days.some(d=>d.v===S.day),anyOn=isD&&!inS&&!!o.any,lab=isD?(wBack(S)?dayL(S.day):whenAt(new Date(S.day+'T12:00').getTime(),true)):'';
+  return '<div class="p11chips">'+[['today','Today'],['tomorrow','Tomorrow']].map(w=>'<button class="'+(S.day===w[0]?'on':'')+'" onclick="P11.wd(\''+k+'\',\''+w[0]+'\')">'+E(L(w[1]))+'</button>').join('')
+   +'<button class="'+((isD&&!anyOn)||S.strip?'on':'')+'" onclick="P11.wstrip(\''+k+'\')">'+E(isD&&!anyOn?lab:L('Pick a day'))+'</button>'
+   +(o.any?'<button class="'+(anyOn?'on':'')+'" onclick="P11.wcal(\''+k+'\')">'+E(anyOn?lab:L('Any date'))+'</button>':'')+'</div>'
+   +(S.strip?'<div class="p11days">'+days.map(d=>'<button class="'+(S.day===d.v?'on':'')+'" onclick="P11.wd(\''+k+'\',\''+d.v+'\')"><small>'+E(d.w)+'</small><b>'+d.n+'</b><small>'+E(d.m)+'</small></button>').join('')+'</div>':'')
+   +'<div class="p11chips" style="margin-top:8px">'+(S.day==='today'?[['now','Now']]:[]).concat(W_T).map(w=>'<button class="'+(S.time===w[0]&&!S.o?'on':'')+'" onclick="P11.wt(\''+k+'\',\''+w[0]+'\')">'+E(w[0]==='now'?L('Now'):hmL(w[0]))+'</button>').join('')
+   +'<button class="'+(S.o?'on':'')+'" onclick="P11.wtime(\''+k+'\')">'+E(S.o?hmL(S.time):L('Other time'))+'</button></div>'
+   +(o.any&&wBack(S)?'<div class="p11meta" style="margin:8px 2px 0">'+E(L('Entered later. Nobody gets a notification.'))+'</div>':'');}
+function wRe(k){if(k==='n'){needSync();if(opened('m-p11f'))reReview();}else xwDraw();}
+P11.wd=(k,v)=>{const S=WSTATE[k]&&WSTATE[k]();if(!S||!v)return;if(v===todayY())v='today';else if(v===tomY())v='tomorrow';S.day=v;if(!/^\d/.test(v))S.strip=false;
+  if(v!=='today'&&S.time==='now'){S.time='08:00';S.o=false;}
+  if(v==='today'&&S.time!=='now'&&wTs(S)<Date.now()){S.time='now';S.o=false;}   /* back to today with a time that already passed: Now */
+  wRe(k);};
+P11.wt=(k,v,o)=>{const S=WSTATE[k]&&WSTATE[k]();if(!S||!v)return;if(v==='now'&&S.day!=='today')return;S.time=v;S.o=!!o;wRe(k);};
+P11.wstrip=k=>{const S=WSTATE[k]&&WSTATE[k]();if(!S)return;S.strip=!S.strip;wRe(k);};
+P11.wcal=k=>{const S=WSTATE[k]&&WSTATE[k]();if(!S||!pOK())return;calOpen({sel:wDayY(S),title:L('Any date')},v=>P11.wd(k,v));};
+P11.wtime=k=>{const S=WSTATE[k]&&WSTATE[k]();if(!S)return;timeOpen(S.time==='now'?'':S.time,v=>P11.wt(k,v,!W_T.some(w=>w[0]===v)));};
+/* a month to pick any day from (Saturdays are grey, but can be picked) */
+let CAL=null;
+function calOpen(o,cb){const s=/^\d{4}-\d\d-\d\d$/.test(o.sel||'')?o.sel:todayY();CAL={ym:s.slice(0,7),sel:o.sel||'',cb,title:o.title||L('Pick a day'),min:o.min||''};calDraw();}
+function calDraw(){if(!CAL)return;const a=CAL.ym.split('-'),y=+a[0],mo=+a[1],first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),lc=ES_ON()?'es':'en-US',t=todayY();
+  const wk=[];for(let i=0;i<7;i++){let w='';try{w=new Date(2023,0,1+i).toLocaleDateString(lc,{weekday:'short'});}catch(e){}wk.push(w.replace('.','').slice(0,2));}
+  let cells='';for(let i=0;i<first.getDay();i++)cells+='<span></span>';
+  for(let d=1;d<=n;d++){const v=y+'-'+p2(mo)+'-'+p2(d),sat=new Date(y,mo-1,d).getDay()===6,off=!!CAL.min&&v<CAL.min;
+    cells+='<button class="'+(v===CAL.sel?'on':'')+(v===t?' td':'')+(sat?' sat':'')+'"'+(off?' disabled':'')+' onclick="P11.calPick(\''+v+'\')">'+d+'</button>';}
+  let ttl='';try{ttl=first.toLocaleDateString(lc,{month:'long',year:'numeric'});}catch(e){ttl=CAL.ym;}ttl=ttl.charAt(0).toUpperCase()+ttl.slice(1);
+  open('m-p11q','<div class="p11sh p11cal"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(CAL.title)+'</h2><button class="p11hb" onclick="P11.close(\'m-p11q\')" aria-label="'+E(L('Close'))+'">'+I('x',20,2)+'</button></div>'
+   +'<div class="p11calh"><button onclick="P11.calMo(-1)" aria-label="'+E(L('Previous month'))+'">'+I('back',20,2)+'</button><b>'+E(ttl)+'</b><button onclick="P11.calMo(1)" aria-label="'+E(L('Next month'))+'">'+I('chev',20,2)+'</button></div>'
+   +'<div class="p11calw">'+wk.map(w=>'<span>'+E(w)+'</span>').join('')+'</div><div class="p11calg">'+cells+'</div></div>',true);}
+P11.calMo=d=>{if(!CAL)return;const a=CAL.ym.split('-');const x=new Date(+a[0],+a[1]-1+d,1);CAL.ym=x.getFullYear()+'-'+p2(x.getMonth()+1);calDraw();};
+P11.calPick=v=>{const c=CAL;if(!c)return;CAL=null;close('m-p11q');try{c.cb(v);}catch(e){console.warn('p11 cal',e);}};
+/* "Pick a time": every half hour from 6:00 AM to 8:00 PM, in the app (the phone's own clock wheel sometimes did not save) */
+let TCB=null;
+function timeOpen(cur,cb){TCB=cb;let rows='';for(let mn=360;mn<=1200;mn+=30){const v=p2(Math.floor(mn/60))+':'+p2(mn%60),on=v===cur;
+    rows+='<div class="p11it'+(on?' p11tmon':'')+'" data-t="'+v+'" onclick="P11.timePick(\''+v+'\')"><div class="p11w"><b>'+E(hmL(v))+'</b></div>'+(on?'<span class="p11ck on">'+I('chk',15,2.6)+'</span>':'')+'</div>';}
+  open('m-p11q','<div class="p11sh p11tms"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(L('Pick a time'))+'</h2><button class="p11hb" onclick="P11.close(\'m-p11q\')" aria-label="'+E(L('Close'))+'">'+I('x',20,2)+'</button></div><div class="p11rlist p11tml" id="p11tml">'+rows+'</div></div>',true);
+  try{const l=$('p11tml'),r=l&&(l.querySelector('.p11tmon')||l.querySelector('[data-t="08:00"]'));if(l&&r)l.scrollTop=Math.max(0,r.offsetTop-l.offsetTop-l.clientHeight/2+r.offsetHeight/2);}catch(e){}}
+P11.timePick=v=>{const cb=TCB;TCB=null;close('m-p11q');if(cb){try{cb(v);}catch(e){console.warn('p11 time',e);}}};
+/* one small sheet for two things: "Order it now" on a price-only request, and "Change" the time a request is needed */
+function canConv(r,m){m=m||M();if(!r||!m||!r.quote)return false;let ed=false;try{ed=liCanEdit('mats',r,m);}catch(e){ed=r.from===m.id;}return ed&&(r.from===m.id||canQ(m));}
+function xwDraw(){if(!XC||!XW)return;const r=matOf(XC.id);if(!r){close('m-p11n');return;}const conv=XC.mode==='conv';const n=(()=>{try{return liItems(r).length}catch(e){return 0}})();
+  const sc=()=>{const el=$('m-p11n');return el&&el.querySelector('.p11sh');};const a=sc(),y=a&&opened('m-p11n')?a.scrollTop:0;
+  const h='<div class="p11sh p11shbig"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(L(conv?'Order it now':'When is it needed at the job'))+'</h2><button class="p11hb" onclick="P11.close(\'m-p11n\')" aria-label="'+E(L('Close'))+'">'+I('x',20,2)+'</button></div>'
+   +(conv?'<div class="p11meta" style="margin:-2px 0 0">'+E(jobNm(r)||L('No job picked'))+' · '+n+' '+E(L(n===1?'item':'items'))+'</div><div class="p11sec">'+E(L('When is it needed at the job'))+'</div>':'<div style="height:12px"></div>')
+   +whenH(XW,'x',{any:pOK()})
+   +(conv?'<div class="p11sec">'+E(L('Get it'))+'</div><div class="p11chips">'+SRCS.map(w=>'<button class="'+(XSRC===w[0]?'on':'')+'" onclick="P11.xsrc(\''+w[0]+'\')">'+I(w[2],16)+E(L(w[1]))+'</button>').join('')+'</div>':'')
+   +'<button class="p11btn'+(conv?' p11ok':'')+'" id="p11xgo" style="margin-top:18px" onclick="P11.xGo()">'+E(L(conv?'Order it':'Save'))+'</button></div>';
+  open('m-p11n',h,true);const b=sc();if(b&&y)b.scrollTop=y;}
+P11.xsrc=v=>{XSRC=v;xwDraw();};
+P11.orderNow=function(id){const r=matOf(id||curT);if(!canConv(r))return;XC={mode:'conv',id:r.id};XW=mkW();XSRC='deliver';xwDraw();};
+P11.needEdit=function(){const r=matOf(curT);if(!r)return;XC={mode:'need',id:r.id};XW=mkW();
+  if(+r.needAt>0){const d=new Date(+r.needAt),v=ymdOf(d),t=p2(d.getHours())+':'+p2(d.getMinutes());XW.day=v===todayY()?'today':v===tomY()?'tomorrow':v;XW.time=t;XW.o=!W_T.some(w=>w[0]===t);}xwDraw();};
+function tellOffice(r,m){try{const its=liItems(r),n=its.length,where=sName(r.site)||r.addr,sl=mcSrc(r),wl=r.when||'';const lines=its.map(i=>(i.q||'')+' '+unitL(i.u||'pc')+' '+(i.t||'')+(i.cu?' ('+tt('custom')+')':''));
+  pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[sl]?MC_SRC[sl][0]+' '+t(MC_SRC[sl][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+n+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+(wl?' ('+t(wl)+')':'')+(r.note?' — '+String(r.note).slice(0,60):'')),'mat',{mat:r.id});}catch(e){console.warn('p11 tell',e);}}
+P11.xGo=function(){const r=XC&&matOf(XC.id),m=M();if(!r||!m||!XW)return;const ts=wTs(XW);
+  if(XC.mode==='need'){let ed=false;try{ed=liCanEdit('mats',r,m);}catch(e){ed=r.from===m.id;}if(!ed)return;r.needAt=ts;
+    const early=ymdOf(new Date(ts))<ymdOf(new Date(r.ts||Date.now()));if(early&&pOK())r.back=true;else if(r.back&&!early)r.back=false;   /* a day before the request was even made = entered later */
+    try{liTouch('mats',r);}catch(e){save();}close('m-p11n');if(opened('m-p11x')&&curT===r.id)reTrack();try{home();}catch(e){}return;}
+  if(!canConv(r,m))return;const back=wBack(XW)&&pOK();
+  r.quote=false;r.qconv={by:m.id,at:Date.now()};r.needAt=ts;r.when=wWhen(XW);r.src=XSRC;if(back)r.back=true;try{liTouch('mats',r);}catch(e){save();}
+  if(!back)tellOffice(r,m);   /* the same message the material office gets for a new request */
+  close('m-p11n');toast('📦 '+L(isMen(m)?'Request saved':'Sent to Menachem'),'green');if(opened('m-p11x')&&curT===r.id)reTrack();try{home();}catch(e){}try{renderMat();}catch(e){}};
+P11.quote=v=>{QUOTE=!!v&&canQ();saveCart();reReview();};
+/* the day the supplier said it comes (set in Purchasing on the items): only the day, never a price or a store */
+function expOf(r){let last='',bo=false;try{liItems(r).forEach(i=>{if(i.done||(num(i.pk)||0)>0)return;if(i.bo)bo=true;if(i.eta&&(!last||i.eta>last))last=i.eta;});}catch(e){}
+  return {last,bo,txt:last?L('Expected')+' '+dayL(last):bo?L('Back ordered'):''};}
+
 /* ---------- G: track it ---------- */
 let curT=null;
 P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).find(x=>x.id===id);if(!r){toast(tt('That list is not on this phone (yet).'));return;}curT=id;esLoad();const m=M();
@@ -551,25 +641,30 @@ P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).fin
   const day=ts=>ts?(()=>{try{return when(ts)}catch(e){return ''}})():'';
   const steps=[[L('Asked'),day(r.ts)],[L('Ordered / preparing'),ix===2?day(r.stAt):''],[L('Ready / on the way'),r.readyAt?day(r.readyAt):''],[L('At the job'),r.got?day(r.got.at):'']];
   const cs0=(()=>{try{return liComments(r)}catch(e){return []}})();const ed0=(()=>{try{return liCanEdit('mats',r,m)}catch(e){return r.from===m.id}})();const ar=arrOf(r);
-  const glass=ar?'<div class="p11gl"><p>'+E(L(ar[0]))+'</p><h2>'+E(whenAt(ar[1]))+'</h2><p>'+E(srcTxt)+(ar[0]!=='Arrives'&&ed0?' · <button class="p11lk" onclick="P11.needEdit()">'+E(L('Change'))+'</button>':'')+'</p>'+(needEd?'<input type="datetime-local" class="p11dt" value="'+dtVal(ar[1])+'" onchange="P11.need(this.value)">':'')+'</div>'
-    :(ed0&&!isDone(r)?'<div class="p11gl"><p>'+E(L('When does it have to be at the job?'))+'</p><input type="datetime-local" class="p11dt" onchange="P11.need(this.value)"><p>'+E(srcTxt)+'</p></div>':'');
+  const ex=expOf(r);
+  const glass=r.quote?'<div class="p11gl"><p>'+E(L('Price only'))+'</p><h2>'+E(L(r.qdone?'The price is ready':'Menachem is getting a price'))+'</h2><p>'+E(L(r.qdone?'Look in the messages. Nothing is ordered yet.':'Nothing is ordered yet.'))+'</p></div>'
+    :ar?'<div class="p11gl"><p>'+E(L(ar[0]))+'</p><h2>'+E(whenAt(ar[1]))+'</h2><p>'+E(srcTxt)+(ar[0]!=='Arrives'&&ed0?' · <button class="p11lk" onclick="P11.needEdit()">'+E(L('Change'))+'</button>':'')+'</p></div>'
+    :(ed0&&!isDone(r)?'<div class="p11gl"><p>'+E(L('When does it have to be at the job?'))+'</p><button class="p11dt p11dtb" onclick="P11.needEdit()">'+E(L('Pick a day and time'))+'</button><p>'+E(srcTxt)+'</p></div>':'');
   const lastC=cs0[cs0.length-1];const mb='<button class="p11rb" onclick="P11.chat()" aria-label="'+E(L('Messages'))+'">'+I('msg',19)+(cs0.length?'<u class="'+(lastC.by!==m.id?'nw':'')+'">'+cs0.length+'</u>':'')+'</button><button class="p11rb" onclick="P11.close(\'m-p11x\')" aria-label="'+E(L('Close'))+'">'+I('x',19,2.2)+'</button>';
   let h='<div class="p11body p11tb0">'+topBox('<h1>'+E(sName(r.site)||r.addr||L('No job picked'))+'</h1><div class="p11meta">'+its.length+' '+E(L('items'))+' · '+E(whoName(r.from))+' · '+E(day(r.ts))+forTxt(r)+'</div>'+glass,mb)
-   +'<div class="p11stp">'+steps.map((s,i)=>'<div class="'+(i<ix?'d':(i===ix?'x':''))+'"><i>'+(i<ix?I('chk',14,2.6):(i+1))+'</i>'+E([L('Asked'),L('Ordered'),L('On the way'),L('At the job')][i])+'</div>').join('')+'</div>';
+   +(r.quote?'<div class="p11stp">'+[L('Asked'),L('Price ready')].map((s,i)=>{const qi=r.qdone?2:1;return '<div class="'+(i<qi?'d':'x')+'"><i>'+(i<qi?I('chk',14,2.6):(i+1))+'</i>'+E(s)+'</div>';}).join('')+'</div>'
+    :'<div class="p11stp">'+steps.map((s,i)=>'<div class="'+(i<ix?'d':(i===ix?'x':''))+'"><i>'+(i<ix?I('chk',14,2.6):(i+1))+'</i>'+E([L('Asked'),L('Ordered'),L('On the way'),L('At the job')][i])+(i===1&&ex.txt&&!r.got&&ix<4?'<small class="p11ex">'+E(ex.txt)+'</small>':'')+'</div>').join('')+'</div>');
   if(r.miss&&!r.got)h+='<div class="p11card p11bad">'+I('alert',18)+'<div class="p11w"><b>'+E(L('Missing at the job'))+'</b><small>'+E((r.miss.items||[]).map(k=>{const i=r[k];return i?nmItem(i).a:'';}).filter(Boolean).join(', ')+(r.miss.note?' — '+r.miss.note:''))+'</small></div></div>';
   if(r.note)h+='<div class="p11note">'+I('note',16)+'<span>'+E(r.note)+'</span></div>';
-  h+='<div class="p11list">'+its.slice(0,gMore?999:3).map(i=>{const n=nmItem(i);const q=num(i.q);return '<div class="p11it"><div class="p11w"><b>'+E(n.a)+(i.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+'</div><b class="p11qty">'+E(q!==null?fmt(q):i.q||'')+'</b></div>';}).join('')
+  h+='<div class="p11list">'+its.slice(0,gMore?999:3).map(i=>{const n=nmItem(i);const q=num(i.q);return '<div class="p11it"><div class="p11w"><b>'+E(n.a)+(i.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+(!r.got&&!i.done&&!((num(i.pk)||0)>0)&&(i.eta||i.bo)?'<small class="p11exi">'+(i.eta?E(L('Expected')+' '+dayL(i.eta)):'')+(i.bo?' <span class="p11tag p11tagr">'+E(L('Back ordered'))+'</span>':'')+'</small>':'')+'</div><b class="p11qty">'+E(q!==null?fmt(q):i.q||'')+'</b></div>';}).join('')
    +(its.length>3?'<div class="p11it"><button class="p11link p11l" onclick="P11.gMore()">'+E(gMore?L('Show less'):L('Show {n} more').replace('{n}',its.length-3))+'</button></div>':'')+'</div>';
   if(r.photos&&r.photos.length)h+='<div class="p11thumbs" onclick="viewMatPhotos(\''+J(r.id)+'\')">'+r.photos.slice(0,6).map(p=>'<span><img src="'+E(p.d)+'"></span>').join('')+'</div>';
   if(canPdf(m))h+=pdfBlock(r,m);
-  h+=arrBlock(r,m,ed0);
+  if(!r.quote)h+=arrBlock(r,m,ed0);
   const cs=(()=>{try{return liComments(r)}catch(e){return []}})();const ed=(()=>{try{return liCanEdit('mats',r,m)}catch(e){return r.from===m.id}})();const prep=(()=>{try{return mcPrep(r,m)}catch(e){return false}})();
   const canMsg=ed&&(prep||cs.some(c=>c.by!==m.id));
   /* messages moved to the button on top (P11.chat) */
   const more=[];if(prep&&r.from!==m.id)more.push('<button class="p11btn p11ghost" onclick="P11.check(\''+J(r.id)+'\')">'+I('list',18)+E(L('Open checklist'))+'</button>');
   if(ed&&!isDone(r))more.push('<button class="p11link" onclick="P11.check(\''+J(r.id)+'\')">'+E(L('Edit list'))+'</button>');
   h+=more.join('')+'<div style="height:120px"></div></div>';
-  if(ed&&!r.got&&!isDone(r))h+='<div class="p11foot"><div class="p11dual"><button class="p11btn p11ok" onclick="P11.gotAll()">'+I('chk',18,2.4)+E(L("It's here"))+'</button><button class="p11btn p11ghost p11redt" onclick="P11.missing()">'+E(L('Something missing'))+'</button></div></div>';
+  /* 12/21: "It's here" stays for as long as nobody said it arrived — also after the office marked the request completed */
+  if(r.quote){if(canConv(r,m))h+='<div class="p11foot"><button class="p11btn p11ok" id="p11ordnow" onclick="P11.orderNow(\''+J(r.id)+'\')">'+E(L('Order it now'))+'</button></div>';}
+  else if(ed&&!r.got)h+='<div class="p11foot"><div class="p11dual"><button class="p11btn p11ok" onclick="P11.gotAll()">'+I('chk',18,2.4)+E(L("It's here"))+'</button><button class="p11btn p11ghost p11redt" onclick="P11.missing()">'+E(L('Something missing'))+'</button></div></div>';
   open('m-p11x',h);};
 /* 12/21 Baruch: pictures of the material at the job (r.arr) + "It's here" for everyone on the request */
 const ARR_MAX=8;
@@ -581,7 +676,7 @@ function arrBlock(r,m,ed){const a=Array.isArray(r.arr)?r.arr:[];const rid=J(r.id
   const inp='<input type="file" accept="image/*" capture="environment" multiple hidden onchange="P11.arrAdd(this)">';
   if(r.got)return '<div class="p11card p11arrd"><div class="p11arrh"><span class="p11d">'+I('chk',15,2.6)+'</span><div class="p11w"><b>'+E(L('Arrived'))+'</b><small>'+E(whenAt(r.got.at))+' · '+E(first(r.got.by))+'</small></div></div>'+th
     +(ed&&a.length<ARR_MAX?'<label class="p11btn p11ghost">'+I('cam',18)+E(L('Add another picture'))+inp+'</label>':'')+'</div>';
-  if(!ed||isDone(r))return th;
+  if(!ed)return th;   /* 12/21: the camera stays for everyone on the request, also when it is already completed */
   return th+(a.length<ARR_MAX?'<label class="p11cam">'+I('cam',24)+'<span>'+E(L(a.length?'Add another picture':'Take a picture of the material'))+'</span>'+inp+'</label>':'');}
 function reTrack(){const sc=()=>{const el=$('m-p11x');return el&&el.querySelector('.p11body');};const a=sc(),y=a?a.scrollTop:0;P11.track(curT,true);const b=sc();if(b)b.scrollTop=y;}
 P11.arrAdd=function(inp){const r=(D.mats||[]).find(x=>x.id===curT);const m=M();if(!r||!m)return;let ok=false;try{ok=liCanEdit('mats',r,m);}catch(e){ok=r.from===m.id;}if(!ok)return;
@@ -599,7 +694,6 @@ P11.arrView=function(id,i){const r=(D.mats||[]).find(x=>x.id===id);if(!r||!Array
   try{viewPhotos(r.arr.map(p=>p.d),i||0);const pv=document.getElementById('pv');if(pv&&zTop>=400)pv.style.zIndex=String(zTop+1);}
   catch(e){try{const w=document.getElementById('photoWrap');w.innerHTML=r.arr.map(p=>'<div style="flex:0 0 100%"><img src="'+E(p.d)+'" style="max-width:100%;max-height:70vh;border-radius:10px"></div>').join('');show('m-photo');}catch(e2){}}};
 let needEd=false;const dtVal=ts=>{const d=new Date(ts),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());};
-P11.needEdit=()=>{needEd=!needEd;P11.track(curT,true);};
 P11.need=function(v){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const ts=v?new Date(v).getTime():0;if(v&&!isFinite(ts))return;r.needAt=ts||0;needEd=false;try{liTouch('mats',r);}catch(e){save();}P11.track(curT,true);home();};
 P11.chat=function(re){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;if(re&&($('m-p11z')||{classList:{contains:()=>true}}).classList.contains('hid'))return;const m=M();const cs=(()=>{try{return liComments(r)}catch(e){return []}})();const ed=(()=>{try{return liCanEdit('mats',r,m)}catch(e){return r.from===m.id}})();const prep=(()=>{try{return mcPrep(r,m)}catch(e){return false}})();
   const canMsg=ed&&(prep||cs.some(c=>c.by!==m.id));const day=ts=>ts?(()=>{try{return when(ts)}catch(e){return ''}})():'';
@@ -679,7 +773,11 @@ P11.pdfOpen=function(rid,id){let x=null;if(rid){const r=(D.mats||[]).find(q=>q.i
 function hook(){
   if(typeof renderMat==='function'&&!renderMat.__p11){const _rm=renderMat;const f=function(){if(ON()){try{home();}catch(e){console.warn('p11 home',e);}return;}const pg=$('pg-mat');if(pg)pg.classList.remove('p11on');return _rm.apply(this,arguments);};f.__p11=1;renderMat=f;window.renderMat=f;}
   if(typeof openMat==='function'&&!openMat.__p11){const _om=openMat;const f=function(){if(FORM()){if(ON()&&Date.now()-rAt<400)return;/* the Material tab no longer jumps into the form */P11.newReq();return;}return _om.apply(this,arguments);};f.__p11=1;openMat=f;window.openMat=f;}
-  if(typeof openList==='function'&&!openList.__p11){_openList=openList;const f=function(coll,id){if(coll==='mats'&&ON()){const r=(D.mats||[]).find(x=>x.id===id);const m=M();let prep=false;try{prep=mcPrep(r,m);}catch(e){}if(r&&!(prep&&r.from!==m.id)){P11.track(id);return;}}return _openList.apply(this,arguments);};f.__p11=1;openList=f;window.openList=f;}
+  /* 12/21: each wrapper keeps ITS OWN next step (prev). Before, a second wrap (after Purchasing put its own hook on openList) shared one variable and the two hooks called each other for ever: a manager who opened someone else's request from a notification or a task got nothing at all. */
+  if(typeof openList==='function'&&!openList.__p11){const prev=openList;if(!_openList)_openList=openList;const f=function(coll,id){if(coll==='mats'&&ON()){const r=(D.mats||[]).find(x=>x.id===id);const m=M();let prep=false;try{prep=mcPrep(r,m);}catch(e){}
+      /* 12/21 (Shauly): a manager on someone else's request went to the old prepare page, where there is no picture and no "It's here". He now gets the request page when the request is for him, is already ordered / ready / completed / arrived, or is only a price; the prepare list is one tap away ("Open checklist"). */
+      const forMe=!!r&&Array.isArray(r.collab)&&r.collab.includes(m.id),far=!!r&&(!!r.got||!!r.quote||['ordered','ready','completed'].includes(stOf(r)));
+      if(r&&(!(prep&&r.from!==m.id)||forMe||far)){P11.track(id);return;}}return prev.apply(this,arguments);};f.__p11=1;openList=f;window.openList=f;}
   if(window.P2&&P2.newMat&&!P2.newMat.__p11){const _nm=P2.newMat;P2.newMat=function(items,site){if(!FORM())return _nm.apply(this,arguments);try{closeSheet();}catch(e){}if(site)JOB={site,addr:'',sub:''};if(items){FOUND=[];SPOKEN=String(items).replace(/\n/g,', ');eMode='say';P11.newReq();drawE(true);P11.readText(SPOKEN);return;}P11.newReq();};P2.newMat.__p11=1;}
   /* Menachem's checklist shows the note, "all here" and "missing" from the new screens */
   if(typeof liDraw==='function'&&!liDraw.__p11){const _ld=liDraw;const f=function(){const out=_ld.apply(this,arguments);try{if(liCur&&liCur.coll==='mats'){const r=(D.mats||[]).find(x=>x.id===liCur.id);const box=$('liBox');if(r&&box&&(r.note||r.got||r.miss)){const d=document.createElement('div');d.className='p11 p11inj';
@@ -863,6 +961,27 @@ select.p11box{width:auto}
 .p11pdfx{flex:none;width:34px;height:34px;display:flex!important;align-items:center;justify-content:center;background:none!important;border:0!important;color:var(--p11mut)!important;border-radius:9px!important;padding:0!important}
 .p11pdf.busy .p11pdfo{opacity:.55}.p11pdf .p11spin{display:block;flex:none;width:16px;height:16px;border-width:2px;margin:0 9px;box-sizing:border-box}
 .p11pdfb{align-self:flex-start;display:inline-flex!important;align-items:center;gap:7px;background:var(--p11card)!important;border:1px solid var(--p11line)!important;border-radius:12px!important;padding:9px 13px!important;font-size:14px;font-weight:600;color:var(--p11ink)!important}
+.p11seg{display:flex;background:var(--p11soft);border-radius:13px;padding:3px;margin:14px 0 2px}
+.p11seg button{flex:1;padding:10px 6px!important;border-radius:10px!important;font-size:14.5px;font-weight:600;color:var(--p11mut)!important;text-align:center}
+.p11seg button.on{background:var(--p11card)!important;color:var(--p11ink)!important;box-shadow:0 1px 3px rgba(0,0,0,.14)}
+html[data-theme=dark] .p11seg button.on{background:#48484a!important}
+.p11segn{margin:8px 2px 4px}
+.p11calh{display:flex;align-items:center;justify-content:space-between;margin:10px 0 8px}.p11calh b{font-size:16px;font-weight:700}
+.p11calh button{width:44px;height:44px;display:flex!important;align-items:center;justify-content:center;border-radius:12px!important;border:1px solid var(--p11line)!important;background:var(--p11card)!important}
+.p11calw,.p11calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.p11calw span{font-size:11.5px;font-weight:600;color:var(--p11mut);padding:4px 0}
+.p11calg button{height:44px;border-radius:12px!important;font-size:15.5px;font-weight:600;display:flex!important;align-items:center;justify-content:center}
+.p11calg button.sat{color:var(--p11mut)!important;font-weight:500}
+.p11calg button.td{box-shadow:inset 0 0 0 2px #e92c2b}
+.p11calg button.on{background:var(--p11btn)!important;color:var(--p11btnInk)!important}
+.p11calg button[disabled]{opacity:.28}
+.p11cal{padding-bottom:calc(env(safe-area-inset-bottom) + 26px)}
+.p11tml{max-height:56vh;overflow-y:auto;-webkit-overflow-scrolling:touch;margin-top:6px}.p11tml .p11it{padding:13px 2px;min-height:26px}.p11tml .p11it b{font-weight:600;font-size:16px}.p11tml .p11tmon b{font-weight:800}
+.p11dtb{display:block!important;text-align:left;font-weight:600;background:#111113!important;color:#fff!important;border:1px solid #3a3a3c!important;border-radius:10px!important;padding:11px 12px!important}
+.p11stp .p11ex{display:block;font-size:10.5px;font-weight:600;color:var(--p11mut);margin-top:2px;line-height:1.2}
+.p11stp:has(.p11ex){align-items:flex-start}
+.p11exi{color:var(--p11mut)}
+.p11tag.p11tagr{background:var(--p11redSoft);color:var(--p11redInk)}
 `;
 const st=document.createElement('style');st.id='p11css';st.textContent=css;document.head.appendChild(st);
 })();

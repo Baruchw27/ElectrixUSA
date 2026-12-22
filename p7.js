@@ -131,7 +131,7 @@ function tabIcon(n){const b=document.querySelector('.tab[onclick*="\''+n+'\'"] s
 const GEAR='<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>';
 const BURGER='<svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
 function badge(n,m){try{if(n==='jobs')return [myTasks(m).length,'g'];if(n==='orr'&&window.ORR)return [(D.orr||[]).filter(x=>ORR.todo(x)).length,''];
-  if(n==='mat'&&typeof canHandleMat==='function'&&canHandleMat(m))return [(D.mats||[]).filter(x=>x.status==='open'&&!x.got).length,''];
+  if(n==='mat'&&typeof canHandleMat==='function'&&canHandleMat(m))return [(D.mats||[]).filter(x=>x.status==='open'&&!x.got&&!(x.quote&&x.qdone)).length,''];
   if(n==='hours'&&typeof canEditHours==='function'&&canEditHours(m))return [(D.fixes||[]).filter(f=>f.status==='pending').length,''];
   if(n==='msg'){const gk=(typeof myGroups==='function'?myGroups(m):[]).map(g=>'g:'+g.id);return [(D.msgs||[]).filter(x=>(x.to===m.id&&!x.read)||(gk.includes(x.k)&&x.from!==m.id&&!(x.readBy||[]).includes(m.id))).length,''];}}catch(e){}return [0,''];}
 function drawer(){let d=$('p7drawer');if(!d){d=document.createElement('div');d.id='p7drawer';d.onclick=e=>{if(e.target===d)P7.close();};document.body.appendChild(d);}
@@ -242,7 +242,7 @@ function meetCard(m){const now=Date.now();const td=new Date().toDateString();con
     else if(i.status==='requested')L.push({at:0,h:'<div class="p7r" onclick="openFolder(\''+jsq(i.site)+'\')"><span class="tm" style="color:#c0392b">!</span><div class="w">'+esc(tt('Inspection to book'))+'<small>'+esc(short(siteName(i.site)))+'</small></div></div>'});});}catch(e){}
   L.sort((a,b)=>a.at-b.at);const todayN=L.filter(x=>x.at&&new Date(x.at).toDateString()===td).length;
   return card('meets',IC('cal')||tabIcon('cal'),'#e8912d','Meetings & inspections',todayN?todayN+' '+tt('today'):L.length,L.map(x=>x.h),5,'',false);}
-function matCard(m){if(!(typeof canHandleMat==='function'&&canHandleMat(m))&&m.role!=='owner')return '';const L=(D.mats||[]).filter(x=>x.status==='open'&&!x.got).sort((a,b)=>(a.ts||0)-(b.ts||0));
+function matCard(m){if(!(typeof canHandleMat==='function'&&canHandleMat(m))&&m.role!=='owner')return '';const L=(D.mats||[]).filter(x=>x.status==='open'&&!x.got&&!(x.quote&&x.qdone)).sort((a,b)=>(a.ts||0)-(b.ts||0));
   const rows=L.map(x=>{let n=0;try{n=liItems(x).length;}catch(e){}return '<div class="p7r one" onclick="goTab(\'mat\')"><div class="w"><b>'+esc(short(x.site?siteName(x.site):x.addr||'—'))+'</b><small>'+[n?n+' '+esc(tt('items')):'',x.from?esc(nameOf(x.from).split(' ')[0]):'',x.when?esc(tt(x.when)):''].filter(Boolean).join(' · ')+'</small></div><span class="chev" style="color:var(--g4)">›</span></div>';});
   return card('mat',IC('box')||tabIcon('mat'),'#a86a00','Material waiting',L.length,rows,3,'',false);}
 function attCard(L){if(!L.length)return '';L=L.slice().sort((a,b)=>b.red-a.red);
@@ -252,7 +252,7 @@ function attCard(L){if(!L.length)return '';L=L.slice().sort((a,b)=>b.red-a.red);
 function nums(m,al){const td=new Date().toDateString();let mine=0;try{mine=myTasks(m).length;}catch(e){}
   const field=(D.emps||[]).filter(e=>e.role==='worker'&&!e.inactive);const on=field.filter(e=>(D.punches||[]).some(p=>p.who===e.id&&!p.out&&!p.away&&new Date(p.in).toDateString()===td)).length;
   let crews=0;try{const k=dkey(new Date());crews=(D.crews||[]).filter(c=>schedDay(c.id+'|'+k)).length;}catch(e){}
-  const mats=(D.mats||[]).filter(x=>x.status==='open'&&!x.got).length;
+  const mats=(D.mats||[]).filter(x=>x.status==='open'&&!x.got&&!(x.quote&&x.qdone)).length;
   const b=(n,l,go,col)=>'<button onclick="'+go+'"><b style="color:'+col+'">'+n+'</b><span>'+esc(tt(l))+'</span></button>';
   return '<div class="p7nums">'+b(mine,'My tasks',"P7.to('tasks','jobs')",'#2f80ed')+b(on,'On site',"P7.to('onsite','hours')",'#1f8a4c')+b(crews+'/'+(D.crews||[]).length,'Crews out',"P7.to('crews','sched')",'#7b3fc0')+b(mats,'Material',"P7.to('mat','mat')",mats?'#b86a00':'var(--g4)')+'</div>';}
 P7.to=(k,tab)=>{const c=document.querySelector('.p7c[data-k="'+k+'"]');if(c){if(c.classList.contains('fold'))P7.fold(k);c.scrollIntoView({behavior:'smooth',block:'start'});}else{try{goTab(tab);}catch(e){}}};
