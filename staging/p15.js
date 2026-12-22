@@ -104,6 +104,7 @@ async function goLink(l,msg){if(!l||typeof l!=='object')l={};
   if(l.site&&(D.sites||[]).some(x=>x.id===l.site)){if(allowed('sites'))goTab('sites');openFolder(l.site);return true;}
   if(l.keep&&(D.keep||[]).some(n=>n.id===l.keep)){try{openList('keep',l.keep);return true;}catch(e){}}
   if(l.mat&&(D.mats||[]).some(x=>x.id===l.mat)){if(allowed('mat'))goTab('mat');try{openList('mats',l.mat);}catch(e){}return true;}
+  if(l.mat){/* 12/21: a notification about a request that is not on this phone went on to some other page; say so instead */try{toast(tt('That list is not on this phone (yet).'));}catch(e){}return true;}
   if(l.svc){if(allowed('svc'))goTab('svc');try{openSvcDetail(l.svc);}catch(e){}return true;}
   if(l.meet){const mt=(D.meets||[]).find(x=>x.id===l.meet);if(mt){P15.meet(mt.id);return true;}}
   // a message about one job with only a tab (or nothing): open that job

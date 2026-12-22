@@ -194,8 +194,10 @@ function matRow(j,m,o){o=o||{};const I=jsq(j.__mat);const lt=late(j);const bits=
   if(o.from!==false&&j.from&&j.from!==m.id)bits.push(esc(tt('from'))+' '+esc(first(j.from)));
   if(j.dueDate)bits.push(lt?'<span class="l">'+esc(tt('Late'))+'</span>':esc(tt('get it ready'))+' '+esc(j.dueDate===today()?tt('today'):j.dueDate===ymd(day0()+D1)?tt('tomorrow'):fdate(j.dueDate)));
   if(j.need)bits.push(esc(tt('needed'))+': '+esc(j.needD&&j.needD!==today()&&j.needD!==ymd(day0()+D1)?fdate(j.needD):tt(j.need)));
+  if(j.eta)bits.push((j.eta<today()?'<span class="l">':'<span>')+esc(tt('expected'))+' '+esc(fdate(j.eta))+'</span>');
+  if(j.ordN)bits.push(esc(tt('{a} of {b} ordered').replace('{a}',j.ordN[0]).replace('{b}',j.ordN[1])));
   if(o.park)bits.push(esc(tt('back on'))+' '+esc(fdate(j.park)));
-  const tag='<span class="p14tag">'+ic('box')+esc(tt(j.part?'Partly ready':matName(j.mst||'requested')))+'</span>';
+  const tag='<span class="p14tag">'+ic('box')+esc(tt(j.mk==='price'?'Price only':j.part?'Partly ready':matName(j.mst||'requested')))+'</span>';
   const right=o.park?'<button class="p14btn g" onclick="event.stopPropagation();P14.matSet(\''+I+'\',\'park\',null)">'+esc(tt('Back now'))+'</button>'
     :'<button class="p14more" aria-label="'+esc(tt('Options'))+'" onclick="event.stopPropagation();P14.matOpts(\''+I+'\')">⋯</button>';
   return '<div class="p14r p14t'+(j.pri||lt?' red':'')+'" onclick="P14.mat(\''+I+'\')">'
@@ -270,9 +272,27 @@ function needYmd(x){const w=String(x.when||'').toLowerCase();const t0=day0();if(
 // the day Menachem should get it ready: what he set, else the working day before it is needed (never before today)
 function prevWork(y){let d=fromYmd(y)-D1;while([0,6].includes(new Date(d).getDay()))d-=D1;return ymd(d);}
 function doByYmd(x){if(x.doBy)return x.doBy;const n=needYmd(x);if(!n)return '';const t=today();if(n<=t)return n;const p=prevWork(n);return p<t?t:p;}
+/* 12/21 Baruch: what a request still asks of Menachem.
+   · only a price (x.quote): "Price needed" until he sent the price (x.qdone), then it is not a task
+   · a normal request: a task until every item on it is ordered (or the request is marked ordered / ready); "2 of 5 ordered" while it is partly ordered
+   · it comes back when an item was added or its count changed after ordering, when the job said something is missing,
+     and from 2 days before the day the supplier promised ("Check delivery") until it arrived or the day was moved */
+const matIts=x=>{try{return liItems(x)||[];}catch(e){return [];}};
+function matPhase(x){if(x.quote)return x.qdone?null:{mk:'price'};
+  const L=matIts(x),st=matState(x),od=L.filter(i=>+i.od>0).length,all=L.length>0&&od===L.length;
+  const marked=['ordered','ready'].includes(st);const sAt=+x.stAt||0;
+  const changed=L.some(i=>(+i.od>0&&i.oq!==undefined&&String(i.oq)!==String(i.q==null?'':i.q))||!!i.rck||(marked&&!(+i.od>0)&&sAt>0&&(+i.ts||0)>sAt+60000));
+  if(x.miss&&!x.got)return {mk:''};
+  /* once Purchasing marks items one by one (i.od), the items decide: an order sent to one of two suppliers leaves the rest still to order */
+  if((st==='ready'||(od>0?all:marked))&&!changed){let eta='';L.forEach(i=>{if(i.done||(+i.pk||0)>0)return;if(i.eta&&(!eta||i.eta<eta))eta=i.eta;});
+    if(eta&&today()>=ymd(fromYmd(eta)-2*D1))return {mk:'check',eta};return null;}
+  return {mk:'',ordN:od>0&&od<L.length?[od,L.length]:null};}
 function matTasks(m){if(!matHandler(m))return [];
   return (D.mats||[]).filter(x=>x&&!x.deleted&&!matFinal(x)&&!(Array.isArray(x.assign)&&x.assign.length&&!x.assign.includes(m.id)))
-    .map(x=>({id:'mat:'+x.id,__mat:x.id,kind:'mat',status:'open',desc:matTitle(x),site:x.site||'',addr:x.addr||'',from:x.from,ts:x.ts||0,need:x.when||'',needD:needYmd(x),dueDate:doByYmd(x)||undefined,park:x.park||undefined,part:matState(x)==='partial',mst:matState(x),pri:x.pri===undefined?/asap/i.test(x.when||''):!!x.pri}));}
+    .map(x=>{const ph=matPhase(x);if(!ph)return null;const sp=ph.mk==='price'||ph.mk==='check',back=!!x.back;
+      return {id:'mat:'+x.id,__mat:x.id,kind:'mat',status:'open',mk:ph.mk,ordN:ph.ordN||null,eta:ph.eta||'',
+        desc:ph.mk==='price'?tt('Price needed'):ph.mk==='check'?tt('Check delivery'):matTitle(x),   /* the job and the day are in the line under it: a long title is cut off on a phone */
+        site:x.site||'',addr:x.addr||'',from:x.from,ts:x.ts||0,need:sp||back?'':(x.when||''),needD:sp||back?'':needYmd(x),dueDate:(sp||back?(x.doBy||''):doByYmd(x))||undefined,park:x.park||undefined,part:!sp&&matState(x)==='partial',mst:matState(x),pri:sp||back?!!x.pri:(x.pri===undefined?/asap/i.test(x.when||''):!!x.pri)};}).filter(Boolean);}
 P14.mat=id=>{try{if(typeof openList==='function')openList('mats',id);else goTab('mat');}catch(e){try{goTab('mat');}catch(x){}}};
 /* the worker's lists = exactly the old page: visibleJobs() (his own + his crew's tasks, snoozed and future repeats left out), open / done, + the Check-it list */
 function dataW(m){const t0=day0();let V=[];try{V=visibleJobs();}catch(e){V=(D.jobs||[]).filter(j=>isMine(j,m)&&!exFut(j));}
