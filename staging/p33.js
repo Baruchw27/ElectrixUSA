@@ -111,7 +111,17 @@ function stOf(v,V){if(!v||v.deleted||v.st==='closed')return null;V=V||VK();const
 function reconcile(){let ch=false;const t0=todayK();A().forEach(v=>{if(!v||v.st!=='open'||!v.back||v.auto||!v.site||!v.fromDay||v.fromDay<t0)return;
     if(v.offAt&&Date.now()-v.offAt<1500)return;
     if(onDay(v.site,v.fromDay)){v.st='sched';v.sDay=v.fromDay;v.sCrew=sitesOn(v.fromDay).get(v.site)||v.fromCrew||'';v.back=false;hist(v,'again',{d:v.sDay,c:v.sCrew});v.upd=Date.now();v.updBy=M().id||'';ch=true;}});
+  /* booked from anywhere else (a crew card, or one man sent there) AFTER the line was put in the Dispatcher → it is scheduled, the line leaves */
+  A().forEach(v=>{if(!v||v.deleted||!v.site||(v.st!=='open'&&v.st!=='hold'))return;const T=Math.max(v.ts||0,v.offAt||0);if(!T)return;
+    const f=bookedAfter(v.site,T);if(!f)return;
+    v.st='sched';v.sDay=f.k;v.sCrew=f.c||'';v.back=false;v.chk='';hist(v,'sched',{d:f.k,c:f.c||'',m:f.m||''});v.upd=Date.now();v.updBy=M().id||'';ch=true;});
   if(ch){try{save();}catch(e){}}}
+/* when was a booking made: assignment ids are 'a' + the time in base 36 (8 chars) + random */
+const asgTs=a=>{try{const n=parseInt(String(a&&a.id||'').slice(1,9),36);return n>15e11&&n<5e12?n:0;}catch(e){return 0;}};
+function bookedAfter(site,T){let k=todayK();for(let i=0;i<60;i++){
+    for(const c of (D.crews||[])){const a=dayJobs(c.id,k).find(x=>x.site===site&&asgTs(x)>T+1500);if(a)return {k:k,c:c.id};}
+    try{if(typeof loansForDay==='function'){const x=loansForDay(k).find(x=>x&&x.a&&x.a.site===site&&asgTs(x.a)>T+1500);if(x)return {k:k,c:'',m:x.emp||''};}}catch(e){}
+    k=addD(k,1);}return null;}
 function groups(V){V=V||VK();const g={due:[],ready:[],later:[]};A().forEach(v=>{const s=stOf(v,V);if(!s)return;(s==='due'?g.due:(s==='lwait'||s==='lwant')?g.later:g.ready).push(v);});
   const old=(a,b)=>String(baseDay(a)).localeCompare(String(baseDay(b)))||(a.ts||0)-(b.ts||0);
   g.due.sort((a,b)=>String(a.chk).localeCompare(String(b.chk))||old(a,b));g.ready.sort(old);
@@ -229,7 +239,7 @@ function panel(v,st){const u=U;let h='',po='';const id=J(v.id);
   if(po)h+='<div class="p23po">'+po+'</div>';
   if(dirty(u,v))h+=foot(cap(L('not saved yet')),{go:'P33.save()',off:u.busy||!!u.err});
   return '<div class="p23pn p33pn" data-for="'+E(v.id)+'" onclick="event.stopPropagation()">'+h+'</div>';}
-function histTxt(x){const dc=(x.d?fmtD0(x.d):'')+(crewNm(x.c)?' · '+crewNm(x.c):'');switch(x.a){
+function histTxt(x){const mn=x.m?String(((D.emps||[]).find(e=>e&&e.id===x.m)||{}).name||'').split(' ')[0]:'';const dc=(x.d?fmtD0(x.d):'')+(crewNm(x.c)?' · '+crewNm(x.c):'')+(mn?' · '+mn:'');switch(x.a){
   case 'add':return L('Added');case 'sched':return L('Put on a day:')+' '+dc;case 'off':return L('Taken off:')+' '+dc+(whyL(x.w)?' · '+whyL(x.w):'');
   case 'hold':return L('Waiting on the customer, check back')+' '+fmtD0(x.d);case 'ready':return L('The customer is ready');case 'notyet':return L('Not ready yet, check back')+' '+fmtD0(x.d);
   case 'move':return L('Moved to')+' '+dc;case 'edit':return L('Changed');case 'again':return L('Back on the schedule:')+' '+dc;case 'job':return L('Job created');case 'close':return L('Closed');
