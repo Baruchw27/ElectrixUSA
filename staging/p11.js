@@ -66,7 +66,7 @@ const S_ES={"Order it":"Pedirlo","Just a price":"Solo el precio","Menachem gets 
 "Asked":"Enviado","Ordered":"Pedido","Preparing":"Preparando","Ready":"Listo","Picked up":"Recogido","At the job":"En la obra","Ready / on the way":"Listo / en camino",
 "Ordered / preparing":"Pedido / preparando","All here":"Todo llegó","Something missing":"Falta algo","Reply…":"Responder…","Send":"Enviar","Change":"Cambiar",
 "Today's job":"Trabajo de hoy","Tomorrow's job":"Trabajo de mañana","Pick the job":"Elige el trabajo","Which job?":"¿Para qué trabajo?","Search a job or type an address":"Busca un trabajo o escribe la dirección",
-"Use this address":"Usar esta dirección","items":"artículos","item":"artículo","You":"Tú","Ready at the garage — pick up":"Listo en el garaje — recoger",
+"Use this address":"Usar esta dirección","Stock":"Stock","For the garage, not a job":"Para el garaje, no para un trabajo","items":"artículos","item":"artículo","You":"Tú","Ready at the garage — pick up":"Listo en el garaje — recoger",
 "Ready — on the way to the job":"Listo — en camino a la obra","Ready at the store — pick up":"Listo en la tienda — recoger","Waiting for Menachem":"Esperando a Menachem",
 "Menachem is getting it":"Menachem lo está consiguiendo","Everything arrived":"Todo llegó","Missing":"Falta","Seen":"Visto",
 "Nothing open.":"Nada abierto.","Nothing done yet.":"Nada terminado todavía.","Tap New request to ask for material.":"Toca Nuevo pedido para pedir material.",
@@ -264,8 +264,8 @@ function myUsual(){const m=M();const c={};(D.mats||[]).forEach(r=>{if(!r||r.from
   let L0=Object.keys(c).sort((a,b)=>c[b]-c[a]).map(gst).filter(Boolean).slice(0,8);
   if(L0.length<6){try{mcFrequent().forEach(s=>{if(L0.length<8&&!L0.includes(s))L0.push(s);});}catch(e){}}
   return L0;}
-function jobCard(){const nm=JOB.site?sName(JOB.site):JOB.addr;const sub=JOB.site?[L(JOB.sub||"Today's job"),phaseOf(JOB.site)].filter(Boolean).join(' · '):JOB.addr?L('Use this address'):L('Which job?');
-  return '<button class="p11job" onclick="P11.jobPick()"><span class="p11ji">'+I('pin',19)+'</span><span class="p11w"><b>'+E(nm||L('Pick the job'))+'</b><small>'+E(sub)+'</small></span><span class="p11lnk">'+E(L('Change'))+'</span></button>';}
+function jobCard(){const nm=JOB.site?sName(JOB.site):JOB.addr;const sub=JOB.site?[L(JOB.sub||"Today's job"),phaseOf(JOB.site)].filter(Boolean).join(' · '):JOB.stock?L('For the garage, not a job'):JOB.addr?L('Use this address'):L('Which job?');
+  return '<button class="p11job" onclick="P11.jobPick()"><span class="p11ji">'+I(JOB.stock&&!JOB.site?'box':'pin',19)+'</span><span class="p11w"><b>'+E(nm||L('Pick the job'))+'</b><small>'+E(sub)+'</small></span><span class="p11lnk">'+E(L('Change'))+'</span></button>';}
 function kitsH(){const ORD=Object.keys(KSH);const T=(D.mtpl||[]).filter(x=>x&&(x.items||[]).length).sort((a,b)=>{const i=ORD.indexOf(a.name),j=ORD.indexOf(b.name);return (i<0?99:i)-(j<0?99:j);});if(!T.length)return '';
   return '<div class="p11sec">'+E(L('Kits'))+'</div><div class="p11kits">'+T.map(x=>'<button class="p11kit" onclick="P11.kit(\''+J(x.id)+'\')">'+I('kit',17)+'<span><b>'+E(kitName(x))+'</b><small>'+(x.items||[]).length+' '+E(L('items'))+'</small></span></button>').join('')+'</div>';}
 const KSH={'Residential rough-in':['Rough-in','Rough'],'Residential finish':['Finish','Finish'],'Service upgrade (200A)':['Service','Servicio'],'Complete house (rough + finish)':['Whole house','Casa completa'],'Apartment (one unit)':['Apartment','Apartamento'],'Renovation (old work)':['Old work','Old work'],'Panel replacement':['Panel swap','Cambio de panel'],'Commercial job (light commercial)':['Commercial','Comercial']};
@@ -295,8 +295,11 @@ function refreshRows(sid){document.querySelectorAll('.p11it[data-sid="'+(window.
 P11.jobPick=function(){const m=M();const today=crewSite(0),tom=crewSite(1);const seen=new Set();let top=[];
   if(today){top.push([today,L("Today's job")]);seen.add(today);}if(tom&&!seen.has(tom)){top.push([tom,L("Tomorrow's job")]);seen.add(tom);}
   const h=hdr(L('Which job?'),'x',"P11.close('m-p11j')")+'<div class="p11body">'+(top.length?'<div class="p11list">'+top.map(([id,sub])=>'<button class="p11it p11pick" onclick="P11.setJob(\''+J(id)+'\',\''+J(sub)+'\')"><span class="p11ji">'+I('pin',18)+'</span><div class="p11w"><b>'+E(sName(id))+'</b><small>'+E(sub)+'</small></div></button>').join('')+'</div>':'')
+   +(canQ(m)?'<div class="p11list" style="margin-top:'+(top.length?10:0)+'px"><button class="p11it p11pick" id="p11jstock" onclick="P11.setStock()"><span class="p11ji">'+I('box',18)+'</span><div class="p11w"><b>'+E(L('Stock'))+'</b><small>'+E(L('For the garage, not a job'))+'</small></div></button></div>':'')
    +'<div style="margin-top:12px" class="p11srch">'+I('srch',18)+'<input id="p11jq" class="p11in" placeholder="'+E(L('Search a job or type an address'))+'" oninput="P11.jobFind(this.value)"></div><div id="p11jres"></div></div>';
   open('m-p11j',h);P11.jobFind('');};
+/* Stock instead of a job (office, Purchasing, owner, site managers): an address-only request named "Stock", marked stock:1 */
+P11.setStock=()=>{JOB={site:'',addr:'Stock',stock:1};saveCart();close('m-p11j');if(opened('m-p11b'))P11.newReq(true);if(opened('m-p11f'))P11.review(true);};
 P11.jobFind=function(q){const el=$('p11jres');if(!el)return;q=norm(q).trim();let L0=[];try{L0=(typeof visSites==='function'?visSites():liveSites());}catch(e){L0=D.sites||[];}
   const skip=q?new Set():new Set([crewSite(0),crewSite(1)]);L0=L0.filter(s=>s&&!skip.has(s.id)&&(!q||norm(s.name).includes(q))).filter(s=>q||['active','roughdone','inspection','ready','upcoming',undefined].includes(s.stage)).slice(0,40);
   el.innerHTML='<div class="p11list" style="margin-top:10px">'+L0.map(s=>'<button class="p11it p11pick" onclick="P11.setJob(\''+J(s.id)+'\',\'\')"><span class="p11ji">'+I('pin',18)+'</span><div class="p11w"><b>'+E(s.name)+'</b></div></button>').join('')
@@ -461,7 +464,7 @@ P11.review=function(re){if(!cartN()&&!PHOTOS.length&&!re){toast(L('Your list is 
   const nm=JOB.site?sName(JOB.site):JOB.addr;
   if(QUOTE&&!canQ())QUOTE=false;if(wBack(NW)&&!pOK())NW=mkW();if(NW.time==='now'&&NW.day!=='today'){NW.time='08:00';NW.o=false;}const q=QUOTE;
   let h='<div class="p11sh p11shbig"><div class="p11grab"></div><div class="p11rhd"><h2>'+E(L('My list'))+' · '+cartN()+' '+E(L(cartN()===1?'item':'items'))+'</h2><button class="p11hb" onclick="P11.close(\'m-p11f\')">'+I('x',20,2)+'</button></div>'
-   +'<button class="p11joblink" onclick="P11.jobPick()">'+I('pin',14)+'<span>'+E(nm||L('Pick the job'))+'</span>'+I('chev',14,2)+'</button>'
+   +'<button class="p11joblink" onclick="P11.jobPick()">'+I(JOB.stock&&!JOB.site?'box':'pin',14)+'<span>'+E(nm||L('Pick the job'))+'</span>'+I('chev',14,2)+'</button>'
    +(canQ()?'<div class="p11seg"><button class="'+(q?'':'on')+'" onclick="P11.quote(0)">'+E(L('Order it'))+'</button><button class="'+(q?'on':'')+'" onclick="P11.quote(1)">'+E(L('Just a price'))+'</button></div>'+(q?'<div class="p11meta p11segn">'+E(L('Menachem gets you a price. Nothing is ordered until someone taps Order it.'))+'</div>':''):'')
    +'<div class="p11rlist">'+CART.slice(0,fMore?999:3).map(c=>{const nmx=c.sid?nmOf(c.name):{a:c.name,b:c.desc||''};const key=c.sid||'c:'+c.name;
      return '<div class="p11it"><div class="p11w"><b>'+E(nmx.a)+(c.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(nmx.b?'<small>'+E(nmx.b)+'</small>':'')+'</div>'+stepper(key,c.n,c.sid?stepOf(gst(c.sid)):1)+'</div>';}).join('')+'</div>'
@@ -489,7 +492,7 @@ P11.send=function(){const m=M();if(!m)return;if(pdfBusy())return;if(!cartN()&&!P
   try{const lines=CART.map(c=>fmt(c.n)+' '+unitL(c.unit)+' '+c.name+(c.cu?' ('+tt('custom')+')':''));
     const items=(JOB.addr?'📍 '+JOB.addr+' ('+tt('new address')+')\n':'')+lines.join('\n')+(NOTE.trim()?'\n'+tt('Note')+': '+NOTE.trim():'');
     const isQ=QUOTE&&canQ(m),back=!isQ&&wBack(NW)&&pOK();   /* just a price: no day, no "get it" · a day that already passed: entered later, nobody is told */
-    const mid=nid('m');const r={id:mid,from:m.id,addr:JOB.addr||'',site:JOB.site||'',items,when:isQ?'':wWhen(NW),needAt:isQ?0:needTs(),status:'open',st:'requested',ts:Date.now(),photos:PHOTOS.slice(),src:SRC,note:NOTE.trim()||'',v2:1};if(isQ)r.quote=true;if(back)r.back=true;
+    const mid=nid('m');const r={id:mid,from:m.id,addr:JOB.addr||'',site:JOB.site||'',items,when:isQ?'':wWhen(NW),needAt:isQ?0:needTs(),status:'open',st:'requested',ts:Date.now(),photos:PHOTOS.slice(),src:SRC,note:NOTE.trim()||'',v2:1};if(JOB.stock&&!JOB.site)r.stock=1;if(isQ)r.quote=true;if(back)r.back=true;
     const forIds=canH(m)?FOR.filter(id=>id&&id!==m.id&&(D.emps||[]).some(e=>e.id===id&&!e.inactive)):[];if(forIds.length)r.collab=forIds.slice();
     {const pf=pdfNewEntries(m);if(pf.length)r.pdfs=pf;}
     CART.forEach(c=>liNew(r,Object.assign({t:c.name,q:fmt(c.n),u:c.unit||'pc'},c.sid?{sid:c.sid}:{cu:true},c.desc?{desc:c.desc}:{},c.img?{img:c.img}:{})));
