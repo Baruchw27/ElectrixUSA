@@ -237,9 +237,9 @@ function draw(){
    +'<div class="j2body">'
      +'<div class="j2card"><div class="j2h">'+E(T('Tasks'))+' · '+tk.open.length+(canAdd?'<button class="go" style="margin-left:auto;color:var(--j2ink2)" onclick="P13.addTask()">+ '+E(T('Add task'))+'</button><button class="go" style="margin-left:14px" onclick="P13.tasks()">'+E(T('All'))+I('chev','s')+'</button>':'<button class="go" onclick="P13.tasks()">'+E(T('All'))+I('chev','s')+'</button>')+'</div>'
        +(tk.open.length?tk.open.slice(0,4).map(j=>taskRow(j)).join('')+(tk.open.length>4?'<div class="j2muted" style="cursor:pointer" onclick="P13.tasks()">+ '+(tk.open.length-4)+' '+E(T('open'))+'</div>':''):'<div class="j2muted">'+E(T('No open tasks'))+'</div>')+'</div>'
-     +(()=>{try{return window.P32&&P32.card?P32.card(s):''}catch(e){return ''}})()   /* Panels card (p32.js) */
      +'<div class="j2card"><div class="j2h">'+E(T('Notes'))+' · '+nt.length+'<button class="go" onclick="P13.addNote()">+ '+E(T('Note'))+'</button></div>'
        +(nt.length?nt.slice(0,3).map(n=>noteRow(n,s,m)).join('')+(nt.length>3?'<div class="j2muted" style="cursor:pointer" onclick="P13.notes()">+ '+(nt.length-3)+' '+E(T('Notes')).toLowerCase()+'</div>':''):'<div class="j2muted">'+E(T('No notes yet — add the first one so everyone on the job sees it.'))+'</div>')+'</div>'
+     +(()=>{try{return window.P32&&P32.card?P32.card(s):''}catch(e){return ''}})()   /* Panels card (p32.js) */
      +'<div class="j2card"><div class="j2h">'+E(T('Files'))+' · '+fl.length+'<button class="go" onclick="P13.files()">'+E(T('All'))+I('chev','s')+'</button></div>'
        +(fl.length?'<div class="j2files">'+fl.slice(0,3).map(fileTile).join('')+'</div>':'<div class="j2muted">'+E(T('No files yet'))+(can(canEditFolder)?' · <a style="color:var(--j2ink2);font-weight:600;cursor:pointer" onclick="P13.upload()">'+E(T('Add file'))+'</a>':'')+'</div>')+'</div>'
      +(or.length&&!isW(m)?'<div class="j2card" style="padding:0">'+or.map(x=>'<div class="j2line" onclick="P13.orr(\''+J(x.id)+'\')">'+I('bolt','s')+'<span>O&amp;R · '+E(T(orrType(x)))+'</span><em>'+E(T(orrStep(x)))+I('chev','s')+'</em></div>').join('')+'</div>':'')
