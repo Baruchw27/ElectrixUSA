@@ -172,9 +172,10 @@ const nm=id=>{try{return id?nameOf(id):T('Someone');}catch(e){return id;}};
 // ── one Send-to-Fingercheck card (hours + travel; each line opens the app's own check-and-send screen) ──
 function sendCard(ws,we){if(!canSendFC())return '';const L=fcWeekPending(ws,we);const bad=L.filter(p=>p.fcSync.state!=='pending').length;
   let tv=[];try{tv=dkey(new Date(ws+12*36e5))<'2026-11-01'?[]:tvWeek(ws,we);}catch(e){}const un=tv.filter(x=>!x.fcSent&&x.pay!=null),sent=tv.filter(x=>x.fcSent);
-  if(!L.length&&!un.length&&!sent.length)return '';const men=new Set(un.map(x=>x.who)).size,amt=un.reduce((q,x)=>q+(+x.pay||0),0);
+  const men=new Set(un.map(x=>x.who)).size,amt=un.reduce((q,x)=>q+(+x.pay||0),0);
   return '<div class="card p19send"><div style="font-weight:700;font-size:14px;padding:10px 0 2px">'+E(T('Send to Fingercheck'))+'</div>'
-   +(L.length?'<div class="ln" onclick="fcSendOpen()"><div style="flex:1"><div style="font-size:14px">'+E(T('Hours'))+'</div><div class="p19sub">'+L.length+' '+E(T(L.length===1?'change not sent yet':'changes not sent yet'))+(bad?' · <span style="color:#c0392b">'+bad+' '+E(T('need a look'))+'</span>':'')+'</div></div><span style="color:var(--blue-mid);font-weight:700">›</span></div>':'')
+   /* 12/23: the Hours line is always there — it checks and sends the WHOLE week, not only the changes */
+   +'<div class="ln" onclick="fcSendOpen()"><div style="flex:1"><div style="font-size:14px">'+E(T('Hours'))+'</div><div class="p19sub">'+E(T('Check and send the whole week'))+(L.length?' · '+L.length+' '+E(T(L.length===1?'change not sent yet':'changes not sent yet')):'')+(bad?' · <span style="color:#c0392b">'+bad+' '+E(T('need a look'))+'</span>':'')+'</div></div><span style="color:var(--blue-mid);font-weight:700">›</span></div>'
    +(un.length||sent.length?'<div class="ln" onclick="tvSendOpen()"><div style="flex:1"><div style="font-size:14px">'+E(T('Travel'))+'</div><div class="p19sub">'+(un.length?men+' '+E(T(men===1?'man':'men'))+' · '+money(amt)+' '+E(T('not sent yet')):E(T('All travel for this week was sent')))+'</div></div><span style="color:var(--blue-mid);font-weight:700">›</span></div>':'')+'</div>';}
 
 // ── Time cards ──

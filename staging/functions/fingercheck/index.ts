@@ -34,6 +34,37 @@ function nyMidnight(day: string) {
 type Punch = { id: string; who: string; in: number; out?: number | null; away?: number | null; breaks?: { s: number; e: number }[]; breakStart?: number | null;
   trips?: { left: number; back?: number }[]; rejected?: boolean; pending?: boolean; voided?: boolean; site?: string };
 const payCounts = (p: Punch) => !!p && !p.rejected && !p.pending && !p.voided;
+
+// ── 12/23 (Baruch: "fix the button and everything should get sent" · "the app needs to put in a new address as well") ──
+// FCX-BEGIN  (plain helpers, no server calls — tested on their own in /fcsend/test_helpers.mjs)
+const fcxWords = (t: unknown): string[] => String(t || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().split(" ").filter((x) => x && !["n", "s", "e", "w", "north", "south", "east", "west"].includes(x));
+// house number + street found anywhere inside a name that does not START with a house number:
+// "Greens At Chester B16 5 Hilltop Lane" and Fingercheck's "B-16 5 Hilltop Lane" are both "5 hilltop" (the LAST number followed by a word)
+const fcxInnerKey = (t: unknown): string => { const w = fcxWords(t); for (let i = w.length - 2; i >= 0; i--) if (/^\d+$/.test(w[i]) && /^[a-z][a-z0-9]+$/.test(w[i + 1])) return w[i] + " " + w[i + 1]; return ""; };
+const fcxPlain = (t: unknown): string => String(t || "").replace(/['"\\<>`]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+// the punches Fingercheck gets for one man's day. pieces = the paid pieces in time order (s, e in ms; job = Fingercheck job code or null).
+//  • a piece that starts and ends in the same minute is left out (Fingercheck keeps minutes: it would stay an open punch-in)
+//  • back-to-back pieces where either has no job go in as ONE punch (Fingercheck drops the second one)
+//  • back-to-back pieces at the SAME job go in as one punch with the same paid minutes
+//  • 12/23: when joining takes a piece's job away, it is checked against the piece BEFORE it again (Mayquin / Mario 12/15: the evening
+//    pieces lost their job and then started the same minute the morning piece ended — Fingercheck dropped the whole evening)
+function fcxSegs(pieces: { id: string; s: number; e: number; job: string | null }[]): { s: number; e: number; job: string | null; ids: string[] }[] {
+  const segs: { s: number; e: number; job: string | null; ids: string[] }[] = [];
+  for (const p of pieces) { if (Math.floor(p.s / 60000) >= Math.floor(p.e / 60000)) continue; const job = p.job || null; const L0 = segs[segs.length - 1];
+    if (L0 && Math.abs(p.s - L0.e) < 60000 && (!job || !L0.job)) { L0.e = Math.max(L0.e, p.e); L0.job = L0.job === job ? job : null; L0.ids.push(p.id); }
+    else if (L0 && job && L0.job === job && p.s >= L0.e - 60000 && p.s - L0.e <= 120000) { L0.e = L0.e + Math.max(0, p.e - Math.max(p.s, L0.e)); L0.ids.push(p.id); }
+    else segs.push({ s: p.s, e: p.e, job, ids: [p.id] }); }
+  for (let i = 1; i < segs.length;) { const A = segs[i - 1], B = segs[i];
+    if (Math.abs(B.s - A.e) < 60000 && (!A.job || !B.job)) { A.e = Math.max(A.e, B.e); A.job = A.job === B.job ? A.job : null; A.ids.push(...B.ids); segs.splice(i, 1); if (i > 1) i--; }
+    else i++; }
+  return segs;
+}
+// is the day in Fingercheck already exactly what would be sent? fcRows = [{in, out, job}] (ms, job code or null)
+function fcxSameDay(fcRows: { in: number | null; out: number | null; job: string | null }[], segs: { s: number; e: number; job: string | null }[]): boolean {
+  if (fcRows.length !== segs.length) return false; const R = [...fcRows].sort((x, y) => (x.in || 0) - (y.in || 0));
+  return segs.every((g, i) => R[i].in != null && R[i].out != null && Math.abs(R[i].in! - g.s) < 60000 && Math.abs(R[i].out! - g.e) < 60000 && (!g.job || String(R[i].job || "") === String(g.job)));
+}
+// FCX-END
 function ivLen(iv: number[][]) { iv = iv.filter((x) => x[1] > x[0]).sort((a, b) => a[0] - b[0]); let t = 0, cs: number | null = null, ce = 0;
   for (const [s, e] of iv) { if (cs === null || s > ce) { if (cs !== null) t += ce - cs; cs = s; ce = e; } else if (e > ce) ce = e; } if (cs !== null) t += ce - cs; return t; }
 function lunchMs(p: Punch, now: number) { const end = p.out || p.away || now; const c = (a: number, b: number) => [Math.max(+a || 0, p.in), Math.min(+b || 0, end)];
@@ -477,6 +508,13 @@ const handle = async (req: Request): Promise<Response> => {
   // one gets the next free number and is added in BOTH companies (v1/Sync/SyncAndUpdateJobs). The code is saved on the job
   // (sites.data.fcCode). A code that is already used for another address is never sent (that call would rename that job).
   // While nothing is being sent (preview) it only says what it would add.
+  // 12/23: every job add so far was refused by Fingercheck (400 "validation failed", 38 times, not once accepted). Fingercheck's own
+  // job list gives every job three fields — Code, Description and MapCode (an empty text) — and the add was sent without MapCode.
+  // It now goes with MapCode "" like Fingercheck's own rows; if that is refused too, once more the old way, and the answer is kept.
+  const addJob = async (c: string, code: string, desc: string) => {
+    let r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: desc, MapCode: "" }]);
+    if (!r.ok && r.status === 400) { const r2 = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: desc }]); if (r2.ok) r = r2; }
+    return r; };
   async function ensureJobs(srows: any[], P: any[], codeOfSite: Record<string, string>, write: boolean) {
     const need = [...new Set(P.filter((p: any) => p.site && !p.voided && !codeOfSite[p.site]).map((p: any) => String(p.site)))];
     const out: any[] = []; if (!need.length) return out;
@@ -495,19 +533,21 @@ const handle = async (req: Request): Promise<Response> => {
       const it: any = { site: sid, name, add: [] as string[] }; out.push(it);
       // 12/9: the job's own name first, then the names it had before (newest first) — never a name another job has now.
       // A name is the same job when house number + street are the same, or (a plain name like "Shul building") the whole name is.
-      const sameAs = (nm: string) => { const kk = key(nm), ee = exq(nm); return (x: any) => (!!kk && key(descOf(x)) === kk) || (!!ee && exq(descOf(x)) === ee); };
+      const sameAs = (nm: string) => { const kk = key(nm), ee = exq(nm), ii = kk ? "" : fcxInnerKey(nm);   // 12/23: ii = house number + street inside a name like "Greens At Chester B16 5 Hilltop Lane"
+        return (x: any) => (!!kk && key(descOf(x)) === kk) || (!!ee && exq(descOf(x)) === ee) || (!!ii && (key(descOf(x)) === ii || (!key(descOf(x)) && fcxInnerKey(descOf(x)) === ii))); };
       const olds = [...new Set(oldNames(byId[sid]?.data))].filter((o) => !sameAs(o)({ Description: name }) && !(srows || []).some((r: any) => r.id !== sid && sameAs(o)({ Description: String(r.data?.name || "") })));
       const tests = [name, ...olds].filter(Boolean).map(sameAs);
       if (!tests.length) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
       let code: string | null = null;
       for (const tst of tests) {
-        for (const c of COS) { const m = lists[c].filter(tst);
+        for (const c of COS) { const m = lists[c].filter(tst); if (m.length === 1 && !k) it.match = codeOf(m[0]) + " – " + descOf(m[0]);
           if (m.length > 1) { it.problem = CO_NAME[c] + " has more than one job for " + name + " — pick one in Fingercheck"; break; }
           if (m.length === 1 && !code) code = codeOf(m[0]); }
         if (it.problem || code) break;
       }
       if (it.problem) continue;
-      if (!code && !k) { it.problem = "this job's name is not a street address — add it in Fingercheck by hand"; continue; }
+      // 12/23 (Baruch: "the app needs to put in a new address as well"): a job whose name is not a street address and is not in
+      // Fingercheck under its name is ADDED like any other job (it used to stop here and ask for it to be added by hand)
       if (!code) { do { next++; } while (COS.some((c) => lists[c].some((x: any) => codeOf(x) === String(next)))); code = String(next); it.isNew = true; }
       for (const c of COS) { const same = lists[c].find((x: any) => codeOf(x) === code);
         if (same && !tests.some((tst) => tst(same))) { it.problem = "code " + code + " is " + descOf(same) + " in " + CO_NAME[c] + " — add " + name + " in Fingercheck by hand"; break; }
@@ -515,7 +555,7 @@ const handle = async (req: Request): Promise<Response> => {
       if (it.problem) continue;
       it.code = code;
       if (it.add.length && !write) { it.wouldAdd = true; codeOfSite[sid] = code; continue; }
-      for (const c of it.add) { const r = await fcWrite(c, "POST", "v1/Sync/SyncAndUpdateJobs", [{ Code: code, Description: fcDesc(name) }]);
+      for (const c of it.add) { const r = await addJob(c, code!, fcDesc(name));
         if (!r.ok) { it.problem = "adding the job in " + CO_NAME[c] + " — Fingercheck answered " + r.status; break; } }
       if (it.problem) continue;
       if (it.add.length) { for (const c of it.add) { try { await load(c); } catch (_) { /* checked below */ } }
@@ -704,16 +744,27 @@ const handle = async (req: Request): Promise<Response> => {
   // hours are compared with the app's; the app's punches are linked to the new Fingercheck punches and marked sent.
   async function redoDays() {
     const send = String(a.send) === "true";
-    const list = (Array.isArray(a.redo) ? a.redo : []).map((x: any) => ({ who: String(x && x.who || ""), day: String(x && x.day || "") }))
+    // 12/23: {week:"YYYY-MM-DD"} (look only, never with send) = every man-day of that pay week, built here from the app's punches
+    const wk = /^\d{4}-\d{2}-\d{2}$/.test(String(a.week || "")) ? String(a.week) : "";
+    if (wk && send) return json({ error: "send the days by name" }, 400);
+    let list = (Array.isArray(a.redo) ? a.redo : []).map((x: any) => ({ who: String(x && x.who || ""), day: String(x && x.day || "") }))
       .filter((x: any) => x.who && /^\d{4}-\d{2}-\d{2}$/.test(x.day)).slice(0, 40);
-    if (!list.length) return json({ error: "nothing to redo" }, 400);
+    if (!list.length && !wk) return json({ error: "nothing to redo" }, 400);
     const { data: cfg } = await adm.from("server_config").select("v").eq("k", "fc_write").maybeSingle(); const writeOn = cfg?.v === "on";
     if (send && !writeOn) return json({ error: "Sending to Fingercheck is switched off", writeOn }, 403);
     const { data: rr } = await adm.from("records").select("id,data").eq("coll", "rates").eq("deleted", false);
     const numOf: Record<string, { fc: string; co: string }> = {};
     for (const r of rr || []) if (r.data?.fc) numOf[r.id] = { fc: String(r.data.fc), co: COS.includes(r.data.co) ? r.data.co : "inc" };
     const nameOf: Record<string, string> = {}; for (const e of emps || []) nameOf[e.id] = e.data?.name || e.id;
-    const days = list.map((x: any) => x.day).sort(); const first = days[0], last = days[days.length - 1];
+    const today = dkey(Date.now()); let wkP: any[] | null = null;
+    if (wk) { let wl = wk; for (let i = 0; i < 6; i++) wl = dayAfter(wl);
+      const { data: wrow } = await adm.from("records").select("id,data").eq("coll", "punches").eq("deleted", false).gte("data->>in", String(nyMidnight(wk))).lt("data->>in", String(nyMidnight(dayAfter(wl))));
+      wkP = (wrow || []).map((r: any) => ({ ...(r.data || {}), id: r.id, in: Number(r.data?.in), out: r.data?.out ? Number(r.data.out) : null })).filter((p: any) => p.who && numOf[p.who] && Number.isFinite(p.in));
+      const seen = new Set<string>(); list = [];
+      for (const p of wkP) { const d = dkey(p.in); const k = p.who + "|" + d; if (d > today || seen.has(k)) continue; seen.add(k); list.push({ who: String(p.who), day: d }); }
+      list.sort((x: any, y: any) => String(nameOf[x.who] || "").localeCompare(String(nameOf[y.who] || "")) || x.day.localeCompare(y.day));
+      if (!list.length) return json({ preview: true, writeOn, week: wk, newJobs: [], items: [] }); }
+    const days = list.map((x: any) => x.day).sort(); const first = wk || days[0], last = wk ? [0, 1, 2, 3, 4, 5].reduce((d) => dayAfter(d), wk) : days[days.length - 1];
     if (Date.parse(last) - Date.parse(first) > 30 * 86400000) return json({ error: "one month at a time" }, 400);
     const lo = nyMidnight(first), hi = nyMidnight(dayAfter(last));
     const { data: prow } = await adm.from("records").select("id,data").eq("coll", "punches").eq("deleted", false).gte("data->>in", String(lo)).lt("data->>in", String(hi));
@@ -752,8 +803,10 @@ const handle = async (req: Request): Promise<Response> => {
       items.push(it); if (!n) { it.problem = "no Fingercheck number for this person"; continue; } it.co = n.co;
       const base = (type: number, t: number, job: string | null, pid: string | null) => ({ EmployeeNumber: n.fc, PunchType: type, TimePunch: nyIso(t), Job: job, PunchID: pid, Note: "Fixed in Electrix app" });
       const mineFc = (rows[n.co] || []).filter((r: any) => String(r.EmployeeNumber) === n.fc && at(r.TimeIn) != null && dkey(at(r.TimeIn)!) === x.day);
-      const mineApp = P.filter((p: any) => p.who === x.who && dkey(p.in) === x.day && payCounts(p) && p.out).sort((p: any, q: any) => p.in - q.in);
-      if (mineApp.some((p: any) => !p.out)) { it.problem = "a punch of this day has no punch-out in the app"; continue; }
+      const mineAll = P.filter((p: any) => p.who === x.who && dkey(p.in) === x.day && payCounts(p));
+      const mineApp = mineAll.filter((p: any) => p.out).sort((p: any, q: any) => p.in - q.in);
+      // 12/23: a punch with no punch-out used to be skipped silently (the rest of the day went in) — the day waits instead
+      if (mineAll.some((p: any) => !p.out)) { it.open = true; it.problem = x.day === today ? "still on the clock — send this day after the punch-out" : "a punch of this day has no punch-out in the app — fix it in the app first"; continue; }
       it.before = mineFc.map((r: any) => ({ in: at(r.TimeIn), out: at(r.TimeOut), job: r.JobDescriptionPunch || null }));
       it.after = mineApp.map((p: any) => ({ id: p.id, in: payIn(p), out: p.out, job: sname[p.site] || null }));
       for (const r of mineFc) { const j = r.JobPunch ? String(r.JobPunch) : null;
@@ -762,21 +815,24 @@ const handle = async (req: Request): Promise<Response> => {
       // Baruch 12/2: a punch that starts the same minute the one before ends, where either one has no Fingercheck job, is dropped
       // by Fingercheck — so such back-to-back pieces go in as ONE punch from the first start to the last end (same hours; the job
       // split stays in the app). Back-to-back pieces that both have a job go in separately (Fingercheck keeps a job change).
-      const segs: { s: number; e: number; job: string | null; ids: string[] }[] = [];
-      for (const p of mineApp) { const job = p.site ? (codeOfSite[p.site] || null) : null; const pin = payIn(p); const L0 = segs[segs.length - 1];
-        if (L0 && Math.abs(pin - L0.e) < 60000 && (!job || !L0.job)) { L0.e = Math.max(L0.e, p.out); L0.job = L0.job === job ? job : null; L0.ids.push(p.id); }
-        // Baruch 12/9: Fingercheck also drops a punch-in at the SAME job within a minute or two of the punch-out before it
-        // (Gabriel 12/2 8:24, Luis Guillen 12/1 7:58 PM) — such pieces go in as one punch with exactly the same paid minutes
-        // (the short gap is not paid, so the punch-out moves earlier by the gap)
-        else if (L0 && job && L0.job === job && pin >= L0.e - 60000 && pin - L0.e <= 120000) { L0.e = L0.e + Math.max(0, p.out - Math.max(pin, L0.e)); L0.ids.push(p.id); }
-        else segs.push({ s: pin, e: p.out, job, ids: [p.id] }); }
+      // 12/23: the joining rules live in fcxSegs() at the top of this file (with the fix for a piece that loses its job)
+      const segs = fcxSegs(mineApp.map((p: any) => ({ id: p.id, s: payIn(p), e: p.out, job: p.site ? (codeOfSite[p.site] || null) : null })));
       it.segs = segs.map((g) => ({ in: g.s, out: g.e, job: g.job, n: g.ids.length }));
       for (const g of segs) { it.ops.push({ kind: "add", what: "in", body: base(0, g.s, g.job, null) });
         it.ops.push({ kind: "add", what: "out", body: dkey(g.e) !== dkey(g.s) ? { ...base(1, g.e, g.job, null), ISExplicit: true } : base(1, g.e, g.job, null) }); }
       it.appHours = Math.round(it.after.reduce((q: number, y: any) => q + Math.max(0, y.out - y.in) / 3600000, 0) * 100) / 100;
       it.fcHoursBefore = Math.round(mineFc.reduce((q: number, r: any) => q + Number(r.Hours || 0), 0) * 100) / 100;
+      // 12/23: a day that is already exactly right in Fingercheck is not taken out and put in again
+      if (fcxSameDay(mineFc.map((r: any) => ({ in: at(r.TimeIn), out: at(r.TimeOut), job: r.JobPunch ? String(r.JobPunch) : null })), segs)) { it.same = true; it.ops = []; }
+      it.pending = P.filter((p: any) => p.who === x.who && dkey(p.in) === x.day && p.fcSync && p.fcSync.state !== "sent").length;
     }
-    if (!send) return json({ preview: true, writeOn, newJobs, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
+    // 12/23 (whole week): a day Fingercheck has hours for and the app has nothing at all — never taken out by itself, only shown
+    if (wk) { const whoOf: Record<string, string> = {}; for (const w of Object.keys(numOf)) whoOf[numOf[w].co + "|" + numOf[w].fc] = w; const have = new Set(list.map((x: any) => x.who + "|" + x.day)); const extra: Record<string, any> = {};
+      for (const c of cos) for (const r of rows[c] || []) { const ti = at(r.TimeIn); if (ti == null) continue; const d = dkey(ti); if (d < first || d > last) continue; const w = whoOf[c + "|" + String(r.EmployeeNumber)]; if (!w || have.has(w + "|" + d)) continue;
+        const e = (extra[w + "|" + d] ||= { who: w, name: nameOf[w] || w, day: d, co: c, ops: [], after: [], before: [], fcOnly: true, appHours: 0, fcHoursBefore: 0, problem: "Fingercheck has hours on this day and the app has none — check this day in Fingercheck" });
+        e.before.push({ in: ti, out: at(r.TimeOut), job: r.JobDescriptionPunch || null }); e.fcHoursBefore = Math.round((e.fcHoursBefore + Number(r.Hours || 0)) * 100) / 100; }
+      for (const k of Object.keys(extra)) items.push(extra[k]); }
+    if (!send) return json({ preview: true, writeOn, week: wk || undefined, newJobs, items: items.map((x) => ({ ...x, ops: x.ops.map((o: any) => ({ kind: o.kind, what: o.what, time: o.body.TimePunch, job: o.body.Job })) })) });
     const res: any[] = [];
     for (const it of items) { let err: string | null = it.problem; let n0 = 0;
       if (!err) for (const o of it.ops) {
