@@ -59,10 +59,13 @@ function fcxSegs(pieces: { id: string; s: number; e: number; job: string | null 
     else i++; }
   return segs;
 }
-// is the day in Fingercheck already exactly what would be sent? fcRows = [{in, out, job}] (ms, job code or null)
+// is the day in Fingercheck already what would be sent? fcRows = [{in, out, job}] (ms, job code or null).
+// Only the TIMES count. First look at the real week of 12/13 (12/23): all 75 days had the right hours, but 43 had another job
+// number on a punch — Fingercheck has two numbers for some addresses (140/142, 127/129) and it files a punch that starts the minute
+// the one before ends under the earlier job. Sending those days again changes nothing, so a job number alone never re-sends a day.
 function fcxSameDay(fcRows: { in: number | null; out: number | null; job: string | null }[], segs: { s: number; e: number; job: string | null }[]): boolean {
   if (fcRows.length !== segs.length) return false; const R = [...fcRows].sort((x, y) => (x.in || 0) - (y.in || 0));
-  return segs.every((g, i) => R[i].in != null && R[i].out != null && Math.abs(R[i].in! - g.s) < 60000 && Math.abs(R[i].out! - g.e) < 60000 && (!g.job || String(R[i].job || "") === String(g.job)));
+  return segs.every((g, i) => R[i].in != null && R[i].out != null && Math.abs(R[i].in! - g.s) < 60000 && Math.abs(R[i].out! - g.e) < 60000);
 }
 // FCX-END
 function ivLen(iv: number[][]) { iv = iv.filter((x) => x[1] > x[0]).sort((a, b) => a[0] - b[0]); let t = 0, cs: number | null = null, ce = 0;
