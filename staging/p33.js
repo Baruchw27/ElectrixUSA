@@ -376,7 +376,9 @@ const seePanel=()=>setTimeout(()=>seeIt(document.querySelector('#p33box .p33pn')
 const openU=(v,st)=>{const d0=(v.want&&v.want>=todayK())?v.want:'';const c0=(v.st==='hold'&&st!=='due')?(v.chk||''):'';
   return {id:v.id,w:'',sub:'',ask:st==='due',yes:false,rm:false,day:d0,day0:d0,crew:'',chk:c0,chk0:c0,kind:v.kind||'',what:v.what||'',dur:v.dur||'',addr:v.addr||'',err:'',busy:false};};
 const newU=(site,name)=>{const nv={id:'new',site:site||'',name:site?'':(name||''),addr:'',kind:'',what:'',dur:'',st:'open',want:'',wantCrew:'',chk:'',by:M().id||'',ts:Date.now()};
-  return {id:'new',isNew:true,nv:nv,w:'more',sub:'',ask:false,yes:false,rm:false,day:'',day0:'',crew:'',chk:'',chk0:'',kind:'svc',what:'',dur:'',addr:'',err:'',busy:false};};
+  /* added while the schedule shows a later day → wanted for that day (it can still be changed under Day) */
+  let d0='';try{const V=VK();if(V>todayK()&&!dayErr(V))d0=V;}catch(e){}
+  return {id:'new',isNew:true,nv:nv,w:'more',sub:'',ask:false,yes:false,rm:false,day:d0,day0:'',crew:'',chk:'',chk0:'',kind:'svc',what:'',dur:'',addr:'',err:'',busy:false};};
 const dayErr=k=>!k?'':k<todayK()?L('That day has passed.'):(dayOff(k)||wd(k)===6)?L('That day is a day off.'):'';
 const P33=window.P33={
   toggle:()=>{if(!can())return;if(OPEN){OPEN=false;CLOSING=true;remember();U=null;ADDQ=null;const bx=$('p33box');if(bx){bx.classList.remove('open');bx.querySelector('.p33hd').setAttribute('aria-expanded','false');}animate(false);setTimeout(()=>{CLOSING=false;repaint();},240);}
