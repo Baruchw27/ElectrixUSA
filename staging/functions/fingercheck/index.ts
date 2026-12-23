@@ -641,7 +641,13 @@ const handle = async (req: Request): Promise<Response> => {
     const ref = "EXAPP " + a.week;
     const okD2 = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x || "");
     const datesOf = (c: string) => { const pr = payroll[c]; if (!pr) return null;
-      return { start: okD2(a.start) ? a.start : pr.checkDate, end: okD2(a.end) ? a.end : pr.checkDate }; };
+      // 12/23 (Baruch: "it shouldn't happen again"): the line used to be good for ONE day, the check date Fingercheck listed. On a holiday
+      // week the office processes a day early and the checks get an EARLIER date (week of 12/13: listed Mon 12/28, processed Tue 12/22
+      // for Thu 12/24) — Fingercheck skipped the line and six men got no travel. The line is now good from the day it is sent through
+      // the listed check date, so it lands on the check whichever of those dates the payroll gets. One payroll per pay week falls in
+      // that window, and the line comes off the profile after the paycheck (trRemove), so it cannot pay twice.
+      const td = dkey(Date.now());
+      return { start: okD2(a.start) ? a.start : (td < pr.checkDate ? td : pr.checkDate), end: okD2(a.end) ? a.end : pr.checkDate }; };
     if (prof) {
       for (const it of items as any[]) {
         if (!it.co || !numOf[it.who]) continue;
