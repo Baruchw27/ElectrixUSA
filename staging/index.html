@@ -4782,12 +4782,12 @@ function openFolder(id){const _s=D.sites.find(x=>x.id===id);if(_s&&!siteVisible(
 // 12/23: Delete job — Baruch and Shia only; refuses when anything is on the job (hours, schedule, tasks, material, costs, files…)
 function canDelJob(m){m=m||me();return !!m&&(m.role==='owner'||/^shia\b/i.test(String(m.name||'').trim()));}
 function siteUse(id){const out={};const s=D.sites.find(x=>x.id===id)||{};
-  const NM={punches:'hours on the clock',sched:'days on the schedule',jobs:'tasks',mats:'material requests',insp:'inspections',exps:'expenses',qbexp:'QuickBooks costs',orr:'O&R requests',visits:'Dispatcher lines',travel:'travel trips',keep:'notes',panels:'panel lists',pos:'purchase orders'};
+  const NM={punches:'punches on the clock',sched:'days on the schedule',jobs:'tasks',mats:'material requests',insp:'inspections',exps:'expenses',qbexp:'QuickBooks costs',orr:'O&R requests',visits:'Dispatcher lines',travel:'travel trips',keep:'notes',panels:'panel lists',pos:'purchase orders'};
   Object.keys(D).forEach(k=>{if(k==='sites'||k==='inbox'||k==='msgs'||k==='rejq'||k==='fixes'||k==='tickets'||k==='push')return;const v=D[k];if(!v||typeof v!=='object')return;const arr=Array.isArray(v)?v:Object.values(v);let n=0;
     arr.forEach(x=>{if(!x||typeof x!=='object')return;if(x.site===id||x.siteId===id)n++;else if(Array.isArray(x.assignments)&&x.assignments.some(a=>a&&a.site===id))n++;});
     if(n)out[NM[k]||k]=n;});
   try{const pl=D.punchlists&&D.punchlists[id];if(pl){const n=Object.values(pl).reduce((a,L)=>a+(Array.isArray(L)?L.length:0),0);if(n)out['punch-list items']=n;}}catch(e){}
-  if((s.files||[]).length)out['files']=s.files.length;if((s.notes||[]).length)out['job notes']=s.notes.length;if((s.links||[]).length)out['links']=s.links.length;
+  if((s.files||[]).length)out['file(s)']=s.files.length;if((s.notes||[]).length)out['job notes']=s.notes.length;if((s.links||[]).length)out['links']=s.links.length;
   return out;}
 function fdDelJob(id){const s=D.sites.find(x=>x.id===id);if(!s||!canDelJob())return;const u=siteUse(id),ks=Object.keys(u);
   if(ks.length){ask(t('This job can not be deleted'),esc(s.name)+'<br><br>'+t('It already has:')+'<br>'+ks.map(k=>'• '+u[k]+' '+t(k)).join('<br>')+'<br><br>'+t('A job with work on it stays in the app.'),()=>{},t('OK'));return;}
