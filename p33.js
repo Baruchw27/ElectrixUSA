@@ -111,6 +111,12 @@ function stOf(v,V){if(!v||v.deleted||v.st==='closed')return null;V=V||VK();const
 function reconcile(){let ch=false;const t0=todayK();A().forEach(v=>{if(!v||v.st!=='open'||!v.back||v.auto||!v.site||!v.fromDay||v.fromDay<t0)return;
     if(v.offAt&&Date.now()-v.offAt<1500)return;
     if(onDay(v.site,v.fromDay)){v.st='sched';v.sDay=v.fromDay;v.sCrew=sitesOn(v.fromDay).get(v.site)||v.fromCrew||'';v.back=false;hist(v,'again',{d:v.sDay,c:v.sCrew});v.upd=Date.now();v.updBy=M().id||'';ch=true;}});
+  /* 12/24: taken off ONE day, but the job is still on the schedule on a later day (an ongoing job, or booked before) → it is coming anyway, no line needed.
+     If that later day is taken off too, the line comes back (stOf: 'sched' with nothing on sDay shows again). */
+  A().forEach(v=>{if(!v||v.deleted||v.st!=='open'||!v.back||!v.site||!v.fromDay||String(v.what||'').trim()||v.kind)return;   /* a line that names a specific piece of work stays */
+    if(v.offAt&&Date.now()-v.offAt<1500)return;
+    let k=addD(v.fromDay,1);if(k<t0)k=t0;for(let i=0;i<14;i++){let c=null;try{const m=sitesOn(k);if(m&&m.has(v.site))c=m.get(v.site)||'';}catch(e){}
+      if(c!==null){v.st='sched';v.sDay=k;v.sCrew=c;v.back=false;hist(v,'sched',{d:k,c:c});v.upd=Date.now();v.updBy=M().id||'';ch=true;return;}k=addD(k,1);}});
   /* booked from anywhere else (a crew card, or one man sent there) AFTER the line was put in the Dispatcher → it is scheduled, the line leaves */
   A().forEach(v=>{if(!v||v.deleted||!v.site||(v.st!=='open'&&v.st!=='hold'))return;const T=Math.max(v.ts||0,v.offAt||0);if(!T)return;
     const f=bookedAfter(v.site,T);if(!f)return;
