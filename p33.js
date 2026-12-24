@@ -42,7 +42,7 @@ const S_ES={
 'Saved on this phone. It will be sent when the phone is online.':'Guardado en este teléfono. Se enviará cuando haya señal.','Only the office can add jobs.':'Solo la oficina puede agregar trabajos.',
 'No job in the app yet':'Todavía sin trabajo en la app','Waiting on the customer · check back':'Esperando al cliente · confirmar','Added':'Agregado','Put on a day:':'Puesto en un día:',
 'Taken off:':'Quitado:','Waiting on the customer, check back':'Esperando al cliente, confirmar','The customer is ready':'El cliente está listo','Not ready yet, check back':'Todavía no, confirmar',
-'Moved to':'Movido para','Changed':'Cambiado','Back on the schedule:':'De vuelta en el horario:','Job created':'Trabajo creado','Closed':'Cerrado','Not done that day (automatic)':'No se hizo ese día (automático)',
+'Moved to':'Movido para','Changed':'Cambiado','Back on the schedule:':'De vuelta en el horario:','A crew got there:':'Una cuadrilla llegó:','Job created':'Trabajo creado','Closed':'Cerrado','Not done that day (automatic)':'No se hizo ese día (automático)',
 'Wanted for':'Pedido para','Day':'Día','Crew':'Cuadrilla','free':'libre','no crew yet':'sin cuadrilla','What needs to be done…':'¿Qué hay que hacer…',
 'coming later':'para después','check back was':'había que confirmar'
 };
@@ -115,6 +115,14 @@ function reconcile(){let ch=false;const t0=todayK();A().forEach(v=>{if(!v||v.st!
   A().forEach(v=>{if(!v||v.deleted||!v.site||(v.st!=='open'&&v.st!=='hold'))return;const T=Math.max(v.ts||0,v.offAt||0);if(!T)return;
     const f=bookedAfter(v.site,T);if(!f)return;
     v.st='sched';v.sDay=f.k;v.sCrew=f.c||'';v.back=false;v.chk='';hist(v,'sched',{d:f.k,c:f.c||'',m:f.m||''});v.upd=Date.now();v.updBy=M().id||'';ch=true;});
+  /* 12/24: somebody punched in at that job AFTER the line was made → a crew got there, the line leaves right away (on the schedule or not).
+     A line added while a crew is already at the job is for another visit: punches of that same day do not close it. */
+  try{const P=(D.punches||[]).filter(p=>p&&p.site&&p.in&&!p.voided&&!p.rejected&&!p.deleted);
+  A().forEach(v=>{if(!v||v.deleted||!v.site||(v.st!=='open'&&v.st!=='hold'))return;const T=Math.max(v.ts||0,v.offAt||0);if(!T)return;
+    const rs=rootSite(v.site),dT=dk(new Date(T));const at=P.filter(p=>rootSite(p.site)===rs);if(!at.length)return;
+    const before=at.some(p=>p.in<=T&&dk(new Date(p.in))===dT);
+    const hit=at.filter(p=>p.in>T+1500&&(!before||dk(new Date(p.in))>dT)).sort((x,y)=>x.in-y.in)[0];if(!hit)return;
+    v.st='closed';v.back=false;v.chk='';hist(v,'there',{d:dk(new Date(hit.in)),m:hit.who||''});v.upd=Date.now();v.updBy=M().id||'';ch=true;});}catch(e){console.warn('p33 there',e);}
   if(ch){try{save();}catch(e){}}}
 /* when was a booking made: assignment ids are 'a' + the time in base 36 (8 chars) + random */
 const asgTs=a=>{try{const n=parseInt(String(a&&a.id||'').slice(1,9),36);return n>15e11&&n<5e12?n:0;}catch(e){return 0;}};
@@ -242,7 +250,7 @@ function panel(v,st){const u=U;let h='',po='';const id=J(v.id);
 function histTxt(x){const mn=x.m?String(((D.emps||[]).find(e=>e&&e.id===x.m)||{}).name||'').split(' ')[0]:'';const dc=(x.d?fmtD0(x.d):'')+(crewNm(x.c)?' · '+crewNm(x.c):'')+(mn?' · '+mn:'');switch(x.a){
   case 'add':return L('Added');case 'sched':return L('Put on a day:')+' '+dc;case 'off':return L('Taken off:')+' '+dc+(whyL(x.w)?' · '+whyL(x.w):'');
   case 'hold':return L('Waiting on the customer, check back')+' '+fmtD0(x.d);case 'ready':return L('The customer is ready');case 'notyet':return L('Not ready yet, check back')+' '+fmtD0(x.d);
-  case 'move':return L('Moved to')+' '+dc;case 'edit':return L('Changed');case 'again':return L('Back on the schedule:')+' '+dc;case 'job':return L('Job created');case 'close':return L('Closed');
+  case 'move':return L('Moved to')+' '+dc;case 'edit':return L('Changed');case 'again':return L('Back on the schedule:')+' '+dc;case 'job':return L('Job created');case 'close':return L('Closed');case 'there':return L('A crew got there:')+' '+dc;
   case 'want':return x.d?L('Wanted for')+' '+fmtD0(x.d):cap(L('no day yet'));case 'auto':return L('Not done that day (automatic)')+(dc?' · '+dc:'');default:return String(x.a||'');}}
 function addRes(q){if(q.length<2)return '';const r=findSites(q);
   return r.map(s=>{const p=String(s.name||'').split(',');return '<div class="p23jp" '+act("P33.pick('"+J(s.id)+"')")+'>'+E(p[0].trim())+(p.length>1?'<span>'+E(p[1].trim())+'</span>':'')+'</div>';}).join('')
