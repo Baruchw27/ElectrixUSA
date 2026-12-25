@@ -12,9 +12,177 @@ const full=()=>{const m=M();return !!m&&!m.inactive&&(m.role==='owner'||m.role==
 const isLead=()=>{const m=M();return !!m&&!m.inactive&&!!m.lead&&!full();};   // 11/15: crew leaders — material by voice, their own jobs, notes
 const allowed=()=>full();   // Baruch 11/15 (late): no AI button for any field worker, crew leaders included
 const canDef=()=>{const m=M();try{return !!m&&(m.role==='owner'||canHandleMat(m));}catch(e){return false;}};
-const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','create_material_request','material_status','add_job_note','open_screen','open_tasks']);
+const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word']);
 const LG=()=>{try{return lang();}catch(e){return 'en';}};
 let msgs=[],busy=false,log=[];   // msgs: what Claude sees; log: what the screen shows
+let EV=null;   // 12/24: set while P17.evalRun tests the assistant — nothing is saved, sent or opened then
+
+/*MS-BEGIN — material search: pure functions (no app data, no screen). Tested by wt-items-work/ms_test.js */
+const MS=(function(){
+  // how people write / say things → one spelling (used on what the person said AND on the catalog names, so both sides meet)
+  const NUMW={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,single:1,double:2,triple:3};
+  const PHR=[
+    [/\b(?:seal[\s-]*ti(?:ght|te)|liquid[\s-]*ti(?:ght|te)|liquidtite)\b/g,'liquidtight'],
+    [/\bunderground\s+(?:pipes?|piping|conduit)\b/g,'pvc conduit'],
+    [/\block[\s-]+nuts?\b/g,'locknut'],[/\b(?:wall?[\s-]*plates?|walplates?)\b/g,'wallplate'],
+    [/\b(?:tie[\s-]*wraps?|zip[\s-]*ties?|cable[\s-]*ties?|ty[\s-]?raps?)\b/g,'cabletie'],
+    [/\b(?:wire[\s-]*nuts?|wing[\s-]*nuts?|marrettes?)\b/g,'wirenut'],
+    [/\b(?:mud|plaster)[\s-]*rings?\b/g,'mudring'],
+    [/\ba\s+coins?\b|\bacorns?\b/g,'acorn'],
+    [/\b1900(?:\s+box(?:es)?)?\b/g,'4" square box'],[/\b4[\s-]*(?:sq|square|s)\b(?!")/g,'4" square'],
+    [/\bb[ou]u?b+le\s+covers?\b|\bwhile[\s-]+in[\s-]+use\b|\bin[\s-]+use\b/g,'inuse cover'],
+    [/\b(?:red[\s-]*heads?|anti[\s-]*shorts?)\b/g,'antishort bushing'],
+    [/\bthree[\s-]*way\b|\b3[\s-]*way\b/g,'3-way'],[/\bfour[\s-]*way\b|\b4[\s-]*way\b/g,'4-way'],
+    [/\bold[\s-]+work\b/g,'oldwork'],[/\bnew[\s-]+work\b/g,'newwork'],[/\bset[\s-]+screws?\b/g,'setscrew'],
+    [/\b(?:weather|water)[\s-]*proof\b/g,'weatherproof'],[/\b(?:knock[\s-]*outs?|nocouts?|k\.?o\.?s?)\b/g,'knockout'],
+    [/\bsch(?:edule)?\.?\s*(40|80)\b/g,'sch$1'],[/\bby the (?:foot|ft)\b/g,' '],
+    [/\bnm[\s-]?b\b/g,'romex'],[/\bdual[\s-]+function\b/g,'dualfunction'],[/\bhole[\s-]+saws?\b/g,'holesaw'],
+    [/\bsmoke(?:\s+(?:detectors?|alarms?))?\b|\bsmokes\b/g,'smoke'],[/\bco\s+(?:detectors?|alarms?)\b|\bcarbon(?:\s+monoxide)?\b/g,'co'],
+    [/\bground(?:ing)?[\s-]+rods?\b/g,'groundrod'],[/\bload[\s-]+centers?\b/g,'panel'],[/\bmale\s+ad[a]?pt[eo]rs?\b/g,'male adapter'],
+    [/\bflood[\s-]+lights?\b/g,'floodlight'],[/\bnight[\s-]+lights?\b/g,'nightlight'],[/\bspot[\s-]+lights?\b/g,'spotlight'],
+  ];
+  // one word for the same thing (both sides)
+  const CANON={pipe:'conduit',piping:'conduit',outlet:'receptacle',recep:'receptacle',recept:'receptacle',plug:'receptacle',gfi:'gfci',nm:'romex',nmb:'romex',
+    sealtite:'liquidtight',sealtight:'liquidtight',glue:'cement',conecter:'connector',connecter:'connector',conector:'connector',conn:'connector',nipel:'nipple',roed:'rod',
+    cloed:'close',porslein:'porcelain',lite:'light',lites:'light',lamp:'bulb',lamps:'bulb',spot:'spotlight',brkr:'breaker',ell:'elbow',sweep:'elbow',decorator:'decora',
+    wallplates:'wallplate',plate:'wallplate',plates:'wallplate',plats:'wallplate',disco:'disconnect',xfmr:'transformer',stapel:'staple',screwless:'screwless',thermo:'thermostat',tstat:'thermostat'};
+  // catalog words that also answer to another word (catalog side only)
+  const ALSO={lfnc:['liquidtight'],lfmc:['liquidtight'],fmc:['greenfield','flex'],greenfield:['flex'],ent:['smurf'],pancake:['pan'],acorn:['clamp'],housing:['can'],cement:['pvc'],
+    octagon:['round'],luxrite:['lr'],duplex:['receptacle'],tandem:['twin'],twin:['tandem'],afci:['arc'],sealtite:['liquidtight'],staple:['romex'],squeeze:['flex'],urd:['underground'],
+    handy:['utility'],utility:['handy'],lug:['lugs'],mc:['bx'],ser:['service'],seu:['service']};
+  const STOPW=new Set('a an the of for with and or some please need needs i we me my want get send give to on at just also x pc pcs piece pieces ea each that this it is are be from by per one asap new more extra'.split(' '));
+  const KINDS=['inch','gauge','awg','amps','gang','pole','way','ckt'];
+  const plural=w=>/^[a-z]{2,}(ch|sh|x|ss)es$/.test(w)?w.slice(0,-2):/^[a-z]{4,}ies$/.test(w)?w.slice(0,-3)+'y':/^[a-z]{3,}s$/.test(w)&&!/(ss|us|is)$/.test(w)?w.slice(0,-1):w;
+  const canon=w=>{w=plural(w);return CANON[w]||w;};
+  // edit distance where swapping two neighbouring letters counts as one mistake
+  function osa(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>1)return 2;if(a===b)return 0;let p2=null,p=[];for(let j=0;j<=n;j++)p[j]=j;
+    for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++){const k=a[i-1]===b[j-1]?0:1;c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+k);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],p2[j-2]+1);}p2=p;p=c;}return p[n];}
+  const sizeNum=s=>{let m;if((m=/^(\d+)-(\d+)\/(\d+)$/.exec(s)))return +m[1]+m[2]/m[3];if((m=/^(\d+)\/(\d+)$/.exec(s)))return m[1]/m[2];return +s;};
+  // the text with every size / gauge / amp / gang written ONE way
+  function norm(s){s=' '+String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')+' ';
+    s=s.replace(/[\u201c\u201d\u2033]/g,'"').replace(/[\u2018\u2019\u2032]/g,"'").replace(/''/g,'"').replace(/[\u2013\u2014]/g,' - ').replace(/\u00bd/g,'1/2').replace(/\u00be/g,'3/4').replace(/\u00bc/g,'1/4').replace(/[\u00b0\u00ba]/g,' ').replace(/[\u00d8]/g,' ');
+    s=s.replace(/https?:\/\/\S+/g,' ').replace(/[(),;:!?\[\]{}|*=~]/g,' ').replace(/(\d)\.(?!\d)/g,'$1 ').replace(/([a-z])\./g,'$1 ').replace(/&/g,' ');
+    s=s.replace(/\b(\d+)\s*x\s+(?=\S)/g,' ');                                           // "10x pancakes": the amount is not part of the item
+    s=s.replace(/\b(\d+)\s+degrees?\b/g,'$1');
+    s=s.replace(/\binch\s+and\s+(?:a|one)\s+quarter\b/g,'1-1/4"').replace(/\binch\s+and\s+(?:a|one)\s+half\b/g,'1-1/2"').replace(/\b(two|2)\s+and\s+(?:a|one)\s+half(?:\s+inch(?:es)?)?\b/g,'2-1/2"')
+       .replace(/\b(?:one|a)?\s*half[\s-]+inch\b/g,' 1/2"').replace(/\bthree[\s-]+quarters?(?:[\s-]+(?:of\s+an\s+)?inch)?\b/g,'3/4"').replace(/\bquarter[\s-]+inch\b/g,'1/4"');
+    s=s.replace(/\b(one|two|three|four|five|six|single|double|triple)(?=[\s-]+(?:inch|inches|gang|pole|way|phase)\b)/g,(w)=>String(NUMW[w]));
+    s=s.replace(/\b(\d+)[\s-]+(\d)\/(2|4|8|16)\b/g,(w,a,b,c)=>+b<+c&&+a<=6?a+'-'+b+'/'+c:w);                    // 1 1/4 → 1-1/4
+    s=s.replace(/(\d+-\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)\s*-?\s*(?:inches|inch|in\b(?![-\/])(?!\s+(?:the|a|stock|garage|each|case|box|wall|use)\b))/g,(w,a)=>{const m=/^(\d+)\/(\d+)$/.exec(a);return m&&+m[1]>=+m[2]?w:a+'"';});   // 16/2 in-wall is not inches
+    s=s.replace(/(\d)\s+"/g,'$1"');
+    s=s.replace(/(^|[^\d\/"-])(1\/2|3\/4|1\/4|3\/8|5\/8|7\/8|1-1\/4|1-1\/2|2-1\/2|3-1\/2)(?![\d\/"-])/g,'$1$2"');   // a bare trade size is inches
+    s=s.replace(/\b(\d{2,4})\s*-?\s*(?:amperes?|amps?)\b/g,'$1a').replace(/\b(\d{2,4})\s?a\b(?!\s*(?:coin|acorn))/g,'$1a');
+    s=s.replace(/(^|[^\d\/-])([1-9])\s*-?\s*(?:gangs?|g)\b/g,'$1$2-gang').replace(/(^|[^\d\/-])([1-4])\s*-?\s*(?:poles?|p)\b/g,'$1$2-pole').replace(/(^|[^\d\/-])([1-4])\s*-?\s*ph(?:ase)?\b/g,'$1$2-phase');
+    s=s.replace(/\b(\d{1,2})[\s-]*(?:circuits?|circus|spaces?|cir|ckt)\b/g,'$1-circuit');
+    s=s.replace(/(?:#|\bnumber\s+|\bno\s+|\bnum\s+)(\d{1,3}(?:\/0)?)\b/g,' #$1 ').replace(/\b(\d{1,2})#/g,' #$1 ').replace(/\b(\d{1,2})\s*(?:awg|gauge|ga)\b/g,' #$1 ').replace(/\b(\d{3})\s*(?:kcmil|mcm)\b/g,' #$1 ').replace(/\b(\d{3})\s*(?=urd\b)/g,' #$1 ');
+    s=s.replace(/\b(6|8|10|12|14|16|18|22)\s*(?:-|\s|\sto\s|\stwo\s|\s?\/\s?)\s*([234])\b(?![\/"-]|\s*(?:gang|pole|way|inch|ft|feet|"|x\b))/g,'$1/$2').replace(/\b(6|8|10|12|14)\s+(?:to|two)\b/g,'$1/2');
+    s=s.replace(/(\d+(?:\.\d+)?)\s*(?:feet|foot|ft\b|'(?!\w))/g,'$1ft ');
+    s=s.replace(/\b([1-4])[\s-]*holes?\b/g,'$1hole').replace(/\b(?:con+ect[eo]rs?|conn?ecters?)\b/g,'connector').replace(/\broeds?\b/g,'rod').replace(/\bnipels?\b/g,'nipple').replace(/\bcloed\b/g,'close').replace(/\bstapels\b/g,'staples').replace(/\bgroun\b/g,'ground');
+    PHR.forEach(([a,b])=>{s=s.replace(a,b);});
+    return s.replace(/\s+/g,' ').trim();}
+  // split a normalised text into its sizes (by kind) and its plain words
+  function parse(text){const n=norm(text);const A={inch:[],gauge:[],awg:[],amps:[],gang:[],pole:[],way:[],ckt:[],len:[]};let rest=n;const cut=(re,f)=>{rest=rest.replace(re,(...m)=>{f(m);return ' ';});};
+    cut(/((?:\d\/0|\d{1,3})(?:-(?:\d\/0|\d{1,3})){2,3})(?![\d\/"])/g,m=>{const p=m[1].split('-');A.awg.push(p[0]);A.ser=m[1];});          // 4-4-4-6 SER
+    cut(/(\d+-\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)"\s*-\s*(\d+-\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)"/g,m=>{A.inch.push(m[1],m[2]);A.range=[sizeNum(m[1]),sizeNum(m[2])];});
+    cut(/(\d+-\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)"/g,m=>A.inch.push(m[1]));
+    cut(/(?:^|\s)(\d{1,2}\/[2-4](?:\/\d)?)(?=\s|$)/g,m=>A.gauge.push(m[1]));
+    cut(/(?:^|\s)#?(\d\/0)(?=\s|$)/g,m=>A.awg.push(m[1]));cut(/#(\d{1,3})\b/g,m=>A.awg.push(m[1]));
+    cut(/\b(\d{2,4})a(?:\/(\d{2,4})a)?\b/g,m=>{A.amps.push(m[1]);if(m[2])A.amps.push(m[2]);});
+    cut(/\b(\d)-gang\b/g,m=>A.gang.push(m[1]));cut(/\b(\d)-pole\b/g,m=>A.pole.push(m[1]));cut(/\b(\d)-way\b/g,m=>A.way.push(m[1]));cut(/\b(\d{1,2})-circuit\b/g,m=>A.ckt.push(m[1]));
+    cut(/\b(\d+(?:\.\d+)?)ft\b/g,m=>A.len.push(m[1]));
+    let W=rest.split(/[\s\/]+/).map(w=>w.replace(/^[^a-z0-9]+|[^a-z0-9]+$/g,'')).filter(Boolean);
+    W=W.map(canon).filter(w=>w&&!STOPW.has(w));
+    return {n,A,W};}
+  // what the person said → what to look for (a leading bare number is the amount, not the item)
+  function query(text){const p=parse(text);let W=p.W.slice();while(W.length>1&&/^\d+$/.test(W[0])&&!/^(90|45|22)$/.test(W[0]))W.shift();
+    W=W.filter(w=>!/^(wire|cable|roll|coil|reel|stick|length|bag|case|bucket|size|kind|type|thing|regular|normal|standard)$/.test(w)||p.W.length<=1);
+    const soft=p.W.filter(w=>/^(wire|cable|roll|coil|reel|stick)$/.test(w));
+    return {n:p.n,A:p.A,W:[...new Set(W)],soft};}
+  const MODEL=/^(?=.*\d)(?=.*[a-z])[a-z0-9-]{4,}$/;
+  // one catalog item, ready to be matched
+  function item(x){const p=parse(x.name);const nameT=new Set(p.W);const aka=[].concat(x.aka||[]).concat(x.alias?[x.alias]:[]);const akaT=new Set();const A=p.A;
+    aka.forEach(a=>{const q=parse(a);q.W.forEach(w=>akaT.add(w));});
+    [x.brand,x.model].filter(Boolean).forEach(a=>parse(a).W.forEach(w=>akaT.add(w)));
+    const hayT=new Set();[x.desc].filter(Boolean).forEach(a=>parse(a).W.forEach(w=>hayT.add(w)));
+    [...nameT].forEach(w=>(ALSO[w]||[]).forEach(a=>akaT.add(a)));
+    // family = the same thing in other sizes: the words of the name without its sizes and without part numbers
+    if(nameT.has('breaker')&&A.amps.length&&!A.pole.length&&!/tandem|twin|quad|main|filler|3-phase/.test(p.n))A.pole=['1'];   // a plain breaker is single-pole
+    const fam=p.W.filter(w=>!MODEL.test(w)||/^sch\d+$/.test(w)).join(' ');
+    return {x,A,nameT,akaT,hayT,fam,nlen:p.W.length};}
+  function index(list){const it=[],post=new Map(),df=new Map();const put=(w,i,lv)=>{let m=post.get(w);if(!m){m=new Map();post.set(w,m);}if((m.get(i)||0)<lv)m.set(i,lv);};
+    (list||[]).forEach(x=>{if(!x||!x.name||x.hidden||x.mergedInto)return;const o=item(x),i=it.length;it.push(o);
+      o.nameT.forEach(w=>{put(w,i,1);df.set(w,(df.get(w)||0)+1);});o.akaT.forEach(w=>put(w,i,.92));o.hayT.forEach(w=>put(w,i,.3));});
+    return {it,post,df,vocab:[...post.keys()],N:it.length||1};}
+  // every catalog word that answers to one word the person said, with how well
+  function wordHits(ix,w){const out=new Map();const add=(v,s)=>{if((out.get(v)||0)<s)out.set(v,s);};if(ix.post.has(w))add(w,1);
+    if(/^\d+$/.test(w))return out;                                                       // numbers match exactly or not at all
+    for(const v of ix.vocab){if(v===w||/^\d/.test(v))continue;
+      if(w.length>=4&&v.length>w.length&&v.startsWith(w))add(v,.8);
+      else if(w.length>=5&&v.length>=4&&v[0]===w[0]&&osa(w,v)<=1)add(v,.85);
+      else if(w.length>=7&&v.length>=5&&w.startsWith(v)&&w.length-v.length<=3)add(v,.7);}
+    return out;}
+  // does the item carry a different size than the one asked?  (only kinds the item itself names)
+  function clash(qA,iA){for(const k of KINDS){const q=qA[k];if(!q||!q.length)continue;const h=iA[k];if(!h||!h.length)continue;
+      if(k==='inch'&&iA.range){if(!q.every(v=>h.includes(v)||(sizeNum(v)>=iA.range[0]&&sizeNum(v)<=iA.range[1])))return k;continue;}
+      if(!q.every(v=>h.includes(v)))return k;}
+    return '';}
+  const label=(A,kinds)=>kinds.map(k=>k==='inch'?A.inch.map(v=>v+'"').join(' x '):k==='gauge'?A.gauge.join(' '):k==='awg'?(A.ser||A.awg.map(v=>/\//.test(v)||+v>=100?v:'#'+v).join(' ')):k==='amps'?A.amps.map(v=>v+'A').join('/'):k==='gang'?A.gang.map(v=>v+'-gang').join(' '):k==='pole'?A.pole.map(v=>v+'-pole').join(' '):k==='way'?A.way.map(v=>v+'-way').join(' '):k==='ckt'?A.ckt.map(v=>v+'-circuit').join(' '):A.len.map(v=>v+'ft').join(' ')).filter(Boolean).join(' ');
+  const sizeSort=(a,b)=>{const f=s=>{const m=/^#?(\d+-\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?)/.exec(s.size);return m?sizeNum(m[1]):1e9;};return f(a)-f(b)||(a.size<b.size?-1:1);};
+  /* search(ix, text, opt) → {q, hits:[{o,score,cover}], weak:[…]}
+     opt.freq {id:n} how often the team asked for each item · opt.boost {id:n} extra (company default / the person's own word) */
+  function search(ix,text,opt){opt=opt||{};const q=query(text);const fq=opt.freq||{},boost=opt.boost||{};const hasA=KINDS.some(k=>q.A[k].length);
+    if(!q.W.length&&!hasA)return {q,hits:[],weak:[]};
+    const idf=w=>Math.log(1+ix.N/((ix.df.get(w)||0)+1));const H=q.W.map(w=>({w,hits:wordHits(ix,w)}));
+    H.forEach(h=>{let d=0;h.hits.forEach((s,v)=>{d=Math.max(d,ix.df.get(v)||0);});h.wt=h.hits.size?Math.max(.6,Math.log(1+ix.N/(d+1))):Math.max(2.2,idf(h.w));});
+    const BR=/^(\d+|leviton|eaton|siemens|ge|lutron|luxrite|arlington|milwaukee|klein|southwire|carlon|honeywell|panasonic|cooper|legrand|hubbell|homeline|qo|white|black|gray|grey|ivory|almond|bronze|brown|red|green|blue|cheap|small|big|large)$/;   // a brand or a color narrows the choice, it is not the thing itself
+    H.forEach(h=>{if(BR.test(h.w))h.wt*=.45;});H.forEach(h=>{if(/^\d+$/.test(h.w)&&!h.hits.size)h.wt=.5;});   // a bare number that is in no item name is an amount or a note{const L=H.filter(h=>!BR.test(h.w));if(L.length>1)L[L.length-1].wt*=1.3;}   // the last word is usually the thing itself ("box cover" = a cover)   // the last word is usually the thing itself ("box cover" = a cover)
+    const tot=H.reduce((a,h)=>a+h.wt,0)||1;const acc=new Map();const totC=H.reduce((a,h)=>a+(BR.test(h.w)?0:h.wt),0);
+    H.forEach((h,k)=>{const best=new Map();h.hits.forEach((s,v)=>{ix.post.get(v).forEach((lv,i)=>{const z=s*lv;if((best.get(i)||0)<z)best.set(i,z);});});
+      best.forEach((z,i)=>{let a=acc.get(i);if(!a){a={sum:0,n:0,name:0,core:0};acc.set(i,a);}a.sum+=z*h.wt;a.n++;if(!BR.test(h.w))a.core+=z*h.wt;if(z>=.7)a.name++;});});
+    const cand=q.W.length?[...acc.keys()]:ix.it.map((o,i)=>i);const hits=[],weak=[];
+    for(const i of cand){const o=ix.it[i];if(clash(q.A,o.A))continue;const a=acc.get(i)||{sum:0,n:0,name:0,core:0};
+      let has=0,miss=0;KINDS.forEach(k=>{if(q.A[k].length){if(o.A[k].length)has++;else miss++;}});
+      const cover=q.W.length?(a.sum+has*2)/(tot+(has+miss)*2):1;                        // a size that fits counts like a word that fits
+      if(!q.W.length&&!has)continue;
+      let sc=cover*100+has*14-miss*9-Math.min(12,Math.max(0,o.nlen-q.W.length)*1.4);
+      if(q.A.len.length&&o.A.len.length&&q.A.len.some(v=>o.A.len.includes(v)))sc+=6;
+      q.soft.forEach(w=>{if(o.nameT.has(w))sc+=3;});
+      if(/leviton/i.test((o.x.brand||'')+' '+o.x.name))sc+=6;if(o.x.fav)sc+=3;
+      sc+=Math.min(30,(fq[o.x.id]||0)*3)+(boost[o.x.id]||0)+(o.x.bought?Math.min(10,Math.log2(1+o.x.bought)*2):0);
+      const row={o,score:sc,cover};
+      if(cover>=.6&&(a.name>0||!q.W.length)&&(!totC||a.core/totC>=.5))hits.push(row);else if(cover>=.3&&a.name>0)weak.push(row);}
+    const by=(a,b)=>b.score-a.score||(a.o.x.name<b.o.x.name?-1:1);hits.sort(by);weak.sort(by);
+    return {q,hits,weak};}
+  // the same thing in several sizes becomes ONE line with its sizes, when the person named no size
+  function group(res,lim){const q=res.q,out=[];const top=res.hits.slice(0,60);const fams=new Map();
+    top.forEach(h=>{let g=fams.get(h.o.fam);if(!g){g=[];fams.set(h.o.fam,g);}g.push(h);});const done=new Set();
+    for(const h of top){if(out.length>=(lim||8))break;let g=fams.get(h.o.fam);if(done.has(h.o.fam))continue;
+      const full=m=>KINDS.every(k=>!q.A[k].length||m.o.A[k].length);if(g.some(full))g=g.filter(full);if(!g.includes(h)){out.push({one:h});continue;}
+      if(g.length<2){out.push({one:h});continue;}
+      const kinds=KINDS.concat(['len']).filter(k=>new Set(g.map(m=>(k==='awg'&&m.o.A.ser)||m.o.A[k].join(','))).size>1);
+      const labs=g.map(m=>label(m.o.A,kinds));
+      if(!kinds.length||!labs[g.indexOf(h)]){out.push({one:h});continue;}       // not a clean family: leave the items as they are
+      const seen=new Set(),mem=[];g.forEach((m,k)=>{if(!labs[k]||seen.has(labs[k]))return;seen.add(labs[k]);mem.push({size:labs[k],h:m});});   // two items with the same size: the better one stands for it
+      if(mem.length<2){out.push({one:h});continue;}
+      done.add(h.o.fam);out.push({fam:mem.sort(sizeSort),kinds,best:h});}
+    return out;}
+  // the family's name: the item's name without its own size
+  function famName(o,kinds){let n=String(o.x.name);const A=o.A;const esc=s=>s.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&');
+    if(kinds.includes('inch'))A.inch.forEach(v=>{n=n.replace(new RegExp('(^|[^\\d/-])'+esc(v)+'\\s*(?:"|\u201d|\u2033|-?\\s*inch(?:es)?|\\bin\\b)?(?![\\d/])','i'),'$1');});
+    if(kinds.includes('gauge'))A.gauge.forEach(v=>{n=n.replace(new RegExp(esc(v)+'(?![\\d/])'),'');});
+    if(kinds.includes('awg')){if(A.ser)n=n.replace(A.ser,'');A.awg.forEach(v=>{n=n.replace(new RegExp('#?'+esc(v)+'(?:\\s*(?:awg|kcmil))?(?![\\d/])','i'),'');});}
+    if(kinds.includes('amps'))n=n.replace(/\b\d{2,4}\s*A(?:\/\d{2,4}\s*A)?\b/g,'');
+    if(kinds.includes('gang'))n=n.replace(/\b\d[\s-]*gang\b/i,'');if(kinds.includes('pole'))n=n.replace(/\b\d[\s-]*pole\b/i,'');if(kinds.includes('way'))n=n.replace(/\b\d[\s-]*way\b/i,'');
+    if(kinds.includes('ckt'))n=n.replace(/\b\d{1,2}[\s-]*(?:circuit|space)s?\b/i,'');if(kinds.includes('len'))n=n.replace(/\b\d+\s*(?:ft|')(?![\w])/i,'');
+    return n.replace(/\(\s*\)/g,'').replace(/\s+([,)])/g,'$1').replace(/\s{2,}/g,' ').replace(/^[\s\u2014,x-]+|[\s\u2014,x-]+$/g,'').trim();}
+  // a person's own word, written one way ("Pancakes " = "pancake")
+  const phrase=s=>String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\u201c\u201d\u2033]/g,'"').replace(/[^a-z0-9"#\/ -]+/g,' ').split(/\s+/).filter(Boolean).map(plural).join(' ').slice(0,60).trim();
+  const inPhrase=(hay,p)=>!!p&&(' '+hay+' ').includes(' '+p+' ');
+  // the same product already on the list?  same words (any order) and the same sizes
+  const key=x=>{const p=parse(typeof x==='string'?x:x.name);const W=[...new Set(p.W.filter(w=>!MODEL.test(w)||/^sch\d+$/.test(w)))].sort().join(' ');return W+'|'+KINDS.map(k=>(k==='awg'&&p.A.ser)||p.A[k].slice().sort().join(',')).join('|');};
+  return {norm,parse,query,item,index,search,group,famName,clash,phrase,inPhrase,key,osa,sizeNum,KINDS,label};
+})();
+/*MS-END*/
 
 // ── matching spoken / misspelled names ──
 const ABBR={rd:'road',dr:'drive',ln:'lane',ave:'avenue',av:'avenue',ct:'court',st:'street',pl:'place',blvd:'boulevard',hwy:'highway',tpke:'turnpike',ter:'terrace',cir:'circle',pkwy:'parkway'};
@@ -112,28 +280,40 @@ const TOOLS={
       ...(H&&H.state!=='ok'&&a<Date.now()-115*864e5?{warning:'Older months could not be loaded from the server — the numbers may be low.'}:{}),
       how:'Same as Reports → Job cost: labor = hours × what each man was actually paid that week (his Fingercheck paycheck, overtime included); weeks with no paycheck yet use his hourly rate with overtime (estimate). Plus material receipts entered on the job and travel (paid in Fingercheck for this job, plus the app\'s trips for weeks not paid yet). Not included: payroll taxes, insurance, material bought without a receipt in the app.'};},
   // 11/15 (Baruch): material — find items in the catalog, and send a material request exactly like the Material screen does
-  find_material({query}){let L=[],dfl=[];try{
-    // spoken '12-2' / '12 to' / '12 two' → catalog '12/2'; plurals → singular; filler words (wire, roll…) dropped so they don't hide the real item
-    let q=String(query||'').toLowerCase().replace(/\b(\d{1,2})\s*(?:-|to\s|two\s)\s*(\d)\b/g,'$1/$2').replace(/\b(1[024]|[68])\s+(?:to|two)\b/g,'$1/2');
-    q=q.split(/\s+/).map(w=>/^[a-z]{3,}(ch|sh|x)es$/.test(w)?w.slice(0,-2):/^[a-z]{4,}s$/.test(w)&&!/ss$/.test(w)?w.slice(0,-1):w).join(' ');
-    const core=q.split(/\s+/).filter(w=>!/^(wire|wires|cable|roll|coil|piece|pc|pcs|box|of|a|the|some|need)$/.test(w)).join(' ');
-    const sc=new Map(),add=(arr,b)=>arr.forEach((x,i)=>sc.set(x,Math.max(sc.get(x)||0,b-i)));
-    add(mcSearch(q,10),300);if(core&&core!==q)add(mcSearch(core,10),250);
-    if(sc.size<3)q.split(/\s+/).filter(w=>w.length>1).forEach(w=>mcSearch(w,15).forEach((x,i)=>sc.set(x,(sc.get(x)||0)+20-i+(/\d/.test(w)?30:0))));
-    const fq=matFreq();sc.forEach((v,x)=>sc.set(x,v+Math.min(60,(fq[x.id]||0)*6)));
-    const isD=x=>(x.askDefault||[]).some(p=>{const w=String(p).toLowerCase().trim().replace(/s$/,'');return w&&(q===w||core===w);});dfl=mcAll().filter(x=>mcVis(x)&&isD(x));dfl.forEach(x=>sc.set(x,9999));
-    L=[...sc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(e=>e[0]);}catch(e){}
-    const fq=matFreq();
-    return L.map(x=>Object.assign({stock_id:x.id,name:x.name,unit:x.unit||'pc',in_garage:+(x.qty||0)||0,brand:x.brand||''},
-      dfl.includes(x)?{company_default:true}:{},fq[x.id]?{times_requested:fq[x.id]}:{}));},
+  // 12/24 (Baruch: "it didn't catch the item"): size-aware, forgiving search (MS above) + the person's own words + what others call it
+  find_material({query}){return matFind(query,8);},
+  // 12/24: "for THIS person, <phrase> means <item>" — learned in the conversation, the newest meaning replaces the old one
+  remember_word({phrase,stock_id,text}){const m=M();if(!m)return {error:'not signed in'};const p=MS.phrase(phrase);if(!p)return {error:'need the phrase'};if(p.split(' ').length>6)return {error:'the phrase is too long — give only the few words the person uses for the item'};
+    const st=stock_id?mcGet(stock_id):null;if(stock_id&&!st)return {error:'no such stock_id — use one from find_material'};const tx=String(text||'').trim().slice(0,120);if(!st&&!tx)return {error:'need stock_id or text'};
+    const R=wordsRec(m.id),old=R.w[p];const same=old&&(st?old.sid===st.id:(!old.sid&&old.text===tx));
+    R.w[p]=Object.assign({ts:Date.now(),n:same?(old.n||1)+1:1},st?{sid:st.id,name:st.name}:{text:tx});
+    const K=Object.keys(R.w);if(K.length>300)K.sort((x,y)=>(R.w[x].ts||0)-(R.w[y].ts||0)).slice(0,K.length-300).forEach(k=>delete R.w[k]);
+    save();const means=st?st.name:tx;
+    return Object.assign({ok:true,for:m.name||m.id,phrase:p,means},old&&!same?{replaced:old.name||old.text||''}:{},{_act:'🧠 '+T('Remembered')+': "'+p+'" → '+means});},
+  forget_word({phrase}){const m=M();if(!m)return {error:'not signed in'};const p=MS.phrase(phrase);const W=wordsOf(m.id);if(!p||!W[p])return {ok:false,error:'nothing remembered for "'+p+'"',remembered:Object.keys(W).slice(0,40)};
+    const old=W[p];delete wordsRec(m.id).w[p];save();return {ok:true,phrase:p,was:old.name||old.text||'',_act:'🧠 '+T('Forgot')+': "'+p+'"'};},
+  // 12/24 (Baruch): the item list grows from the orders — a real product that is not on the list is added under its proper name
+  add_catalog_item({name,cat,unit,said,note,src,different}){const m=M();if(!m)return {error:'not signed in'};
+    if(isLead()||!full())return {error:'Crew leaders cannot add items to the item list. Leave the line exactly in the person\'s words (unsure: true) — Menachem will see it and add the item.'};
+    name=String(name||'').replace(/\s+/g,' ').trim();if(name.length<3)return {error:'need the proper product name'};if(name.length>120)return {error:'the name is too long (120 letters at most)'};
+    if(/[$€]|\b\d+(\.\d+)?\s*(dollars?|usd|bucks)\b/i.test(name+' '+(note||'')))return {error:'no prices — give only the product name'};
+    const L=mcAll().filter(mcVis);const cats=[...new Set(L.map(x=>x.cat).filter(Boolean))].sort(),units=[...new Set(L.map(x=>x.unit).filter(Boolean))].sort();
+    const c=cats.find(x=>x.toLowerCase()===String(cat||'').trim().toLowerCase());if(!c)return {error:'unknown category — use exactly one of these',categories:cats};
+    const u=units.find(x=>x.toLowerCase()===String(unit||'').trim().toLowerCase());if(!u)return {error:'unknown unit — use exactly one of these',units};
+    const dup=matDup(name,!!different);if(dup)return dup;
+    const secs={};L.forEach(x=>{if(x.cat===c&&x.sec)secs[x.sec]=(secs[x.sec]||0)+1;});const sec=Object.keys(secs).sort((x,y)=>secs[y]-secs[x])[0]||'res';
+    const r={id:nid('s_'),name,unit:u,qty:0,min:0,cat:c,sec,cedAt:Date.now(),cedBy:m.id,ai:{by:m.id,ts:Date.now(),said:String(said||'').trim().slice(0,80),src:src==='web'?'web':'chat'}};
+    const d=String(note||'').replace(/\s+/g,' ').trim().slice(0,160);if(d)r.desc=d;
+    D.stock.push(r);save();try{renderMat();}catch(e){}
+    return {ok:true,stock_id:r.id,name:r.name,unit:u,cat:c,next:'Use this stock_id on the card, call remember_word for the person\'s own word if they used one, and say in one short line that it was not on the list and you added it under this name.',_act:'➕ '+T('New item')+': '+r.name};},
   _matOld({job_id,address,items,when,get,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
     items=(Array.isArray(items)?items:[]).filter(x=>x&&(x.name||x.stock_id));if(!items.length)return {error:'no items'};
     const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};if(!s&&!address)return {error:'which job?'};
     const W=['Now','Tomorrow morning','This week'].includes(when)?when:'Now',G=['deliver','garage','pickup'].includes(get)?get:'deliver';
     const lines=[];const r={id:nid('m'),from:m.id,addr:s?'':String(address||''),site:s?s.id:'',items:'',when:W,status:'open',st:'requested',ts:Date.now(),photos:[],src:G,note:String(note||'').trim(),v2:1};
-    items.forEach(x=>{const q=String(x.qty==null?1:x.qty);let st=x.stock_id?mcGet(x.stock_id):null;if(!st)try{st=mcExact(x.name);}catch(e){}
+    items.forEach(x=>{const q=String(x.qty==null?1:x.qty);let st=!x.unsure&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!x.unsure)try{st=mcExact(x.name);}catch(e){}
       const unit=(st&&st.unit)||x.unit||'pc';const name=st?st.name:String(x.name);lines.push(q+' '+mcUnitL(unit)+' '+name+(st?'':' ('+T('custom')+')'));
-      liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true}));});
+      liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true},x.unsure?{ai:'unsure'}:{}));});   // 12/24: ai:'unsure' = the assistant could not match it; Menachem sees "Not sure — check"
     r.items=(r.addr?'📍 '+r.addr+' ('+T('new address')+')\n':'')+lines.join('\n')+(r.note?'\n'+T('Note')+': '+r.note:'');
     D.mats.unshift(r);const where=s?s.name:r.addr;
     try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[G]?MC_SRC[G][0]+' '+t(MC_SRC[G][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+lines.length+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+' ('+t(W)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:r.id});}catch(e){}
@@ -172,18 +352,57 @@ function setDef(phrase,sid){phrase=String(phrase||'').toLowerCase().trim();let p
   const st=sid?mcGet(sid):null;if(st){st.askDefault=[...(st.askDefault||[]),phrase];st.edited=Date.now();}save();return prev;}
 const DEF_SUG=['switch','3-way switch','outlet','gfci','dimmer','12/2','14/2','12/3','4 square box','single gang box','plate','15 amp breaker','20 amp breaker','smoke detector'];
 P17.defs=()=>{if(!canDef())return;const b=$('p17list');const cur=[];mcAll().forEach(x=>(x.askDefault||[]).forEach(p=>cur.push([p,x])));cur.sort((a,b)=>a[0].localeCompare(b[0]));
-  const fq=matFreq();const sug=DEF_SUG.filter(w=>!cur.some(c=>c[0]===w)).map(w=>{const L=TOOLS.find_material({query:w}).filter(r=>r.times_requested);L.sort((a,b)=>b.times_requested-a.times_requested);return L[0]?[w,L[0]]:null;}).filter(Boolean);
+  const fq=matFreq();const sug=DEF_SUG.filter(w=>!cur.some(c=>c[0]===w)).map(w=>{const L=matFlat(w).filter(r=>r.times_requested);L.sort((a,b)=>b.times_requested-a.times_requested);return L[0]?[w,L[0]]:null;}).filter(Boolean);
   b.innerHTML='<div class="p17col"><div class="p17defh"><button class="p17lnk" onclick="P17.back()">‹ '+E(T('Back'))+'</button><b>⭐ '+E(T('Company defaults'))+'</b></div>'
    +'<div class="p17sub" style="text-align:left">'+E(T('When someone asks for one of these words, the assistant uses this item without asking.'))+'</div>'
    +(cur.length?cur.map(([p,x])=>'<div class="p17card"><span class="p17ct"><b>"'+E(p)+'"</b> → '+E(x.name)+'</span><button class="p17lnk" onclick="P17.defRm(\''+E(p).replace(/'/g,"\\'")+'\')">'+E(T('Remove'))+'</button></div>').join(''):'<div class="p17sub">'+E(T('No defaults yet.'))+'</div>')
    +(sug.length?'<div class="p17sec">'+E(T('Suggested — the item your team asks for most'))+'</div>'+sug.map(([w,r])=>'<div class="p17card"><span class="p17ct"><b>"'+E(w)+'"</b> → '+E(r.name)+' <span class="p17dsub">('+r.times_requested+'×)</span></span><button class="p17lnk" onclick="P17.defAdd(\''+E(w)+'\',\''+E(r.stock_id)+'\')">'+E(T('Add'))+'</button></div>').join(''):'')
    +'<div class="p17sec">'+E(T('Add your own'))+'</div><div class="p17draft"><input class="p17dnote" id="p17dp" placeholder="'+E(T('Word people say, e.g. switch'))+'"><input class="p17dnote" id="p17ds" placeholder="'+E(T('Search the catalog…'))+'" oninput="P17.defFind(this.value)"><div id="p17dr"></div></div></div>';};
-P17.defFind=v=>{const r=$('p17dr');if(!r)return;const L=v.trim().length>1?TOOLS.find_material({query:v}).slice(0,6):[];r.innerHTML=L.map(x=>'<button class="p17dpick" onclick="P17.defAdd(null,\''+E(x.stock_id)+'\')">'+E(x.name)+'</button>').join('');};
+P17.defFind=v=>{const r=$('p17dr');if(!r)return;const L=v.trim().length>1?matFlat(v).slice(0,6):[];r.innerHTML=L.map(x=>'<button class="p17dpick" onclick="P17.defAdd(null,\''+E(x.stock_id)+'\')">'+E(x.name)+'</button>').join('');};
 P17.defAdd=(w,sid)=>{w=w||($('p17dp')||{}).value||'';w=String(w).toLowerCase().trim();if(!w){toast(T('Type the word people say first'));return;}setDef(w,sid);toast('⭐ '+T('Saved'),'green');P17.defs();};
 P17.defRm=w=>{setDef(w,'');P17.defs();};
 P17.back=()=>render();
 // how often each catalog item was asked for (company-wide) — the usual item ranks first
 let _fq=null,_fqAt=0;function matFreq(){if(_fq&&Date.now()-_fqAt<60000)return _fq;_fq={};(D.mats||[]).slice(0,800).forEach(r=>{try{liItems(r).forEach(i=>{if(i.sid)_fq[i.sid]=(_fq[i.sid]||0)+1;});}catch(e){}});_fqAt=Date.now();return _fq;}
+// 12/24: the words each person uses — one record per person in D.aiwords: {id, w:{<phrase>:{sid,name,text,ts,n}}}
+const wordsAll=()=>{const A=D.aiwords;if(!A||typeof A!=='object')return [];return (Array.isArray(A)?A:Object.keys(A).map(k=>A[k])).filter(r=>r&&r.id&&r.w&&typeof r.w==='object');};
+const wordsOf=id=>{const r=wordsAll().find(x=>x.id===id);return r?r.w:{};};
+function wordsRec(id){if(!D.aiwords||typeof D.aiwords!=='object')D.aiwords={};const A=D.aiwords;let r=Array.isArray(A)?A.find(x=>x&&x.id===id):A[id];
+  if(!r){r={id,w:{}};if(Array.isArray(A))A.push(r);else A[id]=r;}if(!r.w||typeof r.w!=='object')r.w={};return r;}
+let _ix=null,_ixH=null;
+function matIx(){const L=mcAll();let h=L.length;for(let i=0;i<L.length;i++){const x=L[i],t=x.id+x.name+(x.hidden?1:0)+(x.mergedInto?1:0)+(x.aka||[]).join('')+(x.alias||'')+(x.brand||'');for(let k=0;k<t.length;k++)h=(h*31+t.charCodeAt(k))|0;}
+  if(!_ix||_ixH!==h){_ix=MS.index(L);_ixH=h;}return _ix;}
+const qKey=t=>{const q=MS.query(t);return q.W.slice().sort().join(' ')+'|'+MS.KINDS.map(k=>q.A[k].slice().sort().join(',')).join('|');};
+function matFind(query,lim){lim=lim||8;const m=M(),uid=m?m.id:'',fq=matFreq(),ix=matIx(),pq=MS.phrase(query),qa=MS.query(query);
+  const row=(x,extra)=>Object.assign({stock_id:x.id,name:x.name,unit:x.unit||'pc',cat:x.cat||''},x.brand?{brand:x.brand}:{},{in_garage:+(x.qty||0)||0},fq[x.id]?{times_requested:fq[x.id]}:{},extra||{});
+  const mine=wordsOf(uid),you=[],others=[],first1=[],tag={};const put=(st,t)=>{if(!st||!mcVis(st)&&!t.yours||MS.clash(qa.A,MS.item(st).A))return;if(!first1.includes(st))first1.push(st);tag[st.id]=Object.assign(tag[st.id]||{},t);};
+  // a learned word counts only when it is the whole thing asked for ("pancakes", "3 pancakes 4 inch") — "moon pancake" is NOT "pancake"
+  const whole=p=>MS.inPhrase(pq,p)&&!MS.query((' '+pq+' ').replace(' '+p+' ',' ')).W.filter(w=>!/^\d+$/.test(w)).length;
+  Object.keys(mine).forEach(p=>{if(!MS.inPhrase(pq,p))return;const w=mine[p],st=w.sid?mcGet(w.sid):null;const part=!whole(p);
+    if(st){you.push(Object.assign({phrase:p,stock_id:st.id,name:st.name},part?{only_part_of_what_was_asked:true}:{}));if(!part)put(st,{yours:true});}else you.push(Object.assign({phrase:p,text:w.text||w.name||''},part?{only_part_of_what_was_asked:true}:{}));});
+  wordsAll().forEach(r=>{if(r.id===uid)return;Object.keys(r.w).forEach(p=>{if(mine[p]||!whole(p))return;const w=r.w[p],st=w.sid?mcGet(w.sid):null;const e=(D.emps||[]).find(x=>x.id===r.id);if(!e||e.inactive)return;
+    others.push(Object.assign({who:first(e.name)||e.id,phrase:p,name:st?st.name:(w.text||w.name||'')},st?{stock_id:st.id}:{}));});});
+  const qk=qKey(query);mcAll().forEach(x=>{if(mcVis(x)&&(x.askDefault||[]).some(p=>qKey(p)===qk))put(x,{company_default:true});});
+  first1.sort((a,b)=>(tag[b.id].company_default?1:0)-(tag[a.id].company_default?1:0));
+  let res={q:qa,hits:[],weak:[]};try{res=MS.search(ix,query,{freq:fq});}catch(e){}
+  res.hits=res.hits.filter(h=>!first1.includes(h.o.x));
+  const out=first1.slice(0,lim).map(x=>row(x,tag[x.id]));
+  MS.group(res,Math.max(0,lim-out.length)).forEach(g=>{if(g.one){out.push(row(g.one.o.x));return;}
+    const mem=g.fam.slice(0,16),n=mem.reduce((a,f)=>a+(fq[f.h.o.x.id]||0),0),b=g.best.o.x;
+    out.push(Object.assign({family:MS.famName(g.best.o,g.kinds)||b.name,sizes:mem.map(f=>({size:f.size,stock_id:f.h.o.x.id})),unit:b.unit||'pc',cat:b.cat||''},n?{times_requested:n}:{},{note:'same item in '+mem.length+' sizes — ask which one, unless the person already said'}));});
+  const R={results:out};if(you.length)R.you_said_before=you;if(others.length)R.others=others.slice(0,6);
+  if(!out.length){R.closest=res.weak.slice(0,3).map(h=>({stock_id:h.o.x.id,name:h.o.x.name}));
+    R.hint=R.closest.length?'Nothing fits well. Search again with the trade name or other words; if still nothing, ask ONE question naming the closest real items.':'Nothing found. Search again with the trade name, the generic name or the size written another way before asking.';}
+  return R;}
+// the items of a search as a flat list (the company-defaults screen)
+const matFlat=q=>{const L=[];matFind(q,10).results.forEach(r=>{if(r.stock_id)L.push(r);else (r.sizes||[]).forEach(z=>{const x=mcGet(z.stock_id);if(x)L.push(Object.assign({stock_id:x.id,name:x.name},matFreq()[x.id]?{times_requested:matFreq()[x.id]}:{}));});});return L;};
+// 12/24: is this product already on the list?  same words and sizes = yes; one word more or less with the same sizes = "very close"
+function matDup(name,different){const ex=(()=>{try{return mcExact(name);}catch(e){return null;}})();if(ex)return {exists:true,stock_id:ex.id,name:ex.name};
+  const k=MS.key(name),L=mcAll().filter(mcVis);const same=L.find(x=>MS.key(x)===k);if(same)return {exists:true,stock_id:same.id,name:same.name};
+  if(different)return null;const a=MS.parse(name),A=k.slice(k.indexOf('|')),W=new Set(a.W.filter(w=>!/^(?=.*\d)(?=.*[a-z])[a-z0-9-]{4,}$/.test(w)));
+  const near=L.find(x=>{const kx=MS.key(x);if(kx.slice(kx.indexOf('|'))!==A)return false;const X=new Set(kx.slice(0,kx.indexOf('|')).split(' ').filter(Boolean));if(!X.size||!W.size)return false;
+    const small=X.size<=W.size?X:W,big=X.size<=W.size?W:X;if(big.size-small.size>1||small.size<2)return false;for(const w of small)if(!big.has(w))return false;return true;});
+  return near?{exists:true,near:true,stock_id:near.id,name:near.name,note:'A very close item is already on the list. Use it if it is the same product. Only if it really is a different product, call again with different: true.'}:null;}
 // ── 📅 11/15 (Baruch): put crews on the schedule by voice — same rows the Schedule screen writes (one-off days; an ongoing job stays unless replaced) ──
 const crewOf=v=>{v=String(v||'').trim();const C=D.crews||[];return C.find(c=>c.id===v)||C.find(c=>String(c.name).toLowerCase()===v.toLowerCase())||C.find(c=>{const n=(String(c.name).match(/\d+/)||[])[0];const w=(v.match(/\d+/)||[])[0];return n&&w&&n===w;})||C.find(c=>{const w=(v.match(/\d+/)||[])[0];return w&&c.id==='c'+w;});};
 const dayOf=v=>{v=String(v||'').trim().toLowerCase();const now=Date.now();if(!v||v==='today')return dk(now);if(v==='tomorrow')return dk(now+864e5);return /^\d{4}-\d{2}-\d{2}$/.test(v)?v:'';};
@@ -303,14 +522,18 @@ P17.dt=(i,k,f,v)=>{const x=log[i];if(!x||!x.d.rows[k])return;const r=x.d.rows[k]
 const MATW=[['Now','Now'],['Tomorrow morning','Tomorrow'],['This week','This week']],MATG=['deliver','garage','pickup'],TDUE=['','Today','Tomorrow morning','This week','ASAP'];
 let pend=[];   // what the person did with the cards — told to the AI with the next question
 function sendMat(d){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
-  return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u})),when:d.when,get:d.get,note:d.note});}
+  return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure})),when:d.when,get:d.get,note:d.note});}
 function draftMat({job_id,address,items,when,get,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
   items=(Array.isArray(items)?items:[]).filter(x=>x&&(x.name||x.stock_id));if(!items.length)return {error:'no items'};
   const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};if(!s&&!address)return {error:'which job?'};
-  const its=items.map(x=>{let st=x.stock_id?mcGet(x.stock_id):null;if(!st)try{st=mcExact(x.name);}catch(e){}return {t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};});
+  const W=wordsOf(m.id);
+  const its=items.map(x=>{const un=!!x.unsure;let st=!un&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!un)try{st=mcExact(x.name);}catch(e){}
+    const o={t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};if(un)o.unsure=true;
+    const sd=MS.phrase(x.said);if(sd){o.said=sd;const w=W[sd];if(w&&(st?w.sid===st.id:!w.sid))o.yours=true;}   // "You said …" shows only where a word this person taught was used
+    return o;});
   const d={job_id:s?s.id:'',address:s?'':String(address||''),where:s?s.name:String(address||''),items:its,when:MATW.some(w=>w[0]===when)?when:'Now',get:MATG.includes(get)?get:'deliver',note:String(note||'').trim()};
   log.push({who:'draft',kind:'mat',d,state:'open'});
-  return {shown_to_person:true,not_sent_yet:true,job:d.where,items:its.map(x=>x.q+' '+x.u+' '+x.t+(x.sid?'':' (not in catalog)')),when:d.when,get:d.get,
+  return {shown_to_person:true,not_sent_yet:true,job:d.where,items:its.map(x=>x.q+' '+x.u+' '+x.t+(x.unsure?' (left in the person\'s words — Menachem will check)':x.sid?'':' (not in catalog)')),when:d.when,get:d.get,
     next:'A card is on the screen with Send and Cancel. Tell them in one short line to check it and tap Send (or say "send it"). Do not say it was sent.'};}
 function draftTask({to,text,job_id,due,priority}){const m=M();text=String(text||'').trim();if(!text)return {ok:false,error:'no text'};
   let tg=[];try{tg=assignTargets().map(x=>x.id);}catch(e){}tg.push(m.id);
@@ -320,8 +543,18 @@ function draftTask({to,text,job_id,due,priority}){const m=M();text=String(text||
   log.push({who:'draft',kind:'task',d,state:'open'});
   return {shown_to_person:true,not_sent_yet:true,to:d.who,text,job:job_id?sname(job_id):'',due:d.due,next:'A card is on the screen with Send and Cancel. Tell them in one short line to check it and tap Send (or say "send it"). Do not say it was sent.'};}
 const openDraft=()=>{for(let i=log.length-1;i>=0;i--)if(log[i].who==='draft'&&log[i].state==='open')return i;return -1;};
-P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k])x.d.items[k].q=String(v).trim()||'1';};
-P17.drm=(i,k)=>{const x=log[i];if(!x)return;x.d.items.splice(k,1);if(!x.d.items.length)return P17.dno(i);render();};
+P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k]){const it=x.d.items[k];if(it.q0==null)it.q0=it.q;it.q=String(v).trim()||'1';}};
+P17.drm=(i,k)=>{const x=log[i];if(!x)return;const it=x.d.items.splice(k,1)[0];if(it)(x.d.gone=x.d.gone||[]).push(it.t);if(!x.d.items.length)return P17.dno(i);render();};
+// 12/24: tap an item on the card to change it to another item of the list — the assistant is told, and the person's word is learned
+P17.dch=(i,k)=>{const x=log[i];if(!x||x.state!=='open'||!x.d.items[k])return;x.d.items.forEach((it,n)=>{it.ed=n===k?!it.ed:false;});render();const e=$('p17de'+i+'_'+k);if(e)try{e.focus();}catch(_){}};
+P17.dfind=(i,k,v)=>{const r=$('p17dr'+i+'_'+k);if(!r)return;const L=String(v||'').trim().length>1?matFlat(v).slice(0,6):[];r.innerHTML=L.map(z=>'<button class="p17dpick" onclick="P17.dpick('+i+','+k+',\''+E(z.stock_id)+'\')">'+E(z.name)+'</button>').join('');};
+P17.dpick=(i,k,sid)=>{const x=log[i],st=mcGet(sid);if(!x||!st||!x.d.items[k])return;const it=x.d.items[k];if(!it.was)it.was={t:it.t,sid:it.sid};it.t=st.name;it.sid=st.id;it.u=st.unit||'pc';it.ed=false;delete it.unsure;delete it.yours;render();};
+// what the person changed on the card before sending, in words for the assistant (and their own word for a changed item is learned right here)
+function cardChanges(d){const out=[];(d.items||[]).forEach(it=>{if(it.was&&(it.was.sid!==it.sid||it.was.t!==it.t)){let learned=false;
+      if(it.said&&it.sid&&!EV){try{const r=TOOLS.remember_word({phrase:it.said,stock_id:it.sid});learned=!!(r&&r.ok);}catch(e){}}
+      out.push('changed the item "'+it.was.t+'" to "'+it.t+'" (stock_id '+it.sid+')'+(it.said?' — their words for it were "'+it.said+'"'+(learned?' and that is now remembered for them':''):' — if you know the words they used for it, call remember_word'));}
+    if(it.q0!=null&&String(it.q0)!==String(it.q))out.push('changed the amount of "'+it.t+'" from '+it.q0+' to '+it.q);});
+  (d.gone||[]).forEach(t=>out.push('removed "'+t+'"'));return out;}
 P17.df=(i,f,v)=>{const x=log[i];if(x)x.d[f]=f==='priority'?!!v:v;};
 P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.kind==='mat';
   const out=x.kind==='sched'?saveSched(x.d):m?sendMat(x.d):TOOLS._doTask(x.d);
@@ -329,7 +562,8 @@ P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.
   dsent(x,m,out);};
 function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.error)||T('Not sent'));return;}
   x.state='sent';x.who='act';x.kind=x.kind==='sched'?'set_schedule':m?'create_material_request':'create_task';x.text=out._act;x.undo=out._undo||null;buzzOk();
-  pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+']');render(true);}
+  const ch=m?cardChanges(x.d):[];
+  pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+(ch.length?' Before sending, on the card they '+ch.join('; ')+'.':'')+']');render(true);}
 P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';pend.push('[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
 const buzzOk=()=>{try{buzz(20);}catch(e){}};
 function draftHtml(x,i){const d=x.d,o=x.state==='open';
@@ -342,7 +576,12 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
   if(x.state==='cancelled')return '<div class="p17card p17off"><span class="p17ci">'+(x.kind==='mat'?IC.box:x.kind==='sched'?IC.cal:IC.task)+'</span><span class="p17ct">'+E(T('Cancelled — nothing was sent'))+'</span></div>';
   const sel=(f,opts,v)=>'<select onchange="P17.df('+i+',\''+f+'\',this.value)">'+opts.map(([k,l])=>'<option value="'+E(k)+'"'+(k===v?' selected':'')+'>'+E(T(l))+'</option>').join('')+'</select>';
   let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+(x.kind==='mat'?IC.box:IC.task)+'</span><div><b>'+E(x.kind==='mat'?T('Material request'):T('Task for')+' '+d.who)+'</b><div class="p17dsub">'+E(x.kind==='mat'?d.where:(d.job_id?sname(d.job_id):''))+'</div></div></div>';
-  if(x.kind==='mat'){h+=d.items.map((it,k)=>'<div class="p17drow"><input inputmode="decimal" value="'+E(it.q)+'" onchange="P17.dq('+i+','+k+',this.value)" aria-label="'+E(T('Quantity'))+'"><span class="p17du">'+E(mcU(it.u))+'</span><span class="p17dn">'+E(it.t)+(it.sid?'':' <i>('+E(T('not in catalog'))+')</i>')+'</span><button onclick="P17.drm('+i+','+k+')" aria-label="'+E(T('Remove'))+'">'+IC.x+'</button></div>').join('');
+  if(x.kind==='mat'){h+=d.items.map((it,k)=>{const st=it.sid?mcGet(it.sid):null;const nw=!!(st&&st.ai&&Date.now()-(+st.ai.ts||0)<14*864e5&&canDef());   // "New item": for the Material person only
+      return '<div class="p17drow"><input inputmode="decimal" value="'+E(it.q)+'" onchange="P17.dq('+i+','+k+',this.value)" aria-label="'+E(T('Quantity'))+'"><span class="p17du">'+E(mcU(it.u))+'</span><span class="p17dn"'+(o?' role="button" onclick="P17.dch('+i+','+k+')"':'')+'>'+E(it.t)
+        +(it.unsure?' <i class="p17tag p17tagw">'+E(T('not sure — Menachem will check'))+'</i>':it.sid?'':' <i>('+E(T('not in catalog'))+')</i>')+(nw?' <i class="p17tag">'+E(T('New item'))+'</i>':'')
+        +(it.yours?'<span class="p17dsub p17said">'+E(T('You said'))+': “'+E(it.said)+'”</span>':'')+'</span><button onclick="P17.drm('+i+','+k+')" aria-label="'+E(T('Remove'))+'">'+IC.x+'</button></div>'
+        +(it.ed&&o?'<div class="p17dedit"><input class="p17dnote" data-nomic="1" id="p17de'+i+'_'+k+'" placeholder="'+E(T('Search the catalog…'))+'" oninput="P17.dfind('+i+','+k+',this.value)"><div id="p17dr'+i+'_'+k+'"></div></div>':'');}).join('');
+    if(o)h+='<div class="p17dsub">'+E(T('Tap an item to change it'))+'</div>';
     h+='<div class="p17dsel">'+sel('when',MATW,d.when)+sel('get',MATG.map(g=>[g,(typeof MC_SRC!=='undefined'&&MC_SRC[g])?MC_SRC[g][1]:g]),d.get)+'</div>'
       +'<input class="p17dnote" placeholder="'+E(T('Note (optional)'))+'" value="'+E(d.note)+'" onchange="P17.df('+i+',\'note\',this.value)">';}
   else h+='<textarea class="p17dtxt" rows="2" onchange="P17.df('+i+',\'text\',this.value)">'+E(d.text)+'</textarea><div class="p17dsel">'+sel('due',TDUE.map(v=>[v,v||'No due date']),d.due)+'</div>';
@@ -362,23 +601,51 @@ const STEP={find_jobs:i=>T('Looking for')+' '+(i.query||'')+'…',open_job:()=>T
   create_task:()=>T('Preparing the task…'),set_schedule:()=>T('Preparing the schedule…'),open_tasks:()=>T('Checking open tasks…'),hours:()=>T('Adding up the hours…'),working_now:()=>T('Checking who is clocked in…'),schedule:()=>T('Checking the schedule…'),
   orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',create_material_request:()=>T('Preparing the material request…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
 let status='';
+// 12/24 practice run (P17.evalRun): what a tool answers when nothing may be saved, sent or opened
+const DRY={remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),forget_word:()=>({ok:true,dry_run:true}),set_material_default:()=>({ok:true,dry_run:true}),add_job_note:()=>({ok:true,dry_run:true}),set_job_step:()=>({ok:true,dry_run:true}),
+  open_job:()=>({ok:true,dry_run:true}),open_screen:()=>({ok:true,dry_run:true}),
+  add_catalog_item:i=>{if(isLead()||!full())return TOOLS.add_catalog_item(i);const id='evalnew_'+(EV.news.length+1);EV.news.push({stock_id:id,name:String(i.name||''),cat:i.cat||'',unit:i.unit||''});return {ok:true,dry_run:true,stock_id:id,name:String(i.name||'')};}};
+/* P17.evalRun(lines, opts) — the manager's real-AI test. For each text: a FRESH conversation as the person signed in, the text is the first message,
+   the normal loop runs (real server), nothing is sent or saved and no question is answered. It stops at the first material card, or at the AI's
+   question, or after 6 AI steps. Results: window.__eval[i] = {i,text,steps,tools:[{name,input}],card:[{stock_id,name,qty,unit,custom,unsure}],asked,error};
+   progress: window.__evalAt = {i,n,done,stopped,reason}. opts: {from: index to start at (resume), gapMs: wait between conversations (1500), keep: true = add to __eval}. */
+P17.evalRun=async(lines,opts)=>{opts=opts||{};if(busy||EV)return {error:'busy'};lines=(Array.isArray(lines)?lines:[lines]).map(x=>typeof x==='string'?x:(x&&(x.chat||x.text))||'');
+  const gap=opts.gapMs==null?1500:+opts.gapMs,from=Math.max(0,+opts.from||0);if(!Array.isArray(window.__eval)||(!opts.keep&&!from))window.__eval=[];const R=window.__eval;
+  const at=window.__evalAt={i:from,n:lines.length,done:false,stopped:false,reason:''};const keep={msgs,log,pend,t0:call.t0};
+  try{for(let i=from;i<lines.length;i++){at.i=i;msgs=[];log=[];pend=[];call.t0=0;EV={steps:0,tools:[],news:[],err:null};const text=String(lines[i]||'').trim();const rec={i,text,steps:0,tools:[],card:[],asked:'',error:''};
+      if(text){try{await send(text);}catch(e){EV.err=EV.err||e;}
+        rec.steps=EV.steps;rec.tools=EV.tools;const dr=log.filter(x=>x.who==='draft'&&x.kind==='mat').pop();
+        if(dr)rec.card=dr.d.items.map(it=>{const nw=EV.news.find(z=>z.name===it.t);return Object.assign({stock_id:it.sid||(nw?nw.stock_id:''),name:it.t,qty:it.q,unit:it.u,custom:!it.sid&&!nw,unsure:!!it.unsure},nw?{new_item:true}:{},it.said?{said:it.said}:{});});
+        const said=log.filter(x=>x.who==='ai').map(x=>x.text).join('\n');if(dr)rec.said=said;else rec.asked=said;if(dr)rec.job=dr.d.where;
+        const e=EV.err;if(e)rec.error=(e.status?e.status+' ':'')+String(e.error||e.message||(e.status?'':'no connection')).slice(0,160)||'error';
+        const limit=e&&(e.status===429||e.error==='limit'||e.busy||e.status===401||e.status===403||e.error==='off');
+        R[i]=rec;if(limit){at.stopped=true;at.reason=rec.error;at.resume=i;break;}}
+      else R[i]=rec;
+      at.i=i+1;if(i<lines.length-1)await new Promise(r=>setTimeout(r,gap));}
+  }finally{EV=null;msgs=keep.msgs;log=keep.log;pend=keep.pend;call.t0=keep.t0;at.done=true;try{render();}catch(e){}}
+  return at;};
 async function send(text,extra){text=String(text||'').trim();if(!text||busy)return;
-  const od=openDraft();if(od>=0&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
+  const od=EV?-1:openDraft();if(od>=0&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
   busy=true;try{speechSynthesis.cancel();}catch(e){}P17._spoken=log.length;
   const ctx=(pend.length?pend.join('\n')+'\n':'')+text+(extra?'\n'+extra:'');pend=[];
   msgs.push({role:'user',content:ctx});log.push({who:'me',text});status=T('Thinking…');render(true);
-  try{for(let round=0;round<8;round++){const j=await callRetry();const content=j.content||[];msgs.push({role:'assistant',content});
+  try{for(let round=0;round<(EV?6:8);round++){const j=await callRetry();const content=j.content||[];msgs.push({role:'assistant',content});if(EV)EV.steps++;
+      // 12/24: blocks this phone does not know (a search the AI ran on the server, its results …) are kept exactly as they came, in order — they go back
+      // with the conversation untouched and are never run as phone tools. 'pause_turn' = the server step is not finished: ask again.
+      if(j.stop_reason==='pause_turn'&&!content.some(c=>c.type==='tool_use')){status=T('Working…');render(true);continue;}
       const said=content.filter(c=>c.type==='text').map(c=>c.text).join('\n').trim();const uses=content.filter(c=>c.type==='tool_use');
       if(said&&(!uses.length||j.stop_reason!=='tool_use'))log.push({who:'ai',text:said});else if(said)status=said.split('\n')[0].slice(0,90);
       if(!uses.length||j.stop_reason!=='tool_use')break;
       const results=[];for(const u of uses){status=(STEP[u.name]||(()=>T('Working…')))(u.input||{});render(true);let out;
         try{const ok=TOOLS[u.name]&&u.name[0]!=='_'&&(!isLead()||LEAD_TOOLS.has(u.name));const inp=Object.assign({},u.input||{});if(isLead()&&u.name==='open_tasks')inp.person_id=M().id;
-          out=await (ok?TOOLS[u.name](inp):{error:'not allowed for this person'});}catch(e){out={error:String(e&&e.message||e).slice(0,200)};}
+          if(EV)EV.tools.push({name:u.name,input:inp});
+          out=await (!ok?(u.name==='add_catalog_item'&&TOOLS[u.name]?TOOLS[u.name](inp):{error:'not allowed for this person'}):EV&&DRY[u.name]?DRY[u.name](inp):TOOLS[u.name](inp));}catch(e){out={error:String(e&&e.message||e).slice(0,200)};}
         if(out&&out._act){log.push({who:'act',text:out._act,undo:out._undo||null,kind:u.name});}const clean=Array.isArray(out)?out:Object.assign({},out);if(!Array.isArray(clean)){delete clean._act;delete clean._undo;}
         results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(clean).slice(0,12000)});}
-      msgs.push({role:'user',content:results});status=T('Thinking…');render(true);}
-  }catch(e){log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
-  busy=false;status='';render(true);
+      msgs.push({role:'user',content:results});status=T('Thinking…');render(true);
+      if(EV&&log.some(x=>x.who==='draft'&&x.kind==='mat'))break;}   // practice run: stop at the card
+  }catch(e){if(EV)EV.err=e;log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
+  busy=false;status='';render(true);if(EV)return;
   if(talk||heard){const said=log.slice(P17._spoken).filter(x=>x.who==='ai').map(x=>x.text).join('. ');if(said)speak(said);}heard=false;P17._spoken=log.length;}
 // small, safe Markdown: **bold**, - bullets, 1. lists, line breaks
 function md(t){const L=E(t).split('\n');let h='',ul=false,ol=false;const close=()=>{if(ul){h+='</ul>';ul=false;}if(ol){h+='</ol>';ol=false;}};
@@ -461,7 +728,7 @@ P17.say=i=>{const x=log[i];if(x)speak(x.text);};
 function paintSpk(){const b=$('p17spk');if(b){b.innerHTML=talk?IC.spk:IC.mute;b.classList.toggle('on',talk);b.setAttribute('aria-pressed',talk?'true':'false');}}
 P17.talk=()=>{talk=!talk;try{localStorage.setItem('p17talk',talk?'1':'0');}catch(e){}if(!talk)try{speechSynthesis.cancel();}catch(e){}paintSpk();toast(talk?T('Answers will be read out loud'):T('Answers will not be read out loud'));};
 P17._spoken=0;
-P17.tools=TOOLS;P17._score=score;
+P17.tools=TOOLS;P17._score=score;P17._ms=MS;P17._find=matFind;P17._dup=matDup;P17._words=wordsOf;P17._msgs=()=>msgs;
 
 function build(){if($('p17'))return;const o=document.createElement('div');o.id='p17';o.className='hid';
   o.innerHTML='<div class="p17top"><button class="p17ib" onclick="P17.close()" aria-label="close">'+IC.x+'</button><div class="p17ttl" id="p17ttl"></div>'
@@ -481,7 +748,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17u{display:flex;justify-content:flex-end}.p17u>div{background:var(--a-user);padding:10px 15px;border-radius:20px;max-width:85%;font-size:16px;line-height:1.45;white-space:normal;word-wrap:break-word}'
 +'.p17a{font-size:16.5px;line-height:1.62}.p17a p{margin:0 0 10px}.p17a ul,.p17a ol{margin:0 0 10px;padding-left:22px}.p17a li{margin:3px 0}.p17a b{font-weight:650}'
 +'.p17tools{display:flex;gap:2px;margin-top:-2px;opacity:.75}.p17tools button{border:0;background:transparent;color:var(--a-mute);width:34px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center}.p17tools button:active{background:var(--a-user)}'
-+'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow>div{overflow-wrap:anywhere}.p17swhen b{font-weight:600}.p17dgo:disabled{opacity:.6}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}'
++'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow>div{overflow-wrap:anywhere}.p17swhen b{font-weight:600}.p17dgo:disabled{opacity:.6}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}.p17tag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:600;line-height:1.5;padding:0 7px;border-radius:7px;background:var(--a-user);color:var(--a-mute);white-space:nowrap}.p17tagw{background:#fdecc8;color:#7a4b00}html[data-theme=dark] .p17tagw{background:#4a3a14;color:#f3d38a}.p17said{display:block;margin-top:2px}.p17dedit{display:flex;flex-direction:column;gap:4px}'
 +'.p17card{display:flex;align-items:center;gap:10px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:10px 12px;font-size:14.5px}.p17ci{width:32px;height:32px;border-radius:9px;background:var(--a-user);display:inline-flex;align-items:center;justify-content:center;color:var(--a-acc);flex:none}.p17ct{flex:1;min-width:0}.p17bad{color:var(--red,#b42318)}'
 +'.p17lnk{border:0;background:transparent;color:var(--a-acc);font-weight:600;font-size:14px;padding:6px}'
 +'.p17st{display:flex;align-items:center;gap:10px;color:var(--a-mute);font-size:14.5px}.p17spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--a-line);border-top-color:var(--a-acc);animation:p17r .8s linear infinite}@keyframes p17r{to{transform:rotate(360deg)}}'
@@ -501,6 +768,7 @@ function btn(){const sb=$('searchBtn');if(!sb)return;let b=$('askBtn');const on=
   if(!b){b=document.createElement('button');b.id='askBtn';b.className='role-sel';b.style.cssText='padding:7px 10px';b.textContent='✨';b.setAttribute('aria-label','Ask');b.onclick=()=>P17.open();sb.parentNode.insertBefore(b,sb);}
   b.hidden=!on;}
 setInterval(btn,3000);setTimeout(btn,800);
+try{Object.assign(ES,{"You said":"Usted dijo","not sure — Menachem will check":"no estoy seguro — Menachem lo revisa","Not sure — check":"No seguro — revisar","Remembered":"Aprendido","Forgot":"Olvidado","Tap an item to change it":"Toque un artículo para cambiarlo"});if(!ES["New item"])ES["New item"]="Artículo nuevo";}catch(e){}
 try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
   "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
   "Not saved — the schedule did not take this change. Look at the Schedule and ask again.":"No se guardó — el horario no aceptó este cambio. Mire el Horario y pida otra vez."});}catch(e){}

@@ -6568,7 +6568,9 @@ liDraw=function(){if(!liCur||liCur.coll!=='mats')return _mcLiDraw();const {id}=l
     const edit=mcEditK===i.k&&ed;
     return '<div class="mcl'+(i.done?' d':'')+(i.rck?' rk':'')+'" data-k="'+esc(i.k)+'">'
      +'<input type="checkbox" class="mcchk" '+(i.done?'checked ':'')+(prep?'':'disabled ')+'onchange="mcTick('+A+','+K+',this.checked)" aria-label="'+t('Prepared')+'">'
-     +'<div class="mcn"><div class="mclt">'+esc(i.t||'')+(i.cu?' <span class="mccu">'+t('custom')+'</span>':'')+'</div>'
+     +'<div class="mcn"><div class="mclt">'+esc(i.t||'')+(i.cu?' <span class="mccu">'+t('custom')+'</span>':'')
+       +(canHandleMat(m)&&i.ai==='unsure'?' <span class="mccu" style="background:#fdecc8;color:#7a4b00;white-space:nowrap">'+t('Not sure — check')+'</span>':'')   /* 12/24: the assistant could not match this line — it is in the person's own words */
+       +(canHandleMat(m)&&s&&s.ai&&Date.now()-(+s.ai.ts||0)<14*864e5?' <span class="mccu" style="white-space:nowrap">'+t('New item')+'</span>':'')+'</div>'   /* 12/24: an item the assistant added to the list in the last 14 days */
      +(i.desc?'<div class="mcd">'+esc(i.desc)+'</div>':'')+(i.img?'<img src="'+safeSrc(i.img)+'" style="max-height:60px;border-radius:6px;margin:2px 0">':'')
      +'<div class="mcd">'+(ed?'<input class="liq mcqin" inputmode="decimal" aria-label="'+t('Qty')+'" value="'+esc(i.q==null?'':String(i.q))+'" onchange="liQty('+A+','+K+',this.value);liDraw()"> ':'<b class="mcrq">'+(q!==null?esc(mcFmt(q)):esc(i.q||'—'))+'</b> ')+'<b>'+esc(u)+'</b>'+(q!==null&&q>0&&(pq>0||prep)?' · <span class="mcpr">'+(part?esc(mcFmt(pq))+' '+t('of')+' '+esc(mcFmt(q))+' '+t('ready'):i.done?esc(mcFmt(q))+' '+t('of')+' '+esc(mcFmt(q))+' '+t('ready'):'0 '+t('of')+' '+esc(mcFmt(q))+' '+t('ready'))+'</span>':'')+' · '+state+'</div>'
      +(i.rck?'<div class="mcrck">⚠ '+t('Changed after it was prepared — please recheck')+'</div>':'')
