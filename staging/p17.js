@@ -580,7 +580,7 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
       return '<div class="p17drow"><input inputmode="decimal" value="'+E(it.q)+'" onchange="P17.dq('+i+','+k+',this.value)" aria-label="'+E(T('Quantity'))+'"><span class="p17du">'+E(mcU(it.u))+'</span><span class="p17dn"'+(o?' role="button" onclick="P17.dch('+i+','+k+')"':'')+'>'+E(it.t)
         +(it.unsure?' <i class="p17tag p17tagw">'+E(T('not sure — Menachem will check'))+'</i>':it.sid?'':' <i>('+E(T('not in catalog'))+')</i>')+(nw?' <i class="p17tag">'+E(T('New item'))+'</i>':'')
         +(it.yours?'<span class="p17dsub p17said">'+E(T('You said'))+': “'+E(it.said)+'”</span>':'')+'</span><button onclick="P17.drm('+i+','+k+')" aria-label="'+E(T('Remove'))+'">'+IC.x+'</button></div>'
-        +(it.ed&&o?'<div class="p17dedit"><input class="p17dnote" id="p17de'+i+'_'+k+'" placeholder="'+E(T('Search the catalog…'))+'" oninput="P17.dfind('+i+','+k+',this.value)"><div id="p17dr'+i+'_'+k+'"></div></div>':'');}).join('');
+        +(it.ed&&o?'<div class="p17dedit"><input class="p17dnote" data-nomic="1" id="p17de'+i+'_'+k+'" placeholder="'+E(T('Search the catalog…'))+'" oninput="P17.dfind('+i+','+k+',this.value)"><div id="p17dr'+i+'_'+k+'"></div></div>':'');}).join('');
     if(o)h+='<div class="p17dsub">'+E(T('Tap an item to change it'))+'</div>';
     h+='<div class="p17dsel">'+sel('when',MATW,d.when)+sel('get',MATG.map(g=>[g,(typeof MC_SRC!=='undefined'&&MC_SRC[g])?MC_SRC[g][1]:g]),d.get)+'</div>'
       +'<input class="p17dnote" placeholder="'+E(T('Note (optional)'))+'" value="'+E(d.note)+'" onchange="P17.df('+i+',\'note\',this.value)">';}
