@@ -15,6 +15,8 @@ const canDef=()=>{const m=M();try{return !!m&&(m.role==='owner'||canHandleMat(m)
 const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word']);
 const LG=()=>{try{return lang();}catch(e){return 'en';}};
 let msgs=[],busy=false,log=[];   // msgs: what Claude sees; log: what the screen shows
+let CTR=null;   // 12/25: the counter (Material screen) is open — {site, keep: the person's own assistant conversation, parked until they leave}
+let aiOff=false;   // the server answered "off" (no AI key) — cleared by the next answer that is not
 let EV=null;   // 12/24: set while P17.evalRun tests the assistant — nothing is saved, sent or opened then
 
 /*MS-BEGIN — material search: pure functions (no app data, no screen). Tested by wt-items-work/ms_test.js */
@@ -207,7 +209,7 @@ const dk=ms=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'
 const dayStart=k=>{const [y,m,d]=String(k).split('-').map(Number);const g=new Date(Date.UTC(y,m-1,d,12));const off=new Date(g.toLocaleString('en-US',{timeZone:'America/New_York'})).getTime()-new Date(g.toLocaleString('en-US',{timeZone:'UTC'})).getTime();return Date.UTC(y,m-1,d)-off;};
 const hm=ms=>new Date(ms).toLocaleTimeString(LG()==='es'?'es-US':'en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'});
 const tosOf=j=>Array.isArray(j.to)?j.to:j.to?[j.to]:[];
-const closeAsk=()=>{const o=$('p17');if(o)o.classList.add('hid');};
+const closeAsk=()=>{const o=$('p17');if(o)o.classList.add('hid');leaveCounter();};
 
 const TOOLS={
   find_jobs({query}){const olds=s=>{try{return siteOldNames(s);}catch(e){return [];}};   // 12/9: a job is also found by a name it had before
@@ -590,10 +592,10 @@ const mcU=u=>{try{return mcUnitL(u);}catch(e){return u;}};
 P17._log=()=>log;
 
 // ── the conversation (11/15 v2: looks and works like the Claude app — clean page, live status, real listening) ──
-async function call(){const s=window.EX_sb?(await EX_sb.auth.getSession()).data.session:null;const C=window.EX_CFG||{};
+async function call(){const my=msgs,s=window.EX_sb?(await EX_sb.auth.getSession()).data.session:null;if(msgs!==my)throw {left:true};const C=window.EX_CFG||{};
   const r=await fetch(C.url.replace(/\/$/,'')+'/functions/v1/ask',{method:'POST',headers:{'Content-Type':'application/json',apikey:C.anonKey,...(s?{Authorization:'Bearer '+s.access_token}:{})},body:JSON.stringify({messages:msgs,lang:LG(),started:(msgs.length<=1||!call.t0)?(call.t0=Date.now()):call.t0})});  // 11/15: the conversation's start time keeps the AI's instructions identical for the whole talk (its saved thinking is tied to them)
-  const j=await r.json().catch(()=>({}));if(!r.ok)throw {status:r.status,error:j.error||'',busy:!!j.busy,wait:+j.wait||0};return j;}
-async function callRetry(){for(let k=0;;k++){try{return await call();}catch(e){if(e&&e.busy&&k<3){status=T('The AI is busy — trying again…');render(true);await new Promise(r=>setTimeout(r,Math.min(20,Math.max(4,e.wait||6*(k+1)))*1000));continue;}throw e;}}}
+  const j=await r.json().catch(()=>({}));aiOff=j.error==='off';if(!r.ok)throw {status:r.status,error:j.error||'',busy:!!j.busy,wait:+j.wait||0};return j;}
+async function callRetry(){const my=msgs;for(let k=0;;k++){try{return await call();}catch(e){if(e&&e.busy&&k<3&&msgs===my){status=T('The AI is busy — trying again…');render(true);await new Promise(r=>setTimeout(r,Math.min(20,Math.max(4,e.wait||6*(k+1)))*1000));if(msgs===my)continue;}throw e;}}}
 function errText(e){const k=e&&e.error;if(e&&e.status===429||k==='limit')return T("Today's limit for Ask is used up — try again tomorrow.");if(k==='off')return T('Ask is not switched on yet — the AI key is missing.');
   if(e&&(e.status===401||e.status===403))return T('Ask is for the owner, managers and office.');if(e&&e.busy)return T('The AI is very busy right now — wait a minute and ask again.');if(e&&e.status)return T('Something went wrong on the AI side — ask again.')+' ('+e.status+(e.error?': '+String(e.error).slice(0,80):'')+')';return T('Could not reach Ask — check the signal and try again.');}
 // what it's doing right now, in plain words
@@ -611,7 +613,7 @@ const DRY={remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),
    progress: window.__evalAt = {i,n,done,stopped,reason}. opts: {from: index to start at (resume), gapMs: wait between conversations (1500), keep: true = add to __eval}. */
 P17.evalRun=async(lines,opts)=>{opts=opts||{};if(busy||EV)return {error:'busy'};lines=(Array.isArray(lines)?lines:[lines]).map(x=>typeof x==='string'?x:(x&&(x.chat||x.text))||'');
   const gap=opts.gapMs==null?1500:+opts.gapMs,from=Math.max(0,+opts.from||0);if(!Array.isArray(window.__eval)||(!opts.keep&&!from))window.__eval=[];const R=window.__eval;
-  const at=window.__evalAt={i:from,n:lines.length,done:false,stopped:false,reason:''};const keep={msgs,log,pend,t0:call.t0};
+  const at=window.__evalAt={i:from,n:lines.length,done:false,stopped:false,reason:''};const keep=convNow();
   try{for(let i=from;i<lines.length;i++){at.i=i;msgs=[];log=[];pend=[];call.t0=0;EV={steps:0,tools:[],news:[],err:null};const text=String(lines[i]||'').trim();const rec={i,text,steps:0,tools:[],card:[],asked:'',error:''};
       if(text){try{await send(text);}catch(e){EV.err=EV.err||e;}
         rec.steps=EV.steps;rec.tools=EV.tools;const dr=log.filter(x=>x.who==='draft'&&x.kind==='mat').pop();
@@ -622,14 +624,17 @@ P17.evalRun=async(lines,opts)=>{opts=opts||{};if(busy||EV)return {error:'busy'};
         R[i]=rec;if(limit){at.stopped=true;at.reason=rec.error;at.resume=i;break;}}
       else R[i]=rec;
       at.i=i+1;if(i<lines.length-1)await new Promise(r=>setTimeout(r,gap));}
-  }finally{EV=null;msgs=keep.msgs;log=keep.log;pend=keep.pend;call.t0=keep.t0;at.done=true;try{render();}catch(e){}}
+  }finally{EV=null;convPut(keep);at.done=true;try{render();}catch(e){}}
   return at;};
+// 12/25: one conversation = these four; the counter and the practice run park the person's own one and put it back untouched
+const convNow=()=>({msgs,log,pend,t0:call.t0}),convPut=c=>{msgs=c.msgs;log=c.log;pend=c.pend;call.t0=c.t0;};
 async function send(text,extra){text=String(text||'').trim();if(!text||busy)return;
   const od=EV?-1:openDraft();if(od>=0&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
   busy=true;try{speechSynthesis.cancel();}catch(e){}P17._spoken=log.length;
-  const ctx=(pend.length?pend.join('\n')+'\n':'')+text+(extra?'\n'+extra:'');pend=[];
+  const my=msgs,left=()=>msgs!==my;   // left the counter while the AI was answering: that answer goes nowhere
+  const ctx=(!my.length&&CTR&&CTR.site?'[Ordering from the Material screen of one job: '+sname(CTR.site)+', job_id '+CTR.site+'. That is the job, do not ask which job.]\n':'')+(pend.length?pend.join('\n')+'\n':'')+text+(extra?'\n'+extra:'');pend=[];
   msgs.push({role:'user',content:ctx});log.push({who:'me',text});status=T('Thinking…');render(true);
-  try{for(let round=0;round<(EV?6:8);round++){const j=await callRetry();const content=j.content||[];msgs.push({role:'assistant',content});if(EV)EV.steps++;
+  try{for(let round=0;round<(EV?6:8);round++){const j=await callRetry();if(left())return;const content=j.content||[];msgs.push({role:'assistant',content});if(EV)EV.steps++;
       // 12/24: blocks this phone does not know (a search the AI ran on the server, its results …) are kept exactly as they came, in order — they go back
       // with the conversation untouched and are never run as phone tools. 'pause_turn' = the server step is not finished: ask again.
       if(j.stop_reason==='pause_turn'&&!content.some(c=>c.type==='tool_use')){status=T('Working…');render(true);continue;}
@@ -640,11 +645,12 @@ async function send(text,extra){text=String(text||'').trim();if(!text||busy)retu
         try{const ok=TOOLS[u.name]&&u.name[0]!=='_'&&(!isLead()||LEAD_TOOLS.has(u.name));const inp=Object.assign({},u.input||{});if(isLead()&&u.name==='open_tasks')inp.person_id=M().id;
           if(EV)EV.tools.push({name:u.name,input:inp});
           out=await (!ok?(u.name==='add_catalog_item'&&TOOLS[u.name]?TOOLS[u.name](inp):{error:'not allowed for this person'}):EV&&DRY[u.name]?DRY[u.name](inp):TOOLS[u.name](inp));}catch(e){out={error:String(e&&e.message||e).slice(0,200)};}
+        if(left())return;
         if(out&&out._act){log.push({who:'act',text:out._act,undo:out._undo||null,kind:u.name});}const clean=Array.isArray(out)?out:Object.assign({},out);if(!Array.isArray(clean)){delete clean._act;delete clean._undo;}
         results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(clean).slice(0,12000)});}
       msgs.push({role:'user',content:results});status=T('Thinking…');render(true);
       if(EV&&log.some(x=>x.who==='draft'&&x.kind==='mat'))break;}   // practice run: stop at the card
-  }catch(e){if(EV)EV.err=e;log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
+  }catch(e){if(left())return;if(EV)EV.err=e;log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
   busy=false;status='';render(true);if(EV)return;
   if(talk||heard){const said=log.slice(P17._spoken).filter(x=>x.who==='ai').map(x=>x.text).join('. ');if(said)speak(said);}heard=false;P17._spoken=log.length;}
 // small, safe Markdown: **bold**, - bullets, 1. lists, line breaks
@@ -676,13 +682,13 @@ function item(x,i){
   if(x.who==='act'){const ic=x.kind==='create_task'?IC.task:x.kind==='create_material_request'?IC.box:x.kind==='set_schedule'?IC.cal:IC.job;return '<div class="p17card"><span class="p17ci">'+ic+'</span><span class="p17ct">'+E(String(x.text).replace(/^[^\w¿¡]+/,''))+'</span>'+(x.undo?'<button class="p17lnk" onclick="P17.undo(\''+E(x.undo)+'\')">'+E(T('Undo'))+'</button>':'')+'</div>';}
   if(x.who==='draft')return draftHtml(x,i);
   if(x.who==='err')return '<div class="p17card p17bad"><span class="p17ct">'+E(x.text)+'</span></div>';
-  return '<div class="p17a">'+md(x.text)+'<div class="p17tools"><button onclick="P17.say('+i+')" aria-label="read it">'+IC.spk+'</button><button onclick="P17.copy('+i+')" aria-label="copy">'+IC.copy+'</button></div></div>';}
+  return '<div class="p17a">'+(CTR?'<div class="p17who">'+E(T('Counter'))+'</div>':'')+md(x.text)+'<div class="p17tools"><button onclick="P17.say('+i+')" aria-label="read it">'+IC.spk+'</button><button onclick="P17.copy('+i+')" aria-label="copy">'+IC.copy+'</button></div></div>';}
 function render(scroll){const b=$('p17list');if(!b)return;
   if(!log.length){const sug=isLead()?[[IC.box,T('Order material'),T('I need  for ')],[IC.box,T('Where is my material?'),T('Did my material come for ')],[IC.job,T('Pull up a job'),T('Pull up ')],[IC.task,T('Add a note to a job'),T('Add a note to : ')]]
     :[[IC.job,T('Pull up a job'),T('Pull up ')],[IC.box,T('Order material'),T('I need  for ')],[IC.task,T('Make a task'),T('Make a task for ')],[IC.clock,T('How was today?'),T('Give me a summary of today')]].concat(canCost()?[[IC.cost,T('What did a job cost?'),T('What did  cost?')]]:[[IC.clock,T('Who is working now?'),T('Who is working now?')]]);
     b.innerHTML='<div class="p17home"><div class="p17mark">'+IC.spark+'</div><div class="p17hi">'+E(greet())+'</div><div class="p17sub">'+E(isLead()?T('Order material, check your jobs, add notes — just talk.'):T('Ask about jobs, hours, tasks and costs — or tell me what to do.'))+'</div>'
       +'<div class="p17sug">'+sug.map(s=>'<button onclick="P17.start(\''+E(s[2]).replace(/'/g,'&#39;')+'\')"><span>'+s[0]+'</span>'+E(s[1])+'</button>').join('')+'</div>'+(canDef()?'<button class="p17lnk p17deflnk" onclick="P17.defs()">⭐ '+E(T('Company defaults for material'))+'</button>':'')+'</div>';}
-  else b.innerHTML='<div class="p17col">'+log.map(item).join('')+(busy?'<div class="p17st"><span class="p17spin"></span>'+E(status||T('Thinking…'))+'</div>':'')+'</div>';
+  else b.innerHTML='<div class="p17col">'+log.map(item).join('')+(busy?'<div class="p17st"><span class="p17spin"></span>'+E(status||T('Thinking…'))+'</div>':CTR&&ctrSent()?'<button class="p17back" onclick="P17.close()">'+E(T('Back to Material'))+'</button>':'')+'</div>';
   const sb=$('p17send');if(sb)sb.disabled=busy;if(scroll)b.scrollTop=b.scrollHeight;}
 P17.start=t=>{const i=$('p17in');i.value=t;i.focus();try{i.setSelectionRange(t.indexOf('  ')>=0?t.indexOf('  ')+1:t.length,t.indexOf('  ')>=0?t.indexOf('  ')+1:t.length);}catch(e){}grow();};
 P17.copy=i=>{const x=log[i];if(!x)return;try{navigator.clipboard.writeText(x.text);toast('✓ '+T('Copied'),'green');}catch(e){}};
@@ -700,9 +706,27 @@ P17.undo=id=>{id=String(id||'');const L=log.find(x=>x.undo===id);const done=t=>{
 const grow=()=>{const i=$('p17in');if(!i)return;i.style.height='auto';i.style.height=Math.min(160,i.scrollHeight)+'px';const s=$('p17send');if(s)s.classList.toggle('on',!!i.value.trim()||rec.on);};
 P17.go=()=>{if(rec.on){P17.mic();return;}const i=$('p17in');const v=i.value;i.value='';grow();send(v);};
 P17._run=async t=>{await send(t);};   // used by the practice set
-P17.clear=()=>{if(busy)return;msgs=[];log=[];pend=[];render();};
-P17.open=()=>{if(!allowed())return;build();paintSpk();try{$('p17ttl').textContent=LG()==='es'?'Asistente Electrix':'Electrix Assistant';$('p17lis').lastChild.textContent=T('Listening… talk as long as you want, then tap ■');}catch(e){}try{$('p17in').placeholder=T('Ask anything, or tell me what to do…');}catch(e){}$('p17').classList.remove('hid');render(true);setTimeout(()=>{try{$('p17in').focus();}catch(e){}},150);};
-P17.close=()=>{try{speechSynthesis.cancel();}catch(e){}if(rec.on)stopRec(false);closeAsk();};
+P17.clear=()=>{if(busy)return;msgs=[];log=CTR?[hello()]:[];pend=[];render();};
+// ── 12/25: the counter — a second door to this same assistant, on the Material screen (Baruch, ideas 21 + 22). Owner, managers and office who may ask for
+//    material; not the crews. It is a conversation of its own: the person's normal chat is parked in CTR.keep and comes back when they leave. ──
+P17.canCounter=()=>{const m=M();try{return allowed()&&!!window.EX_REAL&&!!(window.EX_CFG||{}).ai&&!aiOff&&canRequestMat(m);}catch(e){return false;}};
+// the two buttons at the top of the Material screen ('' = not for this person). pick = what the old "new request" button runs; n = items already waiting on their list
+P17.door=(pick,n)=>!P17.canCounter()?'':'<div class="ctrd"><button class="ctrgo" onclick="P17.counter()"><span class="ctrmic">'+IC.mic+'</span><span class="ctrtx"><b>'+E(T('Tell the counter what you need'))+'</b><small>'+E(T('Talk or type, like at the supply house'))+'</small></span></button>'
+  +'<button class="ctrpick" onclick="'+pick+'"><span class="ctrtx">'+E(T('Pick the items myself'))+'</span>'+(n?'<span class="ctrn">'+n+'</span>':'')+'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div>';
+P17.doorCss='.ctrd{position:relative;display:flex;flex-direction:column;gap:10px;margin:14px 0}.ctrd+.p11acts:empty{display:none}.ctrd button{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin:0;font-family:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}'
+  +'.ctrd .ctrgo{background:var(--p11btn);color:var(--p11btnInk);border:0;border-radius:18px;padding:16px}.ctrd .ctrmic{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--p11btnInk);color:var(--p11btn)}'
+  +'.ctrd .ctrtx{flex:1;min-width:0}.ctrd b{display:block;font-size:17px;font-weight:700;line-height:1.25}.ctrd small{display:block;font-size:13.5px;font-weight:400;line-height:1.3;margin-top:3px;opacity:.75}'
+  +'.ctrd .ctrpick{background:var(--p11card);color:var(--p11ink);border:1px solid var(--p11line);border-radius:16px;padding:14px 16px;font-size:15px;font-weight:600;line-height:1.3}.ctrd .ctrpick svg{flex:none;color:var(--p11mut)}'
+  +'.ctrd .ctrn{flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:var(--p11red);color:#fff;font-size:12.5px}';
+const hello=()=>({who:'ai',text:CTR.site?T('What do you need for {job}?').replace('{job}',sname(CTR.site)):T('Hi {name}. What do you need, and for which job?').replace('{name}',((M()||{}).name||'').split(' ')[0])});
+const ctrSent=()=>log.some(x=>x.kind==='create_material_request'&&x.state==='sent');
+P17.counter=site=>{if(!P17.canCounter()||CTR)return;if(busy||EV){toast(T('The assistant is still answering — try again in a moment.'));return;}
+  build();const i=$('p17in');CTR={site:site&&jobsAll().some(s=>s.id===site)?site:'',keep:convNow(),typed:i.value};i.value='';convPut({msgs:[],log:[hello()],pend:[],t0:0});P17._spoken=log.length;screen();};
+function leaveCounter(){if(!CTR)return;if(rec.on)stopRec(false);const c=CTR;CTR=null;convPut(c.keep);busy=heard=false;status='';P17._spoken=log.length;const i=$('p17in');if(i)i.value=c.typed;}
+P17.open=()=>{if(!allowed())return;leaveCounter();screen();};
+function screen(){build();paintSpk();try{$('p17ttl').textContent=CTR?T('Order material'):LG()==='es'?'Asistente Electrix':'Electrix Assistant';$('p17lis').lastChild.textContent=T('Listening… talk as long as you want, then tap ■');}catch(e){}try{$('p17in').placeholder=T(CTR?'Say or type what you need…':'Ask anything, or tell me what to do…');grow();}catch(e){}$('p17').classList.remove('hid');render(true);setTimeout(()=>{try{$('p17in').focus();}catch(e){}},150);}
+P17.close=()=>{try{speechSynthesis.cancel();}catch(e){}if(rec.on)stopRec(false);const c=!!CTR,sent=c&&ctrSent();closeAsk();if(!c)return;
+  try{if(!$('pg-mat').classList.contains('on'))goTab('mat');if(sent){P11.tab('open');P31.homeq(0);}renderMat();}catch(e){}};   // back on the Material screen, on the list that has the new request
 
 // 🎤 listening that keeps going: it does not stop when you pause — it stops when you tap ■ (or after 40 s of silence).
 // Phones end a listening session by themselves after a pause; it is restarted at once and the words are kept.
@@ -750,6 +774,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17tools{display:flex;gap:2px;margin-top:-2px;opacity:.75}.p17tools button{border:0;background:transparent;color:var(--a-mute);width:34px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center}.p17tools button:active{background:var(--a-user)}'
 +'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow>div{overflow-wrap:anywhere}.p17swhen b{font-weight:600}.p17dgo:disabled{opacity:.6}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}.p17tag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:600;line-height:1.5;padding:0 7px;border-radius:7px;background:var(--a-user);color:var(--a-mute);white-space:nowrap}.p17tagw{background:#fdecc8;color:#7a4b00}html[data-theme=dark] .p17tagw{background:#4a3a14;color:#f3d38a}.p17said{display:block;margin-top:2px}.p17dedit{display:flex;flex-direction:column;gap:4px}'
 +'.p17card{display:flex;align-items:center;gap:10px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:10px 12px;font-size:14.5px}.p17ci{width:32px;height:32px;border-radius:9px;background:var(--a-user);display:inline-flex;align-items:center;justify-content:center;color:var(--a-acc);flex:none}.p17ct{flex:1;min-width:0}.p17bad{color:var(--red,#b42318)}'
++'.p17who{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--a-mute);line-height:1.4;margin-bottom:2px}.p17back{font:inherit;font-size:15.5px;font-weight:600;width:100%;padding:13px;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);cursor:pointer}'
 +'.p17lnk{border:0;background:transparent;color:var(--a-acc);font-weight:600;font-size:14px;padding:6px}'
 +'.p17st{display:flex;align-items:center;gap:10px;color:var(--a-mute);font-size:14.5px}.p17spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--a-line);border-top-color:var(--a-acc);animation:p17r .8s linear infinite}@keyframes p17r{to{transform:rotate(360deg)}}'
 +'.p17home{max-width:560px;margin:0 auto;padding:12vh 22px 20px;text-align:center}.p17mark{color:var(--a-acc);margin-bottom:10px}.p17hi{font-size:27px;font-weight:600;letter-spacing:-.3px;margin-bottom:6px}.p17sub{color:var(--a-mute);font-size:15px;margin-bottom:24px}'
@@ -760,7 +785,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17send{width:38px;height:38px;border-radius:50%;border:0;background:var(--a-line);color:var(--a-mute);display:inline-flex;align-items:center;justify-content:center}.p17send.on{background:var(--a-acc);color:#fff}.p17send:disabled{opacity:.5}'
 +'.p17lis{display:flex;align-items:center;gap:8px;color:var(--a-acc);font-size:13.5px;font-weight:600;margin-bottom:4px}.p17dot{width:9px;height:9px;border-radius:50%;background:var(--a-acc);animation:p17p 1s ease-in-out infinite}@keyframes p17p{50%{transform:scale(1.6);opacity:.5}}'
 +'.p17lis[hidden]{display:none!important}#p17 .p17comp textarea,#p17 .p17comp textarea:focus{border:0!important;outline:0!important;box-shadow:none!important;-webkit-appearance:none;border-radius:0;margin:0}.p17sug button{text-align:left;justify-content:flex-start}'
-+'@media(min-width:700px){.p17sug{grid-template-columns:1fr 1fr 1fr 1fr}}';
++'@media(min-width:700px){.p17sug{grid-template-columns:1fr 1fr 1fr 1fr}}'+P17.doorCss;
 document.head.appendChild(css);
 
 // ✨ button in the top bar, next to 🔍 — only for those who may use it, and only in the real app
@@ -768,6 +793,8 @@ function btn(){const sb=$('searchBtn');if(!sb)return;let b=$('askBtn');const on=
   if(!b){b=document.createElement('button');b.id='askBtn';b.className='role-sel';b.style.cssText='padding:7px 10px';b.textContent='✨';b.setAttribute('aria-label','Ask');b.onclick=()=>P17.open();sb.parentNode.insertBefore(b,sb);}
   b.hidden=!on;}
 setInterval(btn,3000);setTimeout(btn,800);
+try{Object.assign(ES,{"Tell the counter what you need":"Diga en el mostrador lo que necesita","Talk or type, like at the supply house":"Hable o escriba, como en la tienda de materiales","Pick the items myself":"Escoger los artículos yo mismo","Counter":"Mostrador","Back to Material":"Volver a Material",
+  "Hi {name}. What do you need, and for which job?":"Hola {name}. ¿Qué necesita, y para qué trabajo?","What do you need for {job}?":"¿Qué necesita para {job}?","Say or type what you need…":"Diga o escriba lo que necesita…","The assistant is still answering — try again in a moment.":"El asistente todavía está contestando — intente otra vez en un momento."});}catch(e){}
 try{Object.assign(ES,{"You said":"Usted dijo","not sure — Menachem will check":"no estoy seguro — Menachem lo revisa","Not sure — check":"No seguro — revisar","Remembered":"Aprendido","Forgot":"Olvidado","Tap an item to change it":"Toque un artículo para cambiarlo"});if(!ES["New item"])ES["New item"]="Artículo nuevo";}catch(e){}
 try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
   "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
