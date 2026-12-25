@@ -393,7 +393,11 @@ window.EX_adopt=function(rows){try{adopt(rows);localSave();bump();}catch(e){log(
    every open began with an old or empty copy (nobody on the jobs) until the download finished. The copy now also goes to
    IndexedDB, which has room, and the app opens from whichever copy is newer. */
 let copyBusy=false,copyNext=null;
-function copyPut(str){copyNext={v:str,at:Date.now()};if(copyBusy)return;copyBusy=true;
+// 12/24: the "copy matches the server up to…" mark is stored INSIDE the copy. It used to be written to localStorage at once
+// while this (large, slow) copy was still on its way: an app restart in between (a new version) left the OLD copy with the
+// NEW mark, and everything changed in between was never asked for again.
+function seenNow(){try{if(lastPull)return {t:lastPull,uid:seenWho(),full:fullAt};return JSON.parse(localStorage.getItem('ex_srvseen')||'null');}catch(e){return null;}}
+function copyPut(str){copyNext={v:str,at:Date.now(),seen:seenNow()};if(copyBusy)return;copyBusy=true;
   (async()=>{try{while(copyNext){const rec=copyNext;copyNext=null;const r=await idbOp('readwrite',o=>o.put(rec,'copy:'+mainKey()));
       if(r){try{localStorage.setItem('ex_copyAt_idb',String(rec.at));}catch(e){}}}}finally{copyBusy=false;}})();}
 window.EX_copyPut=copyPut;
@@ -406,13 +410,15 @@ async function copyLoad1(){try{const lsAt=+(localStorage.getItem('ex_copyAt_ls')
     if(!rec||typeof rec.v!=='string'||!(rec.at>lsAt))return false;const d=JSON.parse(rec.v);if(!d||!Array.isArray(d.emps))return false;
     D=d;
     // the "copy matches the server up to…" mark must not be newer than this copy, or the quick start would skip changes
-    try{const sv=JSON.parse(localStorage.getItem('ex_srvseen')||'null');if(sv&&sv.t>rec.at+60000)localStorage.removeItem('ex_srvseen');}catch(e){}
+    // 12/24: a copy that carries its own mark brings it along (see copyPut); an older copy without one keeps the old check
+    try{if('seen' in rec){if(rec.seen&&rec.seen.t)localStorage.setItem('ex_srvseen',JSON.stringify(rec.seen));else localStorage.removeItem('ex_srvseen');}
+      else{const sv=JSON.parse(localStorage.getItem('ex_srvseen')||'null');if(sv&&sv.t>rec.at+60000)localStorage.removeItem('ex_srvseen');}}catch(e){try{localStorage.removeItem('ex_srvseen');}catch(_){}}
     log('opened from IndexedDB copy',Math.round(rec.v.length/1024)+' KB');return true;}catch(e){log('copy load',e);return false;}}
 function localSave(){if(window.EX_copyWait)return false;let ok=false;const str=JSON.stringify(D);try{localStorage.setItem(KEY,str);ok=true;localStorage.setItem('ex_copyAt_ls',String(Date.now()));}catch(e){}
   if(!ok){try{localStorage.removeItem(KEY);localStorage.removeItem('ex_copyAt_ls');}catch(e){}}
   copyPut(str);if(Object.keys(queue).length&&st.qStored===false)saveQ();return ok||!!window.indexedDB;}
 // quick start (11/6): remember up to when this phone's copy matches the server, so the next start downloads only what changed
-let fullAt=0;
+let fullAt=0,pullAt=0;   // pullAt: change time of the newest row of the last full download (becomes lastPull once those rows are applied)
 function seenWho(){try{return String(cachedEmail()||'').toLowerCase();}catch(e){return '';}}
 function seenSave(ok){try{if(!ok||!lastPull){localStorage.removeItem('ex_srvseen');return;}localStorage.setItem('ex_srvseen',JSON.stringify({t:lastPull,uid:seenWho(),full:fullAt}));}catch(e){}}
 
@@ -432,6 +438,28 @@ function dropOld(rows){if(!rows.some(oldHist))return rows;const have=new Set();[
 let saveT=null;function saveSoon(){clearTimeout(saveT);saveT=setTimeout(()=>{saveT=null;localSave();},800);}
 // the newest change time the SERVER reported (its clock, not this phone's) — the next catch-up starts from there
 function srvTime(rows,fallback){let mx=0;for(const r of rows){const v=r&&r.updated_at?Date.parse(r.updated_at):0;if(v>mx)mx=v;}return mx||fallback;}
+// 12/24: what changed after `since`, oldest change first. The pages used to be cut by position ("rows 1000-1999"); when a
+// row of an earlier page was saved again while the next page was on its way, every later row moved up one place and the
+// row at the cut was never downloaded — and the mark then moved past it for good. Each page now starts from the change
+// time of the last row received (a row saved again only moves LATER, so it cannot be passed), in a fully fixed order.
+// More than a page of rows with one identical change time (one server statement) are walked by collection and id.
+const SEL='coll,id,data,deleted,updated_at';
+async function pullSince(since,what){const rows=[],at={};
+  const add=list=>{list.forEach(r=>{const k=r.coll+'\u0001'+r.id,i=at[k];if(i===undefined){at[k]=rows.length;rows.push(r);}else rows[i]=r;});};
+  const Q=()=>sb.from('records').select(SEL);
+  const get=async q=>{const r=await withTO(q.range(0,999),20000,what);if(r.error)throw r.error;return r.data||[];};
+  let cur=since,after=true,n=0;
+  while(true){if(++n>500)throw new Error(what+': too many pages');
+    const page=await get((after?Q().gt('updated_at',cur):Q().gte('updated_at',cur)).order('updated_at').order('coll').order('id'));add(page);
+    if(page.length<1000)break;const last=page[page.length-1];
+    if(last.updated_at!==cur){cur=last.updated_at;after=false;continue;}
+    // a whole page with one change time: the rest of that moment, by collection and id, then on to later changes
+    let C=last.coll,I=last.id;
+    while(true){if(++n>500)throw new Error(what+': too many pages');let p;
+      do{p=await get(Q().eq('updated_at',cur).eq('coll',C).gt('id',I).order('id'));add(p);if(p.length)I=p[p.length-1].id;}while(p.length>=1000&&++n<=500);
+      p=await get(Q().eq('updated_at',cur).gt('coll',C).order('coll').order('id'));add(p);if(p.length<1000)break;C=p[p.length-1].coll;I=p[p.length-1].id;}
+    after=true;}
+  return rows;}
 async function pullAll(){const rows=[];const PAGE=1000;
   const t0=Date.now();const since=new Date(t0-HIST_DAYS*864e5).toISOString();
   // pages are read in a fixed order (coll, id); without an order a row changed mid-download could be missed or doubled
@@ -443,7 +471,7 @@ async function pullAll(){const rows=[];const PAGE=1000;
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').gt('updated_at',since).gte('data->>in',String(lim-2*864e5))),
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','travel').gt('updated_at',since).gte('data->>date',limD)),
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').in('coll',HIST_COLLS.filter(k=>k!=='punches'&&k!=='travel')).gt('updated_at',since))]);
-  lastPull=srvTime(rows,t0);fullAt=Date.now();st.okAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
+  pullAt=srvTime(rows,t0);fullAt=Date.now();st.okAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
 // signed in but the server no longer lets this person in (turned off by the office): wipe this phone's copy and go to sign-in
 async function turnedOff(){let member=true;try{const r=await withTO(sb.rpc('is_member'),6000,'access check');if(r&&!r.error&&r.data===false){const t=await withTO(sb.rpc('no_team_yet'),6000,'team check');member=!!(t&&t.data===true);}}catch(e){return false;}
   if(member)return false;
@@ -463,12 +491,12 @@ async function catchUp1(){if(!REAL||!ready||catching||!st.online)return;catching
   try{if(await turnedOff())return;
     // open the new live feed before fetching: any change from now on arrives live, anything earlier is in the fetch
     const old=chan;let nu=null;if(sb.removeChannel){try{nu=subscribe();const w0=Date.now();while(!nu._ok&&Date.now()-w0<4000)await new Promise(r=>setTimeout(r,100));}catch(e){}}
-    const since=new Date((lastPull||Date.now())-3*60000).toISOString();const t0=Date.now();const rows=[];let from=0;
-    while(true){const r=await withTO(sb.from('records').select('coll,id,data,deleted,updated_at').gt('updated_at',since).order('updated_at').range(from,from+999),20000,'catch-up');if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<1000)break;from+=1000;}
-    lastPull=rows.length?srvTime(rows,t0):(lastPull||t0);try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}rows.forEach(r=>{if(r.coll==='stock'&&!r.deleted&&r.data&&queue[r.coll+'\u0001'+r.id]&&window.EX_stockFromServer)window.EX_stockFromServer(r.id,r.data.qty,null,r.data.qv);});
+    const since=new Date((lastPull||Date.now())-3*60000).toISOString();const t0=Date.now();const rows=await pullSince(since,'catch-up');
+    // 12/24: the mark moves only AFTER the rows are in (it used to move first: one record failing left the rest skipped for good)
+    const mark=rows.length?srvTime(rows,t0):(lastPull||t0);try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}rows.forEach(r=>{if(r.coll==='stock'&&!r.deleted&&r.data&&queue[r.coll+'\u0001'+r.id]&&window.EX_stockFromServer)window.EX_stockFromServer(r.id,r.data.qty,null,r.data.qv);});
     // a record that arrived live while this catch-up was in flight is newer than what the catch-up fetched: keep it
     const fresh=dropOld(rows).filter(r=>!queue[r.coll+'\u0001'+r.id]&&!((liveAt[r.coll+'\u0001'+r.id]||0)>=t0));
-    if(fresh.length){applyRows(fresh,{replace:false});fresh.forEach(r=>{const k=r.coll;if(r.deleted){if(snap[k])delete snap[k][r.id];}else{(snap[k]=snap[k]||{})[r.id]=snapJ(r.coll,r.data);}});seenSave(localSave());bump();}else seenSave(localSave());
+    if(fresh.length){const bad=applyRows(fresh,{replace:false,each:true});fresh.forEach(r=>{const k=r.coll;if(bad.has(k+'\u0001'+r.id))return;if(r.deleted){if(snap[k])delete snap[k][r.id];}else{(snap[k]=snap[k]||{})[r.id]=snapJ(r.coll,r.data);}});if(!bad.size)lastPull=mark;seenSave(localSave());bump();}else{lastPull=mark;seenSave(localSave());}
     if(nu){try{if(old&&old!==nu)await withTO(sb.removeChannel(old),3000,'reconnect');}catch(e){}}
     else{try{if(sb.removeAllChannels)await withTO(sb.removeAllChannels(),3000,'reconnect');}catch(e){}subscribe();}
     st.okAt=Date.now();flush();st.err='';paint();}
@@ -496,29 +524,31 @@ async function refreshAll(){if(refreshing||!REAL||!ready||!st.online)return;refr
     // Baruch 12/3 ("it bounces" after opening): the twice-a-day full check redrew the whole app even when nothing had
     // changed. Now it only applies and redraws when the server's copy really differs, and the redraw waits until the
     // person is not in the middle of something (bump).
-    if(rows.length&&fullDiffers(rows)){applyRows(rows,{replace:true});applyPendingQueue();takeSnap();seenSave(localSave());bump();}
-    else seenSave(localSave());}
+    if(rows.length&&fullDiffers(rows)){applyRows(rows,{replace:true});applyPendingQueue();takeSnap();lastPull=pullAt;seenSave(localSave());bump();}
+    else{lastPull=pullAt;seenSave(localSave());}}
   catch(e){log('refresh',e);}finally{refreshing=false;}}
 window.EX_refreshAll=refreshAll;
 function fullDiffers(rows){try{const got={};for(const r of rows){const k=r.coll;if(r.deleted){if(snap[k]&&r.id in snap[k])return true;continue;}
     (got[k]=got[k]||new Set()).add(r.id);if(!snap[k]||snap[k][r.id]!==snapJ(k,r.data))return true;}
   for(const k of Object.keys(snap)){if(k==='_'||HIST_COLLS.includes(k))continue;const g=got[k];for(const id of Object.keys(snap[k]||{}))if(!g||!g.has(id))return true;}
   return false;}catch(e){return true;}}
-function applyRows(rows,{replace}){applying=true;try{
+// each:true (catch-ups): a record that fails is left out, the others still go in; returns the keys that failed
+function applyRows(rows,{replace,each}){applying=true;const bad=new Set();try{
   if(replace){colls().forEach(k=>{if(k==='_')return;D[k]=Array.isArray(D[k])?[]:{};});}
   // Baruch 11/9: Reports 'all time' brought in ~11,000 old punches and froze the phone — looking each one up in a long list
   // was slow (every row searched the whole list). Many rows at once now use a quick lookup by id.
   const big=rows.length>50,ix={};const setRec=(c,id,d)=>{const v=D[c];if(!big||!Array.isArray(v))return setRecord(c,id,d);let m=ix[c];if(!m){m=new Map();v.forEach((x,i)=>{if(x&&x.id!=null)m.set(x.id,i);});ix[c]=m;}
     const i=m.get(id);if(i!=null&&v[i]&&v[i].id===id){const o=v[i];Object.keys(o).forEach(q=>delete o[q]);Object.assign(o,d);}else{m.set(id,v.length);v.push(d);}};
-  rows.forEach(r=>{if(r.deleted){if(r.coll==='_')delete D[r.id];else{delRecord(r.coll,r.id);delete ix[r.coll];}return;}
+  const one=r=>{if(r.deleted){if(r.coll==='_')delete D[r.id];else{delRecord(r.coll,r.id);delete ix[r.coll];}return;}
     if(r.coll==='_'){D[r.id]=r.data&&'v' in r.data?r.data.v:r.data;return;}
     if(!(r.coll in D))D[r.coll]=/^[a-z]+$/.test(r.coll)&&!['sched','mylist','punchlists','keepLabels','base'].includes(r.coll)?[]:{};
     // stock history rows are written by the server without an id inside: keep the id, or the phone's copy loses it
     let data=r.data;if(data&&typeof data==='object'&&!Array.isArray(data)&&!data.id&&Array.isArray(D[r.coll]))data=Object.assign({id:r.id},data);   // Baruch 10/27: a record the server wrote without an id inside (Trello jobs) must keep its id, or each phone saves it again as a new copyif(r.coll==='emps'){const old=liveRecord('emps',r.id);if(old&&old.pass)data.pass=old.pass;}
     if(!replace&&(r.coll==='keep'||r.coll==='mats'))data=listKeepNewer(liveRecord(r.coll,r.id),data);
     setRec(r.coll,r.id,data);if(r.coll==='stock'&&data&&window.EX_stockFromServer)window.EX_stockFromServer(r.id,data.qty,null,data.qv);
-    if(r.coll==='stockLog'&&window.EX_stockLogSeen){try{window.EX_stockLogSeen(r.id);}catch(e){}}});
-  }finally{applying=false;}}
+    if(r.coll==='stockLog'&&window.EX_stockLogSeen){try{window.EX_stockLogSeen(r.id);}catch(e){}}};
+  rows.forEach(r=>{if(!each)return one(r);try{one(r);}catch(e){bad.add((r&&r.coll)+'\u0001'+(r&&r.id));delete ix[r&&r.coll];try{console.warn('[sync] record not applied',r&&r.coll,r&&r.id,e);}catch(_){}}});
+  }finally{applying=false;}return bad;}
 function applyPendingQueue(){Object.values(queue).forEach(o=>{applying=true;try{if(o.coll==='_'){if(o.del)delete D[o.id];else D[o.id]=o.data.v;}else if(o.del)delRecord(o.coll,o.id);else setRecord(o.coll,o.id,o.data);}finally{applying=false;}});}
 
 // ---------- realtime ----------
@@ -760,14 +790,15 @@ async function quickStart(){let sv=null;try{sv=JSON.parse(localStorage.getItem('
   if(!localReady||!sv||!sv.t||!sv.uid||sv.uid!==uidNow||Date.now()-sv.t>5*864e5||!((D.emps||[]).length>1))return false;
   if(await turnedOff())return true;
   let ch=null;try{ch=subscribe();const w0=Date.now();while(!ch._ok&&Date.now()-w0<4000)await new Promise(r=>setTimeout(r,100));}catch(e){}
-  const since=new Date(sv.t-3*60000).toISOString();const t0=Date.now();const rows=[];let from=0;
-  try{while(true){const r=await withTO(sb.from('records').select('coll,id,data,deleted,updated_at').gt('updated_at',since).order('updated_at').range(from,from+999),20000,'quick start');if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<1000)break;from+=1000;}}
+  const since=new Date(sv.t-3*60000).toISOString();const t0=Date.now();let rows=[];
+  try{rows=await pullSince(since,'quick start');}
   catch(e){try{if(ch&&sb.removeChannel)await withTO(sb.removeChannel(ch),3000,'reconnect');}catch(x){}throw e;}
-  lastPull=rows.length?srvTime(rows,t0):sv.t;fullAt=+sv.full||0;try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}
+  const mark=rows.length?srvTime(rows,t0):sv.t;fullAt=+sv.full||0;try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}
   rows.forEach(r=>{if(r.coll==='stock'&&!r.deleted&&r.data&&queue[r.coll+'\u0001'+r.id]&&window.EX_stockFromServer)window.EX_stockFromServer(r.id,r.data.qty,null,r.data.qv);});
   const fresh=dropOld(rows).filter(r=>!queue[r.coll+'\u0001'+r.id]&&!((liveAt[r.coll+'\u0001'+r.id]||0)>=t0));
   const meChanged=fresh.some(r=>r.coll==='emps'&&r.id===window.EX_ME);
-  if(fresh.length){applyRows(fresh,{replace:false});fresh.forEach(r=>{const k=r.coll;if(r.deleted){if(snap[k])delete snap[k][r.id];}else{(snap[k]=snap[k]||{})[r.id]=snapJ(r.coll,r.data);}});}
+  let bad=null;if(fresh.length){bad=applyRows(fresh,{replace:false,each:true});fresh.forEach(r=>{const k=r.coll;if(bad.has(k+'\u0001'+r.id))return;if(r.deleted){if(snap[k])delete snap[k][r.id];}else{(snap[k]=snap[k]||{})[r.id]=snapJ(r.coll,r.data);}});}
+  lastPull=bad&&bad.size?sv.t:mark;   // 12/24: a record that could not be applied is asked for again next time
   try{if(typeof pruneOld==='function')pruneOld();}catch(e){log('prune',e);}
   seenSave(localSave());ready=true;flush();paint();bump();log('quick start',rows.length+' changed');
   if(meChanged||Date.now()-fullAt>12*3600000)setTimeout(()=>{refreshAll();},meChanged?500:20000);
@@ -789,6 +820,7 @@ window.EX_start=async function(){if(!REAL||ready)return;
   if(!rows.length){applyPendingQueue();takeSnap();}
   seeded.forEach(k=>{const cur=recordsOf(k);Object.keys(cur).forEach(id=>{queue[k+'\u0001'+id]={coll:k,id,data:cur[id]};});});if(seeded.length)saveQ();
   if(!rows.length&&window.EX_allowSeed){Object.keys(queue).length||(function(){const ops=[];colls().forEach(k=>{const cur=recordsOf(k);Object.keys(cur).forEach(id=>ops.push({coll:k,id,data:cur[id]}));});const sc=scalars();Object.keys(sc).forEach(id=>ops.push({coll:'_',id,data:{v:sc[id]}}));ops.forEach(o=>queue[o.coll+'\u0001'+o.id]=o);saveQ();})();}
+  lastPull=pullAt;
   try{if(typeof pruneOld==='function'&&pruneOld())localSave();}catch(e){log('prune',e);}
   seenSave(localSave());ready=true;subscribe();flush();paint();};
 window.EX_ready=()=>ready;
