@@ -501,8 +501,8 @@ async function catchUp1(){if(!REAL||!ready||catching||!st.online)return;catching
     else{try{if(sb.removeAllChannels)await withTO(sb.removeAllChannels(),3000,'reconnect');}catch(e){}subscribe();}
     st.okAt=Date.now();flush();st.err='';paint();
     // 12/24: the twice-a-day full check ran only when the app was started, so an app left open for days never got it.
-    // Now a catch-up starts it too when the last one is over 12 hours old (tried at most once an hour).
-    if(Date.now()-fullAt>12*3600000&&Date.now()-fullTry>3600000){fullTry=Date.now();setTimeout(()=>{refreshAll();},20000);}}
+    // Now a catch-up starts it too when the last one is over 12 hours old (at most once an hour, not while someone is typing).
+    if(Date.now()-fullAt>12*3600000&&Date.now()-fullTry>3600000&&!busy()){fullTry=Date.now();setTimeout(()=>{refreshAll();},20000);}}
   catch(e){log('catch-up',e);}finally{catching=false;}}
 window.EX_catchUp=catchUp;
 // Baruch 12/8 (one clock per man): right before the phone makes a punch-in or a switch it looks at the server's copy of
