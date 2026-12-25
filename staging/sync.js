@@ -418,7 +418,7 @@ function localSave(){if(window.EX_copyWait)return false;let ok=false;const str=J
   if(!ok){try{localStorage.removeItem(KEY);localStorage.removeItem('ex_copyAt_ls');}catch(e){}}
   copyPut(str);if(Object.keys(queue).length&&st.qStored===false)saveQ();return ok||!!window.indexedDB;}
 // quick start (11/6): remember up to when this phone's copy matches the server, so the next start downloads only what changed
-let fullAt=0,pullAt=0;   // pullAt: change time of the newest row of the last full download (becomes lastPull once those rows are applied)
+let fullAt=0,pullAt=0,fullTry=0;   // pullAt: change time of the newest row of the last full download (becomes lastPull once those rows are applied)
 function seenWho(){try{return String(cachedEmail()||'').toLowerCase();}catch(e){return '';}}
 function seenSave(ok){try{if(!ok||!lastPull){localStorage.removeItem('ex_srvseen');return;}localStorage.setItem('ex_srvseen',JSON.stringify({t:lastPull,uid:seenWho(),full:fullAt}));}catch(e){}}
 
@@ -499,7 +499,10 @@ async function catchUp1(){if(!REAL||!ready||catching||!st.online)return;catching
     if(fresh.length){const bad=applyRows(fresh,{replace:false,each:true});fresh.forEach(r=>{const k=r.coll;if(bad.has(k+'\u0001'+r.id))return;if(r.deleted){if(snap[k])delete snap[k][r.id];}else{(snap[k]=snap[k]||{})[r.id]=snapJ(r.coll,r.data);}});if(!bad.size)lastPull=mark;seenSave(localSave());bump();}else{lastPull=mark;seenSave(localSave());}
     if(nu){try{if(old&&old!==nu)await withTO(sb.removeChannel(old),3000,'reconnect');}catch(e){}}
     else{try{if(sb.removeAllChannels)await withTO(sb.removeAllChannels(),3000,'reconnect');}catch(e){}subscribe();}
-    st.okAt=Date.now();flush();st.err='';paint();}
+    st.okAt=Date.now();flush();st.err='';paint();
+    // 12/24: the twice-a-day full check ran only when the app was started, so an app left open for days never got it.
+    // Now a catch-up starts it too when the last one is over 12 hours old (tried at most once an hour).
+    if(Date.now()-fullAt>12*3600000&&Date.now()-fullTry>3600000){fullTry=Date.now();setTimeout(()=>{refreshAll();},20000);}}
   catch(e){log('catch-up',e);}finally{catching=false;}}
 window.EX_catchUp=catchUp;
 // Baruch 12/8 (one clock per man): right before the phone makes a punch-in or a switch it looks at the server's copy of
