@@ -365,7 +365,7 @@ P17.defAdd=(w,sid)=>{w=w||($('p17dp')||{}).value||'';w=String(w).toLowerCase().t
 P17.defRm=w=>{setDef(w,'');P17.defs();};
 P17.back=()=>render();
 // how often each catalog item was asked for (company-wide) — the usual item ranks first
-let _fq=null,_fqAt=0;function matFreq(){if(_fq&&Date.now()-_fqAt<60000)return _fq;_fq={};(D.mats||[]).slice(0,800).forEach(r=>{try{liItems(r).forEach(i=>{if(i.sid)_fq[i.sid]=(_fq[i.sid]||0)+1;});}catch(e){}});_fqAt=Date.now();return _fq;}
+let _fq=null,_fqAt=0;function matFreq(){if(_fq&&Date.now()-_fqAt<60000)return _fq;_fq={};(D.mats||[]).slice(0,800).forEach(r=>{try{liItems(r).forEach(i=>{if(i.sid){const k=(mcGet(i.sid)||{id:i.sid}).id;_fq[k]=(_fq[k]||0)+1;}});}catch(e){}});_fqAt=Date.now();return _fq;}
 // 12/24: the words each person uses — one record per person in D.aiwords: {id, w:{<phrase>:{sid,name,text,ts,n}}}
 const wordsAll=()=>{const A=D.aiwords;if(!A||typeof A!=='object')return [];return (Array.isArray(A)?A:Object.keys(A).map(k=>A[k])).filter(r=>r&&r.id&&r.w&&typeof r.w==='object');};
 const wordsOf=id=>{const r=wordsAll().find(x=>x.id===id);return r?r.w:{};};
