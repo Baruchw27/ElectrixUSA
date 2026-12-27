@@ -577,7 +577,10 @@ P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.
 function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.error)||T('Not sent'));return;}
   x.state='sent';x.who='act';x.kind=x.kind==='sched'?'set_schedule':m?'create_material_request':'create_task';x.text=out._act;x.undo=out._undo||null;buzzOk();
   const ch=m?cardChanges(x.d):[];
-  if(m&&!EV)(x.d.items||[]).forEach(it=>{if(it.said&&it.sid&&!it.yours&&!it.was){try{TOOLS.remember_word({phrase:it.said,stock_id:it.sid});}catch(e){}}});   // 12/27: their words for the items they sent are remembered by the app
+  // 12/27: their own words for the items they sent are remembered by the app itself (it used to be left to the AI, which never did it).
+  // Only a real nickname is kept: a word that is not in the item's own name ('slim' for a Wafer Light) — not 'plate' for a plate.
+  if(m&&!EV)(x.d.items||[]).forEach(it=>{if(!it.said||!it.sid||it.yours||it.was)return;try{const nm=' '+MS.phrase(it.t)+' ';
+      if(MS.phrase(it.said).split(' ').some(w=>w.length>2&&!/^\d/.test(w)&&!STOP.has(w)&&nm.indexOf(' '+w)<0))TOOLS.remember_word({phrase:it.said,stock_id:it.sid});}catch(e){}});
   pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+(ch.length?' Before sending, on the card they '+ch.join('; ')+'.':'')+']');render(true);}
 P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';pend.push('[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
 const buzzOk=()=>{try{buzz(20);}catch(e){}};
