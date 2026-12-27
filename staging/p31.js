@@ -185,9 +185,10 @@ const CSS=`#p31{--card:#fff;--ink:#212229;--mut:#6e6f7b;--soft:#f1f1f4;--soft2:#
 #p31 .n3 small.od u{text-decoration:underline;text-decoration-color:var(--bd);text-underline-offset:3px;cursor:pointer;font-weight:600}
 #p31 .n3 small.od u.lt{color:#e92c2b;text-decoration-color:#e92c2b}
 #p31 .dl i.bo,#p31 .tg.bo{background:#e92c2b;color:#fff}`;
-const TABS=[['home','Requests'],['orders','Orders'],['inv','Invoices'],['prices','Prices'],['sups','Suppliers'],['jobs','Jobs']];
+const TABS=[['home','Today'],['jobs','Jobs'],['prices','Prices'],['sups','Suppliers']];
 const PARENT={req:'home',quote:'req',ask:'req',order:'orders',send:'order',invoice:'inv',item:'prices',sup:'sups',job:'jobs'};
 const TOPOF=t=>{while(PARENT[t])t=PARENT[t];return t;};
+PARENT.orders='home';PARENT.inv='home';   /* 12/27: Orders and Invoices are pages opened from Today and from a request; the X goes back */
 const ch=(t,c)=>'<span class="ch '+(c||'')+'">'+esc(t)+'</span>';
 const row=(a,s,r,rs,on)=>'<div class="r"'+(on?' onclick="'+on+'"':'')+'><div><b>'+a+'</b>'+(s?'<div class="s">'+s+'</div>':'')+'</div>'+(r||rs?'<div class="rt">'+(r||'')+(rs?'<div class="s">'+rs+'</div>':'')+'</div>':'')+'</div>';
 const none=t=>'<div class="s" style="padding:6px 0">'+esc(t)+'</div>';
@@ -353,9 +354,22 @@ function vPrices(){const hit=hitF(),B0=book();let B=Object.values(B0).sort((a,b)
     +'<div class="key">Green is the lowest price. Gray is older than 60 days, ask again. Tap an item for its history. Slide the table sideways for every company.'+(B.length>200?' The first 200 are shown. Search to find any of the '+B.length+'.':'')+'</div>';}
   return {t:SRCH('Search an item'),b};}
 const bySup=x=>{const m={};x.e.forEach(e=>{if(!m[e.sup]||(e.paid&&!m[e.sup].paid&&e.ts>=m[e.sup].ts-864e5))m[e.sup]=m[e.sup]&&m[e.sup].ts>e.ts&&!e.paid?m[e.sup]:e;});return Object.values(m);};
-function vItem(){const x=book()[V.a];if(!x)return none('No prices for this item yet.');const by=bySup(x).sort((a,b)=>a.p-b.p);
-  return '<button class="bk" onclick="'+go('prices')+'">‹ Prices</button><div class="c"><h2>'+esc(x.name)+(UN[x.u]?' <small>price for '+UN[x.u]+'</small>':'')+'</h2><div class="tw"><table><thead><tr><th>Supplier</th><th class="n">Price now</th><th>From</th><th>How old</th></tr></thead><tbody>'+by.map((e,i)=>{const old=Date.now()-e.ts>60*864e5;return '<tr><th>'+esc(SUP(e.sup).name)+'</th><td class="n'+(i===0&&!old?' b':'')+'">'+$m(e.p)+'</td><td>'+esc(e.src)+'</td><td>'+ago(e.ts)+' '+(old?ch('Old · ask again','a'):'')+'</td></tr>';}).join('')+'</tbody></table></div></div>'
-   +'<div class="c"><h2>Every price seen <small>newest first</small></h2>'+x.e.slice(0,40).map(e=>row(day(e.ts)+' · '+esc(SUP(e.sup).name),esc(e.src)+(e.c?' · part '+esc(e.c):'')+(e.site?' · '+esc(siteName(e.site)):'')+(e.q?' · qty '+e.q:''),$m(e.p))).join('')+'</div>';}
+/* Idea 5: everything about one item — the garage count, the price at each company, the words people use for it, the last times it was ordered. Read-only. */
+function vItem(){x2();const k=V.a,x=book()[k],st=(D.stock||[]).find(s=>s&&s.id===k);if(!x&&!st)return none('Nothing about this item yet.');
+  const name=(st&&st.name)||x.name,u=(st&&st.unit)||(x&&x.u)||'',fr=e=>Date.now()-e.ts<=60*864e5,by=x?bySup(x).sort((a,b)=>(fr(b)-fr(a))||a.p-b.p):[],lo=by[0]||null,yr=new Date().getFullYear();
+  const parts=[...new Set((x?x.e:[]).map(e=>e.c).filter(Boolean))].slice(0,3),mk=st&&!(st.model&&name.indexOf(st.model)>=0)?[st.brand,st.model].filter(Boolean).join(' '):'';
+  const W=[];try{const Aw=D.aiwords;(Aw&&typeof Aw==='object'?(Array.isArray(Aw)?Aw:Object.keys(Aw).map(i=>Aw[i])):[]).forEach(r=>{if(!r||!r.w||typeof r.w!=='object')return;Object.keys(r.w).forEach(p=>{const w=r.w[p];if(w&&w.sid&&sidOf(w.sid)===k)W.push({p,by:r.id,n:+w.n||0,ts:+w.ts||0});});});}catch(e){}W.sort((a,b)=>b.n-a.n||b.ts-a.ts);
+  const ord=[];A('po').forEach(o=>(o.lines||[]).forEach(l=>{if(keyO(l)===k)ord.push([o,l]);}));ord.sort((a,b)=>(b[0].ts||0)-(a[0].ts||0));
+  const qy=ord.filter(z=>z[0].st!=='new'&&new Date(z[0].ts).getFullYear()===yr).reduce((a,z)=>a+num(z[1].q),0),UL=u&&u!=='pc'?' '+esc(u):'';
+  const t='<h1>'+esc(name)+'</h1><div class="sub">'+[mk?esc(mk):'',parts.length?'part '+esc(parts.join(', ')):'',UN[u]?'price for '+UN[u]:''].filter(Boolean).join(' · ')+'</div>'
+    +'<div class="jk">'+(st?'<div><b>'+(+st.qty||0)+UL+'</b><span>in the garage</span></div>':'')+'<div><b>'+(lo?$m(lo.p):'—')+'</b><span>'+(lo&&!fr(lo)?'lowest, old':'lowest price')+'</span></div>'
+    +'<div><b>'+(x&&x.sp>0?'$'+Math.round(x.sp).toLocaleString('en-US'):qy?qy+UL:ord.length)+'</b><span>'+(x&&x.sp>0?'bought in '+yr:qy?'ordered in '+yr:'orders here')+'</span></div></div>';
+  let b=sec('Price at each company',by.length?'latest':'')+'<div class="c">'+(by.map((e,i)=>{const old=!fr(e);return row(esc(SUP(e.sup).name),esc(e.src)+' · '+day(e.ts)+(e.c?' · part '+esc(e.c):''),'<span style="'+(i===0&&!old?'color:var(--g)':old?'color:var(--mut)':'')+'">'+$m(e.p)+'</span>',i===0&&!old&&by.length>1?'lowest':old?'<span style="color:var(--a);font-weight:600">old, ask again</span>':'');}).join('')||none('No price yet.'))+'</div>';
+  if(st)b+=sec('Your words for it',W.length?pl(W.length,'word'):'')+'<div class="c">'+(W.length?'<div class="wd2">'+W.slice(0,24).map(w=>'<span>'+esc(w.p)+'<small>'+esc(who(w.by)||'')+'</small></span>').join('')+'</div>':none('No words saved for it yet. A word is saved when someone orders it by talking.'))+'</div>';
+  b+=sec('Last times it was ordered',ord.length>10?'last 10 of '+ord.length:ord.length?pl(ord.length,'time'):'')+'<div class="c">'+(ord.slice(0,10).map(z=>{const o=z[0],l=z[1],p=(o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p;
+      return row(esc(siteName(o.site)||'No job'),day(o.ts)+' · '+esc(SUP(o.sup).name)+(o.st==='new'?' · not sent yet':''),l.q+(l.u&&l.u!=='pc'?' '+esc(l.u):''),p>0?$m(p)+' each':'no price',go(o.st==='new'?'send':'order',"'"+o.id+"'"));}).join('')||none('Not ordered through Purchasing yet.'))+'</div>';
+  if(x)b+=sec('Every price seen','newest first')+'<div class="c">'+x.e.slice(0,40).map(e=>row(day(e.ts)+' · '+esc(SUP(e.sup).name),esc(e.src)+(e.c?' · part '+esc(e.c):'')+(e.site?' · '+esc(siteName(e.site)):'')+(e.q?' · qty '+e.q:''),$m(e.p))).join('')+'</div>';
+  return {t,b};}
 /* suppliers */
 function vSups(){return '<div class="c"><h2>Suppliers <small>'+SUPS().length+'</small></h2>'+SUPS().map(s=>{const os=A('po').filter(o=>o.sup===s.id);return row(esc(s.name),'Orders by '+VIA[s.via||'phone']+(s.rep?' · '+esc(s.rep):'')+(s.cut?' · order by '+esc(s.cut):''),os.length+' orders',$m(os.reduce((a,o)=>a+oTot(o),0)),go('sup',"'"+s.id+"'"));}).join('')+'<div class="bts"><button class="bt" onclick="'+go('sup',"'new'")+'">+ Add a supplier</button></div></div>';}
 function vSup(){const s=V.a==='new'?{via:'email'}:SUP(V.a),f=(l,id,v)=>'<label class="f">'+l+'<input class="i" id="'+id+'" value="'+esc(v||'')+'"></label>';
@@ -364,18 +378,27 @@ function vSup(){const s=V.a==='new'?{via:'email'}:SUP(V.a),f=(l,id,v)=>'<label c
 function saveSup(){const g=id=>$(id).value.trim(),name=g('ps_name');if(!name){say('Type the name');return;}let s=V.a==='new'?null:A('psup').find(x=>x.id===V.a);if(!s){s={id:uid('ps'),ts:Date.now()};A('psup').push(s);}
   Object.assign(s,{name,via:$('ps_via').value,email:g('ps_email'),phone:g('ps_phone'),rep:g('ps_rep'),acct:g('ps_acct'),cut:g('ps_cut'),lead:g('ps_lead'),sameDay:g('ps_sameDay'),note:g('ps_note')});sv();say('Saved');nav('sups');}
 /* jobs */
-function vJobs(){if(SQ)return vSearch();const by={};A('po').forEach(o=>{const k=o.site||'';const g=by[k]=by[k]||{n:0,t:0,last:0,rq:{}};g.n++;g.t+=oTot(o);g.last=Math.max(g.last,o.ts);if(o.req)g.rq[o.req]=1;});
-  const ks=Object.keys(by).sort((a,b)=>by[b].last-by[a].last);
-  return {t:SRCH('Search an item or a job: did we order it already?'),b:sec('Jobs with material',ks.length?'newest first':'')+(ks.map(k=>'<div class="card" onclick="'+go('job',"'"+k+"'")+'"><div class="n"><b>'+esc(siteName(k)||'No job')+'</b><small>'+Object.keys(by[k].rq).length+' request'+(Object.keys(by[k].rq).length===1?'':'s')+', '+by[k].n+' order'+(by[k].n===1?'':'s')+', last one '+dayName(by[k].last)+'</small></div><div class="amt"><b>'+$m(by[k].t)+'</b></div></div>').join('')||'<div class="c">'+none('Fills as orders are made here.')+'</div>')
+/* Idea 4: per job — the requests still to order, what is on the way, the open orders and the money of this year */
+function jobSum(){const by={},yr=new Date().getFullYear(),rs=reqs(),g=k=>by[k]=by[k]||{k,open:[],way:[],oo:0,n:0,sp:0,all:0,last:0,lo:0,rq:{}},sg=new Map();
+  rs.forEach(m=>{if(isQ(m))return;const s=stage(m);sg.set(m.id,s);if(s>=5)return;const x=g(m.site||'');(s>=3?x.way:x.open).push(m);x.last=Math.max(x.last,m.ts||0);});
+  A('po').forEach(o=>{const x=g(o.site||''),d=o.inv?invDiff(o):null,t=d&&d.bil>0?d.bil:oTot(o);x.n++;x.all+=t;x.last=Math.max(x.last,o.ts||0);x.lo=Math.max(x.lo,o.ts||0);if(o.req)x.rq[o.req]=1;if(o.st!=='new'&&new Date(o.ts).getFullYear()===yr)x.sp+=t;
+    if(o.st!=='delivered'&&(o.req?sg.has(o.req)&&sg.get(o.req)<5:true))x.oo++;});
+  return by;}
+function vJobs(){if(SQ)return vSearch();const yr=new Date().getFullYear(),act=x=>x.open.length+x.way.length+x.oo>0,ks=Object.values(jobSum()).sort((a,b)=>(act(b)-act(a))||b.last-a.last),on=ks.filter(act),off=ks.filter(x=>!act(x));
+  const card=x=>{const bits=[x.open.length?x.open.length+' to order':'',x.way.length?x.way.length+' on the way':'',!x.open.length&&!x.way.length&&x.oo?pl(x.oo,'open order'):''].filter(Boolean);
+    return '<div class="card" onclick="'+go('job',"'"+esc(x.k)+"'")+'"><div class="n"><b>'+esc(siteName(x.k)||'No job')+'</b><small'+(bits.length?' style="color:var(--ink);font-weight:600"':'')+'>'+(bits.join(' · ')||'Nothing open'+(x.lo?' · last order '+dayName(x.lo):''))+'</small>'+(bits.length&&x.n?'<small>'+pl(x.n,'order')+', last one '+dayName(x.lo)+'</small>':'')+'</div>'+(x.sp>0?'<div class="amt"><b>'+$m(x.sp)+'</b><small>in '+yr+'</small></div>':'')+'</div>';};
+  return {t:SRCH('Search an item or a job: did we order it already?'),b:(on.length?sec('Open now',on.length)+'<div class="grid">'+on.map(card).join('')+'</div>':'')+(off.length?sec(on.length?'Other jobs':'Jobs with material','newest first')+'<div class="grid">'+off.map(card).join('')+'</div>':'')+(ks.length?'':'<div class="c" style="margin-top:14px">'+none('Fills as material is asked for and ordered here.')+'</div>')
     +wn('k','i','This shows what was ordered through Purchasing. Older buying stays in QuickBooks and the Reports page.')};}
-const jobLine=(o,l,withJob)=>'<tr style="cursor:pointer" onclick="'+go('order',"'"+o.id+"'")+'"><td class="mut" style="white-space:nowrap">'+day(o.ts)+'</td><td style="font-weight:800;white-space:nowrap">'+l.q+' '+esc(l.u&&l.u!=='pc'?l.u:'')+'</td><td>'+(withJob?'<b>'+esc(siteName(o.site)||'No job')+'</b><br>':'')+'<b style="font-weight:600">'+esc(l.t)+'</b><br><span class="mut" style="font-size:12.5px">'+esc(SUP(o.sup).name)+', '+(o.st==='new'?'not sent yet':ST[o.st].toLowerCase())+'</span></td><td class="n" style="font-weight:700">'+(((o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p)>0?$m(((o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p)*Q(l)):'—')+'</td></tr>';
+const jobLine=(o,l,withJob)=>'<tr style="cursor:pointer" onclick="'+go('order',"'"+o.id+"'")+'"><td class="mut" style="white-space:nowrap">'+day(o.ts)+'</td><td style="font-weight:800;white-space:nowrap">'+l.q+' '+esc(l.u&&l.u!=='pc'?l.u:'')+'</td><td>'+(withJob?'<b>'+esc(siteName(o.site)||'No job')+'</b><br>':'')+'<b class="il" style="font-weight:600" onclick="event.stopPropagation();'+goQ('item',keyO(l))+'">'+esc(l.t)+'</b><br><span class="mut" style="font-size:12.5px">'+esc(SUP(o.sup).name)+', '+(o.st==='new'?'not sent yet':ST[o.st].toLowerCase())+'</span></td><td class="n" style="font-weight:700">'+(((o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p)>0?$m(((o.inv&&o.inv.lines&&o.inv.lines[l.k])||l.p)*Q(l)):'—')+'</td></tr>';
 const jobTable=rows=>'<div class="c" style="padding:6px 12px"><table><thead><tr><th>Date</th><th>Qty</th><th>Item</th><th class="n">Paid</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-function vJob(){const os=A('po').filter(o=>(o.site||'')===V.a).sort((a,b)=>b.ts-a.ts),hit=hitF();const all=[];os.forEach(o=>(o.lines||[]).forEach(l=>all.push([o,l])));const rows=SQ?all.filter(x=>hit(x[1].t+' '+SUP(x[0].sup).name)):all;
-  const rq={};os.forEach(o=>{if(o.req)rq[o.req]=1;});
-  return {t:'<h1>'+esc(siteName(V.a)||'No job')+'</h1><div class="sub">'+Object.keys(rq).length+' request'+(Object.keys(rq).length===1?'':'s')+', '+os.length+' order'+(os.length===1?'':'s')+', '+$m(os.reduce((a,o)=>a+oTot(o),0))+' so far</div>'+SRCH('Search this job: did we order it already?'),
-   b:(SQ?(rows.length?wn('g','✓','<b>Yes, already ordered.</b> '+esc(rows[0][1].t)+', '+rows[0][1].q+' '+esc(rows[0][1].u&&rows[0][1].u!=='pc'?rows[0][1].u:'')+', from '+esc(SUP(rows[0][0].sup).name)+' on '+day(rows[0][0].ts)+(rows.length>1?', and '+(rows.length-1)+' more.':'.')):wn('','?','<b>Not found for this job.</b> Nothing ordered here matches "'+esc(SQ)+'".')):'')
-    +sec(SQ?'Found':'Everything ordered for this job',rows.length+' line'+(rows.length===1?'':'s'))+(rows.length?jobTable(rows.map(x=>jobLine(x[0],x[1])).join('')):'')
-    +(SQ?'':sec('By order',os.length)+'<div class="c">'+os.map(o=>'<div class="kv" style="cursor:pointer" onclick="'+go('order',"'"+o.id+"'")+'"><span><b>'+esc(o.no||'')+'</b>, '+esc(SUP(o.sup).name)+', '+day(o.ts)+'</span><b>'+oAmt(o)+'</b></div>').join('')+'</div>')};}
+function vJob(){x2();const k=V.a,J=jobSum()[k]||{open:[],way:[],oo:0,sp:0},yr=new Date().getFullYear(),os=A('po').filter(o=>(o.site||'')===k).sort((a,b)=>b.ts-a.ts),hit=hitF();const all=[];os.forEach(o=>(o.lines||[]).forEach(l=>all.push([o,l])));const rows=SQ?all.filter(x=>hit(x[1].t+' '+SUP(x[0].sup).name)):all;
+  const FK='J'+k,more=!!OPENS[FK+'all'],byo=!!OPENS[FK+'ord'],fk="'"+esc(FK)+"'",cards=a=>'<div class="grid">'+a.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).map(reqCard).join('')+'</div>';
+  return {t:'<h1>'+esc(siteName(k)||'No job')+'</h1><div class="sub">All the material of this job</div><div class="jk"><div><b>$'+Math.round(J.sp).toLocaleString('en-US')+'</b><span>spent in '+yr+'</span></div><div><b>'+J.open.length+'</b><span>to order</span></div><div><b>'+J.oo+'</b><span>open order'+(J.oo===1?'':'s')+'</span></div></div>'+SRCH('Search this job: did we order it already?'),
+   b:(SQ?(rows.length?wn('g','✓','<b>Yes, already ordered.</b> '+esc(rows[0][1].t)+', '+rows[0][1].q+' '+esc(rows[0][1].u&&rows[0][1].u!=='pc'?rows[0][1].u:'')+', from '+esc(SUP(rows[0][0].sup).name)+' on '+day(rows[0][0].ts)+(rows.length>1?', and '+(rows.length-1)+' more.':'.')):wn('','?','<b>Not found for this job.</b> Nothing ordered here matches "'+esc(SQ)+'".'))
+      :(J.open.length?sec('Open requests',J.open.length)+cards(J.open):'')+(J.way.length?sec('On the way',J.way.length)+cards(J.way):'')+(J.open.length||J.way.length?'':'<div class="c okc"><i>✓</i><div><b>Nothing open for this job</b><div class="s">No request waiting and nothing on the way.</div></div></div>'))
+    +sec(SQ?'Found':'Everything ordered for this job',rows.length+' line'+(rows.length===1?'':'s'))+(rows.length?jobTable((SQ||more?rows:rows.slice(0,8)).map(x=>jobLine(x[0],x[1])).join('')):'')
+    +(!SQ&&rows.length>8?'<div class="bts" style="margin-top:0"><button class="bt wd" onclick="P31.fold('+fk+',\'all\')">'+(more?'Show less':'Show all '+rows.length+' lines')+'</button></div>':'')
+    +(SQ||!os.length?'':'<div class="fold" style="margin-top:18px" onclick="P31.fold('+fk+',\'ord\')"><b>By order</b><span>'+os.length+' '+(byo?'⌃':'›')+'</span></div>'+(byo?'<div class="c">'+os.map(o=>'<div class="kv" style="cursor:pointer" onclick="'+go('order',"'"+o.id+"'")+'"><span><b>'+esc(o.no||'')+'</b>, '+esc(SUP(o.sup).name)+', '+day(o.ts)+'</span><b style="white-space:nowrap">'+oAmt(o)+'</b></div>').join('')+'</div>':''))};}
 function vSearch(){const hit=hitF();const it=[];A('po').slice().sort((a,b)=>b.ts-a.ts).forEach(o=>(o.lines||[]).forEach(l=>{if(hit(l.t+' '+siteName(o.site)+' '+SUP(o.sup).name+' '+(o.no||'')+' '+((o.inv||{}).no||'')))it.push([o,l]);}));
   const rq=reqs().filter(m=>!ordersOf(m.id).length&&hit(siteName(m.site)+' '+lines(m).map(l=>l.t).join(' '))).slice(0,10);
   return {t:SRCH('Search an item or a job: did we order it already?'),b:(it.length?wn('g','✓','<b>Ordered '+it.length+' time'+(it.length===1?'':'s')+'.</b> Last: '+esc(it[0][1].t)+' for '+esc(siteName(it[0][0].site)||'no job')+', '+day(it[0][0].ts)+', from '+esc(SUP(it[0][0].sup).name)+'.'):wn('','?','<b>Not ordered through Purchasing.</b> Nothing matches "'+esc(SQ)+'".'))
@@ -414,31 +437,130 @@ const GN=['Ready to order','Waiting for prices','Ordered','Done'],GC=['#e92c2b',
 const grpOf=s=>s>=5?3:s>=3?2:s===2?0:1;
 const jobOf=m=>siteName(m.site)||String(m.addr||'').split(',')[0]||'No job picked';
 let BKC=null,BKT=0;const bookC=()=>{if(!BKC||Date.now()-BKT>1500){BKC=book();BKT=Date.now();}return BKC;};   // one reading of the prices for the whole list
-function reqCard(m){const s=stage(m),g=grpOf(s),L=lines(m),C=g<2?compare(m):null,P=C&&C.qs.length?plan(m,C):null,n=needAt(m),os=ordersOf(m.id);
+/* ───── 12/27 Baruch: "bring it together". Today (what needs you), one line of life per request, everything about one job, everything about one item.
+   Only reads what is already there (D.mats, D.po, D.pq, D.stock, D.aiwords): no new field is written by any of it. ───── */
+const X2=`#p31 .lf{flex:1 0 100%;display:flex;gap:4px;padding-top:11px;border-top:1px solid var(--soft);font-size:11.5px;font-weight:600;color:#a3a4b0;line-height:1.2}#p31 .dl+.lf{border-top:0;padding-top:2px}
+#p31 .lf span{flex:1 1 auto;min-width:0;position:relative;padding-top:13px;white-space:nowrap}#p31 .lf span:last-child{flex:0 0 auto}
+#p31 .lf span:before{content:"";position:absolute;left:0;top:0;width:8px;height:8px;border-radius:50%;background:var(--bd);box-sizing:border-box}#p31 .lf span:after{content:"";position:absolute;left:12px;right:0;top:3px;height:2px;border-radius:1px;background:var(--soft)}#p31 .lf span:last-child:after{display:none}
+#p31 .lf .ld{color:var(--ink)}#p31 .lf .ld:before{background:var(--inv)}#p31 .lf .ld:after{background:var(--bd)}#p31 .lf .lx{color:#e92c2b}#p31 .lf .lx:before{background:var(--card);border:2px solid #e92c2b}#p31 .lf .lp{color:var(--a)}#p31 .lf .lp:before{background:#f0a31c}#p31 .lf .lr{color:#e92c2b}#p31 .lf .lr:before{background:#e92c2b}
+#p31 .hero.td{display:block;padding:16px 16px 15px}#p31 .hero.td p{margin:0 0 4px}#p31 .hero.td h3{font-size:30px}#p31 .hero.td .leg{margin-top:10px}
+#p31 .lk{display:inline-block;padding:13px 2px;margin:-13px -2px;font-weight:600;color:var(--ink);cursor:pointer;white-space:nowrap}
+#p31 .els{display:flex;align-items:center;gap:10px;margin:30px 4px 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}#p31 .els:after{content:"";flex:1;height:1px;background:var(--bd)}
+#p31 .card.oq{cursor:default}#p31 .one{margin-top:14px}#p31 .one>b{font-size:17px;font-weight:700}#p31 .one .onr{display:flex;gap:8px;margin:12px 0 10px;align-items:center}#p31 .one .onr input{flex:1;min-width:0;border-radius:23px;padding-left:16px}#p31 .one .onr button{width:46px;height:46px;border-radius:50%;border:0;background:#e92c2b;color:#fff;font-size:19px;font-weight:800;flex:0 0 auto;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-family:inherit}#p31 .one .onr button.mic{background:var(--inv);color:var(--invt)}#p31 .cps{display:inline-flex;flex-wrap:wrap;gap:4px 6px;vertical-align:3px}#p31 .cps .pill{margin-left:0;vertical-align:0}#p31 .card .bts{flex:1 0 100%;margin-top:0}#p31 .card .bts .bt{flex:1;font-size:14.5px;white-space:nowrap}#p31 .card .bts .bt b{font-size:inherit}
+#p31 .fold span{white-space:nowrap}#p31 .fold.qt{border-top:0;padding:0 4px;min-height:44px}#p31 .fold.qt b{font-weight:500;font-size:14px;color:var(--mut)}#p31 .grid{grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr))}#p31 .okc{display:flex;align-items:center;gap:12px;margin-top:14px}#p31 .okc i{font-style:normal;width:30px;height:30px;border-radius:50%;background:var(--gbg);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 auto}
+#p31 .jk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}#p31 .jk div{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:11px 4px 10px;text-align:center;min-width:0}#p31 .jk b{display:block;font-size:19px;font-weight:800;letter-spacing:-.01em;white-space:nowrap;line-height:1.15}#p31 .jk span{display:block;font-size:12px;color:#b9bac4;margin-top:2px;line-height:1.2}
+@media(max-width:350px){#p31 .jk b{font-size:17px}#p31 .jk span{font-size:11.5px}#p31 .hero.td h3{font-size:27px}}
+#p31 .tl{position:relative;padding:0 0 16px 32px}#p31 .tl:last-child{padding-bottom:0}#p31 .tl:before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--soft);box-sizing:border-box;font-size:11px;font-weight:800;line-height:20px;text-align:center}
+#p31 .tl:after{content:"";position:absolute;left:9px;top:24px;bottom:4px;width:2px;border-radius:1px;background:var(--soft)}#p31 .tl:last-child:after{display:none}
+#p31 .tl.ld:before{content:"✓";background:var(--inv);color:var(--invt)}#p31 .tl.lx:before{background:var(--card);border:2.5px solid #e92c2b}#p31 .tl.lp:before{background:#f0a31c}#p31 .tl.lr:before{content:"!";background:#e92c2b;color:#fff}
+#p31 .tl>b{display:block;font-size:14.5px;font-weight:700;line-height:20px}#p31 .tl>.s{margin-top:1px}#p31 .tl.lw>b{color:var(--mut)}
+#p31 .tr{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:7px 0;border-top:1px solid var(--soft);cursor:pointer;margin-top:8px}#p31 .tr+.tr{margin-top:0}#p31 .tr>div:first-child{min-width:0}#p31 .tr b{font-size:14.5px;font-weight:600}#p31 .tr .s{margin-top:1px}#p31 .tr .rt{white-space:nowrap}
+#p31 .wd2{display:flex;flex-wrap:wrap;gap:8px}#p31 .wd2 span{display:inline-flex;align-items:baseline;gap:6px;padding:7px 12px;border-radius:20px;background:var(--soft);font-size:14px;font-weight:700}#p31 .wd2 small{font-size:12px;font-weight:500;color:var(--mut)}
+#p31 .il{text-decoration:underline;text-decoration-color:var(--bd);text-underline-offset:3px;cursor:pointer}`;
+function x2(){try{if(SR&&!SR.getElementById('p31x2')){const s=document.createElement('style');s.id='p31x2';s.textContent=X2;SR.appendChild(s);}}catch(e){}}
+const OLDD=14;   /* a request nobody ordered for this many days stops being "late": it goes to the quiet "Old, still open" line */
+const pl=(n,w,ws)=>n+' '+(n===1?w:(ws||w+'s'));
+const obOf=m=>{const n=needAt(m);if(!n||m.back)return 0;const C=compare(m),P=C.qs.length?plan(m,C):null;return orderBy(m,P?P.by.map(x=>x.sup):null);};
+/* where one request stands, in four steps: asked, ordered, arrived, invoice (0 = not yet, 1 = part of it, 2 = done) */
+function life(m){const os=ordersOf(m.id),sent=os.filter(o=>o.st!=='new'),L=lines(m),nOrd=L.filter(l=>itOrd(m,l.k)).length,inv=sent.filter(o=>o.inv);
+  const arr=m.got||m.status==='delivered'||m.st==='completed'||(sent.length&&sent.every(o=>o.st==='delivered'))?2:0;
+  const ord=arr||m.status==='ordered'||(nOrd&&nOrd>=L.length)?2:(nOrd||sent.length?1:0);
+  return {os,sent,L,nOrd,ord,arr,inv:sent.length&&inv.length===sent.length?2:inv.length?1:0,over:inv.some(o=>{const d=invDiff(o);return d&&d.over>0.005&&!o.inv.ok;})};}
+function lifeDots(m){const F=life(m),nx=!F.ord?1:!F.arr?2:0;
+  return '<div class="lf"><span class="ld">Asked</span><span class="'+(F.ord===2?'ld':F.ord?'lp':'lx')+'">'+(F.ord===1&&F.nOrd?'Ordered '+F.nOrd+'/'+F.L.length:'Ordered')+'</span><span class="'+(F.arr?'ld':nx===2?'lx':'')+'">Arrived</span><span class="'+(F.over?'lr':F.inv===2?'ld':F.inv?'lp':'')+'">'+(F.over?'Invoice over':'Invoice')+'</span></div>';}
+/* Idea 2: one block on the request page, from asked to invoice. It only reads and links: every row opens its order or its invoice. */
+function lifeSec(m){if(!m||isQ(m))return '';x2();const F=life(m),os=F.os.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)),I=id=>"'"+id+"'",ex=expOf(m);
+  const tr=(a,s,r,rs,on)=>'<div class="tr" onclick="'+on+'"><div><b>'+a+'</b>'+(s?'<div class="s">'+s+'</div>':'')+'</div><div class="rt">'+(r||'')+(rs?'<div class="s">'+rs+'</div>':'')+'</div></div>';
+  const inO=k=>os.some(o=>(o.lines||[]).some(x=>x.k===k)),hand=F.L.filter(l=>{const i=itOf(m,l.k);return i&&+i.od>0&&!inO(l.k);}).length,rem=F.L.length-F.nOrd;
+  let h='<div class="tl ld"><b>Asked</b><div class="s">'+esc(who(m.from)||'?')+' · '+cap(dayName(m.ts))+' '+tm(m.ts)+' · '+pl(F.L.length,'item')+'</div></div>';
+  h+='<div class="tl '+(F.ord===2?'ld':F.ord?'lp':'lx')+'"><b>Ordered</b>'+(os.length||hand?'':'<div class="s">'+(m.status==='ordered'||F.arr?'Marked ordered, no order typed here':'Not ordered yet')+'</div>')
+    +(hand?'<div class="s">'+pl(hand,'item')+' marked ordered by hand</div>':'')+(F.ord===1&&rem>0?'<div class="s" style="color:var(--a);font-weight:600">'+pl(rem,'item')+' still to order</div>':'')
+    +os.map(o=>tr(esc(SUP(o.sup).name),(o.st==='new'?'Not sent yet':cap(dayName(o.sentAt||o.ts)))+' · order '+esc(o.no||'')+' · '+pl((o.lines||[]).length,'item'),oAmt(o),'',go(o.st==='new'?'send':'order',I(o.id)))).join('')+'</div>';
+  const eta=F.sent.map(o=>o.st!=='delivered'&&+o.eta||0).filter(Boolean).sort((a,b)=>a-b)[0],np=(Array.isArray(m.arr)?m.arr:[]).length;
+  h+='<div class="tl '+(F.arr?'ld':F.ord?'lx':'lw')+'"><b>Arrived</b><div class="s"'+(!F.arr&&(ex.over||(eta&&eta<Date.now()))?' style="color:var(--r);font-weight:600"':'')+'>'
+    +(F.arr?(m.got?cap(dayName(m.got.at))+' '+tm(m.got.at)+' · '+esc(who(m.got.by)||'?')+(np?' · '+pl(np,'picture'):''):'Marked delivered'):!F.ord?'After it is ordered':ex.first?(ex.over?'Was expected ':'Expected ')+dY(ex.first)+(ex.bo?' · back ordered':''):eta?(eta<Date.now()?'Was expected ':'Expected ')+whenTxt(eta):ex.bo?'Back ordered, no day yet':'Not yet · no day set')+'</div></div>';
+  h+='<div class="tl '+(F.over?'lr':F.inv===2?'ld':F.inv?'lp':'lw')+'"><b>Invoice</b>'+(F.sent.length?'':'<div class="s">Comes after the order</div>')
+    +F.sent.map(o=>{if(!o.inv)return tr(esc(SUP(o.sup).name),'No invoice yet · order '+esc(o.no||''),'','Add ›',go('invoice',I(o.id)));const d=invDiff(o),ov=d&&d.over>0.005;
+      return tr('Invoice '+esc(o.inv.no||'')+(o.inv.no?'':'(no number)'),esc(SUP(o.sup).name)+' · '+day(o.inv.ts),d?$m(d.bil):'',ov?'<span style="color:var(--r);font-weight:700">'+(o.inv.ok?'accepted, ':o.inv.credit?'credit asked, ':'')+$m(d.over)+' over</span>':d&&d.np?'no order price':'matches',go('invoice',I(o.id)));}).join('')+'</div>';
+  return sec('From asked to invoice',F.arr?(F.inv===2?'all done':'arrived'):F.ord?'ordered':'not ordered yet')+'<div class="c">'+h+'</div>';}
+/* Idea 3, the small part (office people only, on Today): one card to start an order. Typing and talking both go to the counter that is already there
+   (the same conversation, the same draft card); "Pick from the list" opens the form that was always there. Nothing in p17.js is changed. */
+let ONE='';const MIC1='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></svg>';
+function oneCard(){let can=false;try{can=!!P17.canCounter();}catch(e){}if(!can)return '';
+  return '<div class="c one"><b>What do you need?</b><div class="s">Say it or type it, like at the supply house. You check it on one card before it is sent.</div><div class="onr"><input class="i" id="p31one" placeholder="Type it here" autocomplete="off" enterkeyhint="send" value="'+esc(ONE)+'" oninput="P31.one(\'t\',this.value)" onkeydown="if(event.key===\'Enter\')P31.one(\'go\')"><button class="mic" aria-label="Talk" onclick="P31.one(\'mic\')">'+MIC1+'</button><button aria-label="Send to the counter" onclick="P31.one(\'go\')">↑</button></div><button class="bt wd" onclick="P31.one(\'pick\')">Pick from the list</button></div>';}
+function one(what,v){if(what==='t'){ONE=String(v||'');return;}if(what==='pick'){newReq();return;}
+  try{const tx=ONE.trim();if(what==='go'&&!tx){const i=$('p31one');if(i)i.focus();say('Type what you need, or tap the microphone');return;}
+    P17.counter();const pv=document.getElementById('p17'),i=document.getElementById('p17in'),tt=(document.getElementById('p17ttl')||{}).textContent||'';
+    if(!pv||!i||pv.classList.contains('hid')||/Assistant|Asistente/.test(tt))return;   /* the counter did not open (the assistant is still answering): nothing is sent anywhere else */
+    if(what==='go'){ONE='';const o=$('p31one');if(o)o.value='';i.value=tx;P17.go();}else P17.mic();}catch(e){console.warn('p31 one',e);}}
+setTimeout(()=>{try{window.P31.one=one;}catch(e){}},0);
+function reqCard(m){if(isQ(m))return quoteCard(m);x2();const s=stage(m),g=grpOf(s),L=lines(m),C=g<2?compare(m):null,P=C&&C.qs.length?plan(m,C):null,n=needAt(m),os=ordersOf(m.id);
   const ob=g<2&&n&&!m.back?orderBy(m,P?P.by.map(x=>x.sup):null):0,ex=g===2?expOf(m):null,np=(Array.isArray(m.pdfs)?m.pdfs:[]).length;
   let amt='',sub2='';if(g===0&&P){amt='<b>'+$m(P.tot)+'</b><br><span class="go">Order</span>';sub2=C.qs.length+' quote'+(C.qs.length>1?'s':'')+' read';}
   else if(g===1){amt='<small class="mut">'+(np?np+' paper'+(np>1?'s':'')+' to read':(k=>k&&k.tot>0?'about<br><b style="font-size:15px;color:var(--ink)">'+$m(k.tot)+'</b>'+(k.n<k.all?'<br>'+k.n+' of '+k.all+' items':''):'No prices yet')(known(m,bookC())))+'</small>';}
-  else{const t=os.reduce((a,o)=>a+oTot(o),0);amt=t?'<b>'+$m(t)+'</b>':'';sub2=os.length?esc([...new Set(os.map(o=>SUP(o.sup).name))].join(', '))+', '+(ST[(os.find(o=>o.st!=='delivered')||os[0]).st]||'').toLowerCase():(m.status==='ordered'?'marked ordered':'');}
+  else{const t=os.reduce((a,o)=>a+oTot(o),0);amt=t?'<b>'+$m(t)+'</b>':'';sub2=os.length?esc([...new Set(os.map(o=>SUP(o.sup).name))].join(', ')):(m.status==='ordered'?'marked ordered':'');}
   let dl='';if(ob)dl='<div class="dl"><i class="'+(hot(ob)?'h':'')+'">Order by '+whenTxt(ob)+'</i><span class="'+(hot(ob)?'h':'')+'">'+leftTxt(ob)+'</span></div>';
   else if(ex&&(ex.first||ex.bo))dl='<div class="dl"><i class="'+(ex.over?'h':'')+'">'+(ex.first?(ex.over?'Was expected ':'Expected ')+dY(ex.first):'Back ordered')+'</i>'+(ex.bo&&ex.first?'<i class="bo">Back ordered</i>':'')+'<span class="'+(ex.over?'h':'')+'">'+(ex.first?inTxt(ex.first):'no day yet')+'</span></div>';
   else if(g===2){const e=os.map(o=>o.eta||0).filter(Boolean).sort()[0];if(e)dl='<div class="dl"><i class="g">Arrives '+whenTxt(e)+'</i>'+(n?'<span>needed '+dayName(n)+'</span>':'')+'</div>';}
   const urgent=g<2&&RUSH(m)?'<span class="pill" style="background:#e92c2b;color:#fff">'+esc(m.when||'Now')+'</span>':'';
-  return '<div class="card" onclick="'+go('req',"'"+m.id+"'")+'">'+ring(s,5,GC[g])+'<div class="n"><b>'+esc(jobOf(m))+'</b>'+urgent+(m.back?'<span class="pill" style="background:var(--soft);color:var(--mut)">Entered later</span>':'')+'<small>'+L.length+' item'+(L.length===1?'':'s')+' from '+esc(who(m.from)||'?')+(n&&g<3?' · at the job '+dayName(n)+(m.needAt?' '+tm(n):''):'')+(sub2?'<br>'+sub2:'')+'</small></div><div class="amt">'+amt+'</div>'+dl+'</div>';}
-function vHome(){const allR=reqs(),qts=allR.filter(isQ),all=allR.filter(m=>!isQ(m)),since=Date.now()-21*864e5;const by=[[],[],[],[]];all.forEach(m=>{const g=grpOf(stage(m));if(g===3&&(m.ts||0)<since)return;by[g].push(m);});   /* price-only requests are not in the count, the ring, "Next" or the money to order: they have their own list */
-  const dlOf=m=>{const n=needAt(m);return n&&!m.back?orderBy(m):9e15;};by[0].sort((a,b)=>dlOf(a)-dlOf(b));by[1].sort((a,b)=>dlOf(a)-dlOf(b));by[3]=by[3].slice(0,8);
-  let ready=0;by[0].forEach(m=>{ready+=plan(m).tot;});const open=by[0].length+by[1].length+by[2].length;
-  const nx=by[0].concat(by[1]).filter(m=>!m.back).map(m=>({m,t:needAt(m)?orderBy(m):0})).filter(x=>x.t).sort((a,b)=>a.t-b.t)[0];
-  const t='<div class="hero">'+coil(open?by[0].length/open:0,String(by[0].length),'of '+open+' ready')+'<div><h3>'+$m(ready)+'</h3><p>ready to order, in '+by[0].length+' request'+(by[0].length===1?'':'s')+'</p>'
-    +(nx?'<p style="color:#fff;font-weight:600;margin-top:8px">Next: '+esc(jobOf(nx.m))+', order by '+whenTxt(nx.t)+'</p>':'')
-    +'<div class="leg"><span><i style="background:#e92c2b"></i>'+by[0].length+' ready</span><span><i style="background:#8a8b98"></i>'+by[1].length+' waiting</span><span><i style="background:#5a5b68"></i>'+by[2].length+' ordered</span></div></div></div>';
-  const nq=qts.filter(m=>!m.qdone).length,seg='<div class="sw" style="margin:14px 0 0"><button class="'+(HOMEQ?'':'on')+'" onclick="P31.homeq(0)">Requests</button><button class="'+(HOMEQ?'on':'')+'" onclick="P31.homeq(1)">Price only'+(nq?' · '+nq:'')+'</button></div>';
-  let door='';try{door=P17.door('P31.newReq()');}catch(e){}const ask=door?'':'<button class="new" onclick="P31.newReq()">Request material</button>';   /* 12/25: "Tell the counter" + "Pick the items myself" at the top, in place of the button at the bottom */
-  if(HOMEQ)return {t,b:door+seg+(qts.length?sec('Asked for a price',qts.length)+'<div class="grid">'+qts.map(quoteCard).join('')+'</div>':'<div class="c" style="margin-top:14px">'+none('Nobody is waiting for a price. A manager or the office picks "Just a price" on a new request.')+'</div>')+ask};
-  /* ordered and the supplier gave a day (or it is back ordered): its own group, the soonest day first, so a day that passed is on top */
-  const eK=m=>{const e=expOf(m);return e.first||(e.bo?'9999':'');},wd=by[2].filter(m=>eK(m)).sort((a,b)=>eK(a)<eK(b)?-1:eK(a)>eK(b)?1:0),rest=by[2].filter(m=>!eK(m));
-  let b='';[[GN[0],by[0]],[GN[1],by[1]],['Waiting on delivery',wd],[GN[2],rest],[GN[3],by[3]]].forEach(x=>{if(x[1].length)b+=sec(x[0],x[1].length)+'<div class="grid">'+x[1].map(reqCard).join('')+'</div>';});
-  if(!all.length)b='<div class="c" style="margin-top:14px">'+none('No material requests yet.')+'</div>';
-  return {t,b:door+seg+b+ask+'<div class="bts"><button class="bt wd" onclick="P31.gar()">Material from the garage</button></div>'};}
+  return '<div class="card" onclick="'+go('req',"'"+m.id+"'")+'"><div class="n"><b>'+esc(jobOf(m))+'</b>'+urgent+(m.back?'<span class="pill" style="background:var(--soft);color:var(--mut)">Entered later</span>':'')+'<small>'+L.length+' item'+(L.length===1?'':'s')+' from '+esc(who(m.from)||'?')+(n&&g<3?' · at the job '+dayName(n)+(m.needAt?' '+tm(n):''):'')+(sub2?'<br>'+sub2:'')+'</small></div><div class="amt">'+amt+'</div>'+dl+lifeDots(m)+'</div>';}
+/* Today: what needs you, soonest first. Then everything else, as the request list always was. */
+function vHome(){x2();const now=Date.now(),sod=D0(now).getTime(),eod=sod+864e5,allR=reqs(),qts=allR.filter(isQ),all=allR.filter(m=>!isQ(m)),I=id=>"'"+id+"'",B=bookC();
+  const st=new Map(all.map(m=>[m.id,stage(m)])),isOld=m=>now-(m.ts||now)>OLDD*864e5,open=all.filter(m=>st.get(m.id)<3),old=open.filter(isOld),fresh=open.filter(m=>!isOld(m)),ob=new Map(fresh.map(m=>[m.id,obOf(m)]));
+  /* (a) to order today: the latest time to order is today or already passed, or it was asked "now" */
+  const T1=fresh.filter(m=>{const t=ob.get(m.id);return t?t<eod:(RUSH(m)&&!m.back);}).sort((a,b)=>ob.get(a.id)-ob.get(b.id)),later=fresh.filter(m=>T1.indexOf(m)<0).sort((a,b)=>(ob.get(a.id)||9e15)-(ob.get(b.id)||9e15));
+  /* (b) questions: a line the AI was not sure about, a new message, somebody waiting for a price */
+  const unsure=m=>Object.keys(m).filter(k=>k.slice(0,3)==='li_'&&m[k]&&typeof m[k]==='object'&&!m[k].gone&&m[k].ai==='unsure').map(k=>String(m[k].t||''));
+  const Qn=[];fresh.forEach(m=>{const u=unsure(m),nw=unread(m).nw;if(u.length||nw)Qn.push({m,u,nw});});
+  all.forEach(m=>{const s=st.get(m.id);if(s<3||s>=5||now-(m.ts||0)>30*864e5)return;const nw=unread(m).nw;if(nw)Qn.push({m,u:[],nw});});
+  qts.forEach(m=>{if(!m.qdone&&!isOld(m))Qn.push({m,u:[],nw:unread(m).nw,q:1});});
+  /* (c) ordered, and the day it was expected has passed, or no day was given and it is old */
+  const Ar=[],way=[];all.forEach(m=>{const s=st.get(m.id);if(s<3||s>=5)return;const os=ordersOf(m.id).filter(o=>o.st!=='new'&&o.st!=='delivered'),ex=expOf(m),eta=os.map(o=>+o.eta||0).filter(Boolean).sort((a,b)=>a-b)[0]||0;
+    const t0=Math.min.apply(null,os.map(o=>+o.sentAt||+o.ts||0).concat([+m.stAt||0]).filter(Boolean).concat([9e15])),when=t0<9e15?t0:(m.ts||now),n=needAt(m),late=ex.over||(eta>0&&eta<now),stale=!ex.first&&!eta&&(now-when>3*864e5||(n>0&&n<sod));
+    if(late||stale)Ar.push({m,os,ex,eta,when,late});else way.push(m);});
+  Ar.sort((a,b)=>(b.late-a.late)||a.when-b.when);const eK=m=>{const e=expOf(m);return e.first||(e.bo?'9999':'9998');};way.sort((a,b)=>eK(a)<eK(b)?-1:eK(a)>eK(b)?1:(b.ts||0)-(a.ts||0));
+  /* (d) invoices: billed more than ordered, or a price that jumped; and how many delivered orders have no invoice yet */
+  const sentO=A('po').filter(o=>o.st!=='new'),Iv=[];const up=o=>{let mx=0;(o.lines||[]).forEach(l=>{const bp=o.inv.lines&&o.inv.lines[l.k]>0?o.inv.lines[l.k]:0,x=B[keyO(l)];if(!bp||!x)return;const p0=before(x.e.filter(e=>e.sup===o.sup&&e.paid&&e.o!==o.id),{p:bp,ts:o.inv.ts||now,c:''}),pc=p0?(bp-p0.p)/p0.p:0;if(pc>mx)mx=pc;});return mx>=0.05?mx:0;};
+  sentO.forEach(o=>{if(!o.inv||o.inv.ok||o.inv.credit)return;const d=invDiff(o),u=up(o);if(d&&d.over>0.005)Iv.push({o,d,u,over:1});else if(u)Iv.push({o,d,u});});Iv.sort((a,b)=>(b.o.inv.ts||0)-(a.o.inv.ts||0));
+  const noInv=sentO.filter(o=>!o.inv&&(o.st==='delivered'||(o.req&&st.get(o.req)>=5))).length;
+  const done=all.filter(m=>st.get(m.id)>=5&&(m.ts||0)>=now-21*864e5).slice(0,8),things=T1.length+Qn.length+Ar.length+Iv.length;
+  /* the top: one true sentence */
+  const lateN=T1.filter(m=>ob.get(m.id)&&ob.get(m.id)<=now).length,nextT=T1.map(m=>ob.get(m.id)).filter(t=>t>now)[0]||0;
+  const head=T1.length?(lateN?T1.length+' to order today':nextT?T1.length+' to order by '+tm(nextT):T1.length+' to order today'):Qn.length?pl(Qn.length,'question')+' for you':Ar.length?'Did '+pl(Ar.length,'order')+' arrive?':Iv.length?pl(Iv.length,'invoice')+' to look at':'Nothing to order today';
+  const lg=(c,n,w)=>n?'<span><i style="background:'+c+'"></i>'+n+' '+w+'</span>':'';
+  const t='<div class="hero td"><p>'+esc(who((ME()||{}).id)||'Today')+', '+(things?pl(things,'thing')+' need'+(things===1?'s':'')+' you':'nothing needs you right now')+'</p><h3>'+head+'</h3>'
+    +(things?'<div class="leg">'+lg('#e92c2b',T1.length,'to order'+(lateN?', '+lateN+' late':''))+lg('#f0a31c',Qn.length,Qn.length===1?'question':'questions')+lg('#8a8b98',Ar.length,'did it arrive?')+lg('#5a5b68',Iv.length,Iv.length===1?'invoice':'invoices')+'</div>':'')+'</div>';
+  const door=oneCard(),ask=door?'':'<button class="new" onclick="P31.newReq()">Request material</button>';
+  const lk=(tx,tab)=>'<u class="lk" style="text-decoration:none" onclick="'+go(tab)+'">'+tx+' ›</u>',grid=a=>'<div class="grid">'+a.join('')+'</div>',chip=(tx,c)=>'<span class="pill" style="background:'+(c==='r'?'#e92c2b;color:#fff':c==='a'?'var(--abg);color:var(--a)':'var(--soft);color:var(--mut)')+'">'+tx+'</span>';
+  const at=(title,chips,sub,on,extra)=>'<div class="card" onclick="'+on+'"><div class="n"><b>'+title+'</b>'+(chips?' <span class="cps">'+chips+'</span>':'')+'<small>'+sub+'</small></div>'+(extra||'')+'</div>';
+  let b=door;
+  if(T1.length)b+=sec('Order today',T1.length)+grid(T1.map(reqCard));
+  if(Qn.length)b+=sec('Questions for you',Qn.length)+grid(Qn.map(x=>{const m=x.m,f=esc(who(m.from)||'?');
+    return at(esc(jobOf(m)),(x.u.length?chip('Check','a'):'')+(x.q?chip('Wants a price','a'):'')+(x.nw?chip(pl(x.nw,'new message'),'r'):''),
+      x.u.length?'Not sure about '+pl(x.u.length,'line')+': "'+esc(x.u[0].slice(0,70))+'"'+(x.u.length>1?' and '+(x.u.length-1)+' more':''):x.q?f+' asked for a price, '+pl(lines(m).length,'item')+' · '+agoT(m.ts||now):f+' · '+pl(lines(m).length,'item')+' · asked '+dayName(m.ts),go('req',I(m.id)));}));
+  if(Ar.length)b+=sec('Did it arrive?',lk('All orders','orders'))+grid(Ar.slice(0,6).map(x=>{const m=x.m,one=x.os.length===1?x.os[0]:null,sn=[...new Set(x.os.map(o=>SUP(o.sup).name))].join(', '),d=x.ex.over?x.ex.first:'';
+    return at(esc(jobOf(m)),'',(sn?esc(sn)+' · ':'')+pl(lines(m).length,'item')+' for '+esc(who(m.from)||'?'),one?go('order',I(one.id)):go('req',I(m.id)),
+      '<div class="dl"><i class="'+(x.late?'h':'')+'">'+(d?'Was expected '+dY(d):x.eta&&x.eta<now?'Was expected '+dayName(x.eta):'No day was given')+'</i><span class="'+(x.late?'h':'')+'">'+(d?inTxt(d):'ordered '+(dayName(x.when)==='today'?'today':ago(x.when)+(/^\d/.test(ago(x.when))?' ago':'')))+'</span></div>');}))
+    +(Ar.length>6?'<div class="key" style="margin:0 6px">and '+(Ar.length-6)+' more on the Orders page</div>':'');
+  if(Iv.length||noInv)b+=sec('Invoices to look at',lk('All invoices','inv'))+grid(Iv.slice(0,6).map(x=>{const o=x.o;
+    return at(esc(SUP(o.sup).name),(x.over?chip($m(x.d.over)+' over','r'):'')+(x.u?chip('Price up '+Math.round(x.u*100)+'%',x.over?'a':'r'):''),'Invoice '+esc(o.inv.no||'')+' · order '+esc(o.no||'')+' · '+esc(siteName(o.site)||'No job'),go('invoice',I(o.id)),'<div class="amt"><b>'+$m(x.d.bil)+'</b></div>');}))
+    +(noInv?'<div class="fold qt" onclick="'+go('inv')+'"><b>'+pl(noInv,'delivered order')+(noInv===1?' has':' have')+' no invoice yet</b><span>›</span></div>':'');
+  if(!things)b+='<div class="c okc"><i>✓</i><div><b>Nothing needs you right now</b><div class="s">New requests, questions and late orders show up here.</div></div></div>';
+  /* everything else */
+  const fold=(k,tx,hint,body,first)=>{const o=!!OPENS['home'+k];return '<div class="fold"'+(first?' style="margin-top:22px"':'')+' onclick="P31.fold(\'home\',\''+k+'\')"><b>'+tx+'</b><span>'+hint+' '+(o?'⌃':'›')+'</span></div>'+(o?body:'');};
+  if(later.length||way.length)b+='<div class="els">Everything else</div>';
+  if(later.length)b+=sec('To order later',later.length)+grid(later.map(reqCard));
+  if(way.length)b+=sec('On the way',way.length)+grid(way.map(reqCard));
+  const oldH=old.map(m=>CANC===m.id?'<div class="c"><b>Cancel the request for '+esc(jobOf(m))+'?</b><div class="s" style="margin:4px 0 0">It comes off the list for everyone'+(m.from&&m.from!==(ME()||{}).id?' and '+esc(who(m.from)||'the one who asked')+' is told':'')+'.</div><div class="bts"><button class="bt p" style="background:var(--r);border-color:var(--r)" onclick="P31.cancelReq('+I(m.id)+',1)">Yes, cancel it</button><button class="bt" onclick="P31.cancelReq(\'\')">Keep it</button></div></div>'
+    :'<div class="card oq"><div class="n"><b>'+esc(jobOf(m))+'</b><small>'+pl(lines(m).length,'item')+' from '+esc(who(m.from)||'?')+' · asked '+day(m.ts)+', '+ago(m.ts)+' ago · never ordered</small></div><div class="bts"><button class="bt" onclick="'+go('req',I(m.id))+'">Open it</button><button class="bt" style="color:var(--r)" onclick="P31.cancelReq('+I(m.id)+')">Cancel it</button></div></div>').join('');
+  let f='';const F=(k,tx,hint,body)=>{f+=fold(k,tx,hint,body,!f);};
+  if(done.length)F('done','Done lately',done.length,grid(done.map(reqCard)));
+  if(qts.length)F('q','Price only',qts.filter(m=>!m.qdone).length?qts.filter(m=>!m.qdone).length+' waiting':qts.length,grid(qts.map(quoteCard)));
+  if(old.length)F('old','Old, still open',old.length,'<div class="key" style="margin:0 4px 10px">Asked more than '+OLDD+' days ago and never ordered. Not counted as late any more.</div>'+oldH);
+  F('o','All orders',A('po').length,'');F('i','All invoices',sentO.filter(o=>o.inv).length,'');
+  f=f.replace('onclick="P31.fold(\'home\',\'o\')"','onclick="'+go('orders')+'"').replace('onclick="P31.fold(\'home\',\'i\')"','onclick="'+go('inv')+'"');
+  if(!all.length&&!qts.length)b+='<div class="c" style="margin-top:14px">'+none('No material requests yet.')+'</div>';
+  return {t,b:b+f+'<div style="height:8px"></div>'+ask+'<div class="bts"><button class="bt wd" onclick="P31.gar()">Material from the garage</button></div>'};}
 
 /* ───── one request ───── */
 const QN=l=>{let q=l.q,u=l.u&&l.u!=='pc'?l.u:'',t=String(l.t||'');if(q===1&&!u){const a=t.match(/^(.*\S)\s*[×x]\s*(\d{1,4})$/i);if(a&&a[1].length>2){q=+a[2];t=a[1];}else{const b=t.match(/^(.*\S),\s*(\d{1,5})\s*(ft|feet|rolls?|pcs?|boxes|box)$/i);if(b){q=+b[2];u=b[3];t=b[1];}}}return [q,u,t];};
@@ -605,6 +727,7 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
     +fold('pap','Papers',pdfs.length?(unread.length?unread.length+' not read yet':ps.filter(p=>p.sup).length+' of '+pdfs.length+' read'):'none yet',papH)
     +fold('his','History','',('<div class="c">'+(HISTON===m.id?'<slot name="hist"></slot>':'<button class="bt" onclick="P31.act(\'hist\',\''+m.id+'\')">Show who changed what</button>')+'</div>'));
 
+  low+=lifeSec(m);   /* 12/27: one line of life, from asked to invoice */
   /* 12/27 (Baruch: "I don't have an option to cancel or delete a request"): only while nothing was ordered from a supplier for it */
   const canC=!os.some(o=>o.st!=='new')&&m.status!=='delivered'&&!m.got;
   low+=canC?(CANC===m.id?'<div class="c" style="margin-top:14px"><b>Cancel this request?</b><div class="s" style="margin:4px 0 0">It comes off the list for everyone'+(m.from&&m.from!==(ME()||{}).id?' and '+esc(who(m.from)||'the one who asked')+' is told':'')+'.</div><div class="bts"><button class="bt p" style="background:var(--r);border-color:var(--r)" onclick="P31.cancelReq(\''+m.id+'\',1)">Yes, cancel it</button><button class="bt" onclick="P31.cancelReq(\'\')">Keep it</button></div></div>'
