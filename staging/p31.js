@@ -449,7 +449,7 @@ async function readPapers(m,force){try{const have=new Set(papersOf(m.id).map(q=>
   READ[m.id]='ok';}catch(e){READ[m.id]='err:'+(e.message||e);}R(true);}
 
 /* ───── Requests: the first page ───── */
-const stage=m=>{if(isQ(m))return m.qdone||quotesOf(m.id).length?2:1;const os=ordersOf(m.id).filter(o=>o.st!=='new');if(m.got||m.status==='delivered'||m.st==='completed'||(os.length&&os.every(o=>o.st==='delivered')&&!lines(m).some(l=>itOf(m,l.k)&&!lnDone(m,l.k))))return 5;if(os.some(o=>o.st==='way'))return 4;if(os.length||m.status==='ordered')return 3;return quotesOf(m.id).length?2:1;};
+const stage=m=>{if(isQ(m))return m.qdone||quotesOf(m.id).length?2:1;const os=ordersOf(m.id).filter(o=>o.st!=='new');if(m.got||m.status==='delivered'||m.st==='completed'||(os.length&&!lines(m).some(l=>itOf(m,l.k)&&!lnDone(m,l.k))))return 5;if(os.some(o=>o.st==='way'))return 4;if(os.length||m.status==='ordered')return 3;return quotesOf(m.id).length?2:1;};
 const GN=['Ready to order','Waiting for prices','Ordered','Done'],GC=['#e92c2b','#f0a31c','var(--ink)','#a3a4b0'];
 const grpOf=s=>s>=5?3:s>=3?2:s===2?0:1;
 const jobOf=m=>siteName(m.site)||String(m.addr||'').split(',')[0]||'No job picked';
@@ -532,10 +532,8 @@ function vHome(){x2();const now=Date.now(),sod=D0(now).getTime(),eod=sod+864e5,a
   all.forEach(m=>{const s=st.get(m.id);if(s<3||s>=5||now-(m.ts||0)>30*864e5)return;const nw=unread(m).nw;if(nw)Qn.push({m,u:[],nw});});
   qts.forEach(m=>{if(!m.qdone&&!isOld(m))Qn.push({m,u:[],nw:unread(m).nw,q:1});});
   /* (c) ordered, and the day it was expected has passed, or no day was given and it is old */
-  const Ar=[],way=[];all.forEach(m=>{const s=st.get(m.id);if(s<3||s>=5)return;const os=ordersOf(m.id).filter(o=>o.st!=='new'&&o.st!=='delivered'),ex=expOf(m),eta=os.map(o=>+o.eta||0).filter(Boolean).sort((a,b)=>a-b)[0]||0;
-    const t0=Math.min.apply(null,os.map(o=>+o.sentAt||+o.ts||0).concat([+m.stAt||0]).filter(Boolean).concat([9e15])),when=t0<9e15?t0:(m.ts||now),n=needAt(m),late=ex.over||(eta>0&&eta<now),stale=!ex.first&&!eta&&(now-when>3*864e5||(n>0&&n<sod));
-    if(late||stale)Ar.push({m,os,ex,eta,when,late});else way.push(m);});
-  Ar.sort((a,b)=>(b.late-a.late)||a.when-b.when);const eK=m=>{const e=expOf(m);return e.first||(e.bo?'9999':'9998');};way.sort((a,b)=>eK(a)<eK(b)?-1:eK(a)>eK(b)?1:(b.ts||0)-(a.ts||0));
+  const OG=ordGroups(),Ar=OG.filter(g=>g.ask),arR=new Set(Ar.map(g=>g.req)),way=[];all.forEach(m=>{const s=st.get(m.id);if(s<3||s>=5||arR.has(m.id))return;way.push(m);});
+  const eK=m=>{const e=expOf(m);return e.first||(e.bo?'9999':'9998');};way.sort((a,b)=>eK(a)<eK(b)?-1:eK(a)>eK(b)?1:(b.ts||0)-(a.ts||0));
   /* (d) invoices: billed more than ordered, or a price that jumped; and how many delivered orders have no invoice yet */
   const sentO=A('po').filter(o=>o.st!=='new'),Iv=[];const up=o=>{let mx=0;(o.lines||[]).forEach(l=>{const bp=o.inv.lines&&o.inv.lines[l.k]>0?o.inv.lines[l.k]:0,x=B[keyO(l)];if(!bp||!x)return;const p0=before(x.e.filter(e=>e.sup===o.sup&&e.paid&&e.o!==o.id),{p:bp,ts:o.inv.ts||now,c:''}),pc=p0?(bp-p0.p)/p0.p:0;if(pc>mx)mx=pc;});return mx>=0.05?mx:0;};
   sentO.forEach(o=>{if(!o.inv||o.inv.ok||o.inv.credit)return;const d=invDiff(o),u=up(o);if(d&&d.over>0.005)Iv.push({o,d,u,over:1});else if(u)Iv.push({o,d,u});});Iv.sort((a,b)=>(b.o.inv.ts||0)-(a.o.inv.ts||0));
@@ -555,10 +553,7 @@ function vHome(){x2();const now=Date.now(),sod=D0(now).getTime(),eod=sod+864e5,a
   if(Qn.length)b+=sec('Questions for you',Qn.length)+grid(Qn.map(x=>{const m=x.m,f=esc(who(m.from)||'?');
     return at(esc(jobOf(m)),(x.u.length?chip('Check','a'):'')+(x.q?chip('Wants a price','a'):'')+(x.nw?chip(pl(x.nw,'new message'),'r'):''),
       x.u.length?'Not sure about '+pl(x.u.length,'line')+': "'+esc(x.u[0].slice(0,70))+'"'+(x.u.length>1?' and '+(x.u.length-1)+' more':''):x.q?f+' asked for a price, '+pl(lines(m).length,'item')+' · '+agoT(m.ts||now):f+' · '+pl(lines(m).length,'item')+' · asked '+dayName(m.ts),go('req',I(m.id)));}));
-  if(Ar.length)b+=sec('Did it arrive?',lk('All orders','orders'))+grid(Ar.slice(0,6).map(x=>{const m=x.m,one=x.os.length===1?x.os[0]:null,sn=[...new Set(x.os.map(o=>SUP(o.sup).name))].join(', '),d=x.ex.over?x.ex.first:'';
-    return at(esc(jobOf(m)),'',(sn?esc(sn)+' · ':'')+pl(lines(m).length,'item')+' for '+esc(who(m.from)||'?'),one?go('order',I(one.id)):go('req',I(m.id)),
-      '<div class="dl"><i class="'+(x.late?'h':'')+'">'+(d?'Was expected '+dY(d):x.eta&&x.eta<now?'Was expected '+dayName(x.eta):'No day was given')+'</i><span class="'+(x.late?'h':'')+'">'+(d?inTxt(d):'ordered '+(dayName(x.when)==='today'?'today':ago(x.when)+(/^\d/.test(ago(x.when))?' ago':'')))+'</span></div>');}))
-    +(Ar.length>6?'<div class="key" style="margin:0 6px">and '+(Ar.length-6)+' more on the Orders page</div>':'');
+  if(Ar.length)b+=sec('Did it arrive?',lk('All orders','orders'))+askBox(Ar.slice(0,6))+(Ar.length>6?'<div class="key" style="margin:0 6px">and '+(Ar.length-6)+' more on the Orders page</div>':'');
   if(Iv.length||noInv)b+=sec('Invoices to look at',lk('All invoices','inv'))+grid(Iv.slice(0,6).map(x=>{const o=x.o;
     return at(esc(SUP(o.sup).name),(x.over?chip($m(x.d.over)+' over','r'):'')+(x.u?chip('Price up '+Math.round(x.u*100)+'%',x.over?'a':'r'):''),'Invoice '+esc(o.inv.no||'')+' · order '+esc(o.no||'')+' · '+esc(siteName(o.site)||'No job'),go('invoice',I(o.id)),'<div class="amt"><b>'+$m(x.d.bil)+'</b></div>');}))
     +(noInv?'<div class="fold qt" onclick="'+go('inv')+'"><b>'+pl(noInv,'delivered order')+(noInv===1?' has':' have')+' no invoice yet</b><span>›</span></div>':'');
@@ -574,7 +569,7 @@ function vHome(){x2();const now=Date.now(),sod=D0(now).getTime(),eod=sod+864e5,a
   if(done.length)F('done','Done lately',done.length,grid(done.map(reqCard)));
   if(qts.length)F('q','Price only',qts.filter(m=>!m.qdone).length?qts.filter(m=>!m.qdone).length+' waiting':qts.length,grid(qts.map(quoteCard)));
   if(old.length)F('old','Old, still open',old.length,'<div class="key" style="margin:0 4px 10px">Asked more than '+OLDD+' days ago and never ordered. Not counted as late any more.</div>'+oldH);
-  F('o','All orders',A('po').length,'');F('i','All invoices',sentO.filter(o=>o.inv).length,'');
+  F('o','All orders',(A('po').filter(o=>o.st==='new').length+OG.filter(g=>!g.done).length)+' open','');F('i','All invoices',sentO.filter(o=>o.inv).length,'');
   f=f.replace('onclick="P31.fold(\'home\',\'o\')"','onclick="'+go('orders')+'"').replace('onclick="P31.fold(\'home\',\'i\')"','onclick="'+go('inv')+'"');
   if(!all.length&&!qts.length)b+='<div class="c" style="margin-top:14px">'+none('No material requests yet.')+'</div>';
   return {t,b:b+f+'<div style="height:8px"></div>'+ask+'<div class="bts"><button class="bt wd" onclick="P31.gar()">Material from the garage</button></div>'};}
@@ -731,7 +726,7 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
   /* body */
   const dt=ts=>{const d=new Date(ts),p=x=>String(x).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());};
   let left=qm?steps(s):'<div class="tm"><div><small>Needed at the job</small><b>'+(n?cap(dayName(n))+' '+tm(n):'No time set')+'</b><button class="tmb" onclick="P31.dt(\'need\',\''+m.id+'\')">'+(n?'Change':'Set the day and time')+'</button></div>'
-    +'<div><small>'+(sent.length?(ex.last&&!sent.some(o=>o.eta)?'Expected':'Arrives'):'Latest time to order')+'</small>'+(sent.length?(()=>{const e=sent.map(o=>o.eta||0).filter(Boolean).sort()[0];return e?'<b>'+cap(whenTxt(e))+'</b><span>set it on the order</span>'+(ex.last?'<span style="display:block">last item expected '+dY(ex.last)+'</span>':''):ex.last?'<b style="color:'+(ex.over?'#e92c2b':'inherit')+'">'+dY(ex.last)+'</b><span>the last item'+(ex.bo?', back ordered':'')+'</span>':'<b>Not set yet</b><span>set it on the order or on an item</span>';})():m.back?'<b>Entered later</b><span>nothing to order by</span>':'<b style="color:'+(ob&&hot(ob)?'#e92c2b':'inherit')+'">'+(ob?cap(whenTxt(ob)):'Set when it is needed')+'</b><span>'+(ob?leftTxt(ob)+(P.by.length?', from '+esc(P.by.map(g=>SUP(g.sup).name.split(' ')[0]).join(' and '))+"'s cut-off":''):'')+'</span>')+'</div></div>'+steps(s)+atJob(m);if(qm)left=steps(s);
+    +'<div><small>'+(sent.length?(ex.last&&!sent.some(o=>o.eta)?'Expected':'Arrives'):'Latest time to order')+'</small>'+(sent.length?(()=>{const e=sent.map(o=>o.eta||0).filter(Boolean).sort()[0];return e?'<b>'+cap(whenTxt(e))+'</b><span>set it on the order</span>'+(ex.last?'<span style="display:block">last item expected '+dY(ex.last)+'</span>':''):ex.last?'<b style="color:'+(ex.over?'#e92c2b':'inherit')+'">'+dY(ex.last)+'</b><span>the last item'+(ex.bo?', back ordered':'')+'</span>':'<b>Not set yet</b><span>set it on the order or on an item</span>';})():m.back?'<b>Entered later</b><span>nothing to order by</span>':'<b style="color:'+(ob&&hot(ob)?'#e92c2b':'inherit')+'">'+(ob?cap(whenTxt(ob)):'Set when it is needed')+'</b><span>'+(ob?leftTxt(ob)+(P.by.length?', from '+esc(P.by.map(g=>SUP(g.sup).name.split(' ')[0]).join(' and '))+"'s cut-off":''):'')+'</span>')+'</div></div>'+lifeSec(m)+atJob(m);if(qm)left=steps(s);   /* 12/27: one line of life in place of the five-step strip */
   const W=sent.length?[]:warns(m,C,P,B);if(W.length)left+=sec('Check before you order',W.length)+W.slice(0,6).map(x=>wn(x[0],x[0]==='r'?'!':'?',x[1])).join('');
   const LS=listSec(m,C.qs.length?C:null,C.qs.length?P:null),vw=C.qs.length&&VIEW[m.id]==='cmp'?'cmp':'list';
   let right=C.qs.length?sec('The items',LS.n)+'<div class="sw"><button class="'+(vw==='list'?'on':'')+'" onclick="P31.view(\''+m.id+'\',\'list\')">List</button><button class="'+(vw==='cmp'?'on':'')+'" onclick="P31.view(\''+m.id+'\',\'cmp\')">Compare prices</button></div>':LS.head;
@@ -745,7 +740,6 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
     +fold('pap','Papers',pdfs.length?(unread.length?unread.length+' not read yet':ps.filter(p=>p.sup).length+' of '+pdfs.length+' read'):'none yet',papH)
     +fold('his','History','',('<div class="c">'+(HISTON===m.id?'<slot name="hist"></slot>':'<button class="bt" onclick="P31.act(\'hist\',\''+m.id+'\')">Show who changed what</button>')+'</div>'));
 
-  low+=lifeSec(m);   /* 12/27: one line of life, from asked to invoice */
   /* 12/27 (Baruch: "I don't have an option to cancel or delete a request"): only while nothing was ordered from a supplier for it */
   const canC=!os.some(o=>o.st!=='new')&&m.status!=='delivered'&&!m.got;
   low+=canC?(CANC===m.id?'<div class="c" style="margin-top:14px"><b>Cancel this request?</b><div class="s" style="margin:4px 0 0">It comes off the list for everyone'+(m.from&&m.from!==(ME()||{}).id?' and '+esc(who(m.from)||'the one who asked')+' is told':'')+'.</div><div class="bts"><button class="bt p" style="background:var(--r);border-color:var(--r)" onclick="P31.cancelReq(\''+m.id+'\',1)">Yes, cancel it</button><button class="bt" onclick="P31.cancelReq(\'\')">Keep it</button></div></div>'
@@ -801,17 +795,19 @@ function ordGroups(){const B=bookC(),EMC={},em=rid=>EMC[rid]||(EMC[rid]=matOf(ri
       (o.lines||[]).forEach(l=>{n++;const it=m&&itOf(m,l.k);if(dn||(m&&!it)||(it&&lnDone(m,l.k))){arr++;return;}if(it){if(it.bo)bo++;if(it.eta){if(it.eta>=TODAY())fut=true;if(!it.bo&&(!eta||it.eta<eta))eta=it.eta;}}});});
     g.open=g.os.filter(o=>!oDone(o,m));g.done=!g.open.length;g.sum={v,est,miss,n};g.n=n;g.arr=arr;
     g.chip=g.done?{t:g.gar?'From garage':'Arrived',cl:g.gar?'':'g'}:arr>0?{t:arr+' of '+n+' arrived',cl:'a'}:bo?{t:'Back order',cl:'a'}:eta?{t:'Arriving '+dShort(eta),cl:eta<TODAY()?'d':''}:{t:way?'On the way':cnf?'Confirmed':'Ordered',cl:''};
-    g.ask=!g.done&&!fut&&now-g.t0>=ASK_AFTER&&Math.max.apply(null,g.open.map(o=>+o.askAt||0))<=now;return g;}).sort((a,b)=>b.ts-a.ts);}
+    g.eta=eta;g.late=!!eta&&eta<TODAY();g.ask=!g.done&&!fut&&(g.late||now-g.t0>=ASK_AFTER)&&Math.max.apply(null,g.open.map(o=>+o.askAt||0))<=now;return g;}).sort((a,b)=>b.ts-a.ts);}
 const grpGo=g=>g.os.length===1?go('order',"'"+g.os[0].id+"'"):go('order',"'g:"+g.key+"'");
 const grpSub=g=>esc(SUP(g.sup).name)+' · '+pl(g.n,'item')+(g.os.length>1?' · '+g.os.length+' orders in one':'')+' · '+day(g.ts)+(g.sum.est?' · our last prices':'');
 const grpAmt=g=>{const t=sumTxt(g.sum);return t?'<b>'+t+'</b>':'<small>'+(g.gar?'Garage':'No price yet')+'</small>';};
+const askRow=g=>'<div class="q9r"><div class="q9n" onclick="'+grpGo(g)+'"><b>'+esc(siteName(g.site)||'No job')+'</b><small>'+esc(shortS(g.sup))+' · '+pl(g.n-g.arr,'item')+' · '+(g.late?'was expected '+dShort(g.eta):'ordered '+day(g.t0))+'</small></div><div class="q9b"><button class="y" onclick="P31.arrQ('+Jq(g.key)+',1)">Yes</button><button onclick="P31.arrQ('+Jq(g.key)+',0)">Not yet</button></div></div>';
+const askBox=a=>'<div class="c q9">'+a.map(askRow).join('')+'</div>';
 function grpCard(g){return '<div class="card" onclick="'+grpGo(g)+'">'+ring(g.done?5:g.chip.t==='On the way'?4:3,5,g.done?'#a3a4b0':'var(--ink)')+'<div class="n"><b>'+esc(siteName(g.site)||'No job')+'</b><small>'+grpSub(g)+'</small></div><div class="amt">'+grpAmt(g)+'<br>'+chip(g.chip)+'</div></div>';}
 function vOrders(){const dr=A('po').filter(o=>o.st==='new').sort((a,b)=>b.ts-a.ts),G=ordGroups(),ask=G.filter(g=>g.ask),way=G.filter(g=>!g.done&&!g.ask),done=G.filter(g=>g.done),open=dr.length+ask.length+way.length,all=V.a==='all';
   let tot=dr.reduce((a,o)=>a+oTot(o),0),est=0;ask.concat(way).forEach(g=>{tot+=g.sum.v;est+=g.sum.est;});
   const t='<div class="hero">'+coil(open?(ask.length+way.length)/open:0,String(open),'open')+'<div><h3>'+(est?'<span style="font-size:15px;font-weight:600;letter-spacing:0">about </span>':'')+$m(tot)+'</h3><p>on order right now'+(est?', part by our last prices':'')+'</p><div class="leg"><span><i style="background:#e92c2b"></i>'+dr.length+' to send</span><span><i style="background:#8a8b98"></i>'+way.length+' coming</span>'+(ask.length?'<span><i style="background:#f0a31c"></i>'+ask.length+' to check</span>':'')+'<span><i style="background:#5a5b68"></i>'+done.length+' done</span></div></div></div>';
   if(!dr.length&&!G.length)return {t,b:'<div class="c" style="margin-top:14px">'+none('No orders yet. An order starts from the prices on a request.')+'</div>'};
   let b='';if(dr.length)b+=sec('Not sent yet',dr.length)+'<div class="grid">'+dr.map(ordCard).join('')+'</div>';
-  if(ask.length)b+=sec('Did it arrive?','ordered 2 weeks ago or more')+'<div class="c q9">'+ask.map(g=>'<div class="q9r"><div class="q9n" onclick="'+grpGo(g)+'"><b>'+esc(siteName(g.site)||'No job')+'</b><small>'+esc(shortS(g.sup))+' · '+pl(g.n-g.arr,'item')+' · ordered '+day(g.t0)+'</small></div><div class="q9b"><button class="y" onclick="P31.arrQ('+Jq(g.key)+',1)">Yes</button><button onclick="P31.arrQ('+Jq(g.key)+',0)">Not yet</button></div></div>').join('')+'</div>';
+  if(ask.length)b+=sec('Did it arrive?','late, or ordered 2 weeks ago')+askBox(ask);
   if(way.length)b+=sec('On the way',way.length)+'<div class="grid">'+way.map(grpCard).join('')+'</div>';
   if(done.length)b+=sec('Done',done.length)+'<div class="grid">'+done.slice(0,all?400:12).map(grpCard).join('')+'</div>'+(done.length>12?'<div class="bts"><button class="bt wd" onclick="'+(all?go('orders'):go('orders',"'all'"))+'">'+(all?'Show less':'Show all '+done.length)+'</button></div>':'');
   if(G.length)b+='<div class="key" style="margin:14px 6px 0">One row per supplier and job. An order closes when its items arrive.</div>';
@@ -855,7 +851,7 @@ function expOf(m){let last='',first='',bo=false;lines(m).forEach(x=>{const l=itO
 const dayDiff=y=>Math.round((new Date(y+'T12:00').getTime()-new Date(TODAY()+'T12:00').getTime())/864e5);
 const inTxt=y=>{const n=dayDiff(y);return n===0?'today':n===1?'tomorrow':n>1?'in '+n+' days':n===-1?'1 day late':(-n)+' days late';};
 const SUPS=()=>A('psup').filter(s=>s&&!s.hid);
-const oPriced=o=>(o.lines||[]).some(l=>l.p>0),oAmt=o=>oPriced(o)?$m(oTot(o)):'No price';   /* an order typed in by hand may have no price: never show it as $0.00 */
+const oPriced=o=>(o.lines||[]).some(l=>l.p>0),EMX={t:0,m:{}},emOf=rid=>{const n=Date.now();if(n-EMX.t>1500){EMX.t=n;EMX.m={};}return EMX.m[rid]||(EMX.m[rid]=matOf(rid)?estMap(matOf(rid),bookC()):{});},oAmt=o=>{if(oPriced(o)&&!(o.lines||[]).some(l=>!(l.p>0)))return $m(oTot(o));const t=sumTxt(oSum(o,emOf(o.req)));return t||'No price';};   /* 12/27: an order marked by phone shows "about $X" by our last prices, like the Orders page */   /* an order typed in by hand may have no price: never show it as $0.00 */
 const agoT=ts=>{const mn=Math.floor((Date.now()-ts)/6e4);return mn<1?'just now':ago2(ts)+' ago';};
 const hm=v=>{const p=String(v).split(':'),h=+p[0],mi=+p[1]||0;return ((h%12)||12)+':'+pad2(mi)+' '+(h<12?'AM':'PM');};
 /* an item is ordered: the time, and the count it was ordered with (so a later change of the count is seen). Through liSet, or the server keeps its older copy of the item. */
