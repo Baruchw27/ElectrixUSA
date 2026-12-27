@@ -245,11 +245,12 @@ function home(){const m=M();const pg=$('pg-mat');if(!pg)return;if(!ON(m)){try{re
   const tabs='<div class="p11tabs"><button class="'+(tabA==='open'?'on':'')+'" onclick="P11.tab(\'open\')">'+E(L('Open'))+' '+op.length+'</button><button class="'+(tabA==='done'?'on':'')+'" onclick="P11.tab(\'done\')">'+E(L('Done'))+'</button>'
     +(canHandleMat(m)?'<button class="'+(whoA==='all'?'on2':'')+'" onclick="P11.who(\''+(whoA==='all'?'mine':'all')+'\')">'+E(L(whoA==='all'?'Everyone':'Mine'))+' ⇄</button>':'')
     +'<button id="p11garbtn" onclick="P11.garage()">'+E(L('Garage'))+'</button></div>';
-  let h=topBox(tabs+headline(op));
+  let door='';try{door=P17.door('P11.newReq()',cartN());}catch(e){}   /* 12/25: owner, managers, office — "Tell the counter" + "Pick the items myself" at the top, in place of the pinned New request */
+  let h=topBox(tabs+headline(op))+door;
   {let mgr=false;try{mgr=mcIsMgr(m);}catch(e){}
    h+='<div class="p11acts">'+(mgr?'<button class="p11act" onclick="mcManOpen()"><span class="p11ic">'+I('list',19)+'</span><span>'+E(L('Manage Materials'))+'</span>'+I('chev',16,2)+'</button>':'')+'</div>';}
-  h+=list.length?list.slice(0,tabA==='done'?40:200).map(reqCard).join(''):'<div class="p11empty">'+I('box',30,1.5)+'<div>'+E(L(tabA==='open'?'Nothing open.':'Nothing done yet.'))+'</div>'+(tabA==='open'?'<small>'+E(L('Tap New request to ask for material.'))+'</small>':'')+'</div>';
-  h+='<div class="p11newwrap"><button class="p11btn p11red" id="p11new" onclick="P11.newReq()">'+I('plus',19,2.4)+E(L('New request'))+(cartN()?' <span class="p11cn2">'+cartN()+'</span>':'')+'</button></div>';
+  h+=list.length?list.slice(0,tabA==='done'?40:200).map(reqCard).join(''):'<div class="p11empty">'+I('box',30,1.5)+'<div>'+E(L(tabA==='open'?'Nothing open.':'Nothing done yet.'))+'</div>'+(tabA==='open'&&!door?'<small>'+E(L('Tap New request to ask for material.'))+'</small>':'')+'</div>';
+  if(!door)h+='<div class="p11newwrap"><button class="p11btn p11red" id="p11new" onclick="P11.newReq()">'+I('plus',19,2.4)+E(L('New request'))+(cartN()?' <span class="p11cn2">'+cartN()+'</span>':'')+'</button></div>';
   el.innerHTML=h;rAt=Date.now();requestAnimationFrame(fitNew);}
 /* the pinned New request button leaves room for the app's round buttons at the bottom right (menu, +) */
 function fitNew(){const w=document.querySelector('#p11home .p11newwrap');if(!w)return;let left=innerWidth;
