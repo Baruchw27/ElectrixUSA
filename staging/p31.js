@@ -56,9 +56,10 @@ function book(){const b={};const put=(k,name,e)=>{if(!k||!(e.p>0))return;(b[k]=b
   const H=A('pq').filter(q=>q.kind==='hist');if(H.length){const nm=new Map((D.stock||[]).filter(x=>x&&x.id).map(x=>[x.id,x]));
     H.forEach(q=>(q.rows||[]).forEach(r=>{const x=nm.get(r[0]);if(!x)return;r[1].forEach(d=>put(r[0],x.name,{p:d[1],sup:q.sup,ts:new Date(d[0]+'T12:00:00').getTime(),t0:d[3]?new Date(d[3]+'T12:00:00').getTime():0,src:'Invoice',c:d[2]||'',paid:1}));const o=b[r[0]];if(o&&r[2]>0){const a=r[1].map(d=>d[1]);o.sp=(o.sp||0)+r[2];(o.yq=o.yq||{})[q.sup]=[r[2]/(a.reduce((x,y)=>x+y,0)/a.length),r[3]];}}));
     Object.values(b).forEach(x=>{x.u=(nm.get(x.k)||{}).unit||'';});}
-  A('po').forEach(o=>(o.lines||[]).forEach(l=>{put(keyO(l),l.t,{p:l.p,sup:o.sup,ts:o.ts,src:'Order',site:o.site,q:l.q,o:o.id});
-    if(o.inv&&o.inv.lines&&o.inv.lines[l.k]>0)put(keyO(l),l.t,{p:o.inv.lines[l.k],sup:o.sup,ts:o.inv.ts,src:'Invoice '+(o.inv.no||''),site:o.site,q:l.q,o:o.id,paid:1});}));
-  A('pq').forEach(q=>{if(q.kind==='hist')return;const iv=q.kind==='invoice',m=(D.mats||[]).find(x=>x.id===q.req);const ls=q.items||lines(m);ls.forEach(l=>{const c=(q.lines||{})[l.k];if(c&&c.p>0)put(key(l),l.t,Object.assign({p:c.p,sup:q.sup,ts:iv&&q.date?new Date(q.date+'T12:00:00').getTime()||q.ts:q.ts,src:iv?'Invoice '+(q.number||''):'Quote',site:m&&m.site,q:l.q},iv?{paid:1}:{}));});});
+  A('po').forEach(o=>(o.lines||[]).forEach(l=>{const f=l.tot>0&&l.p>0&&l.q>0?l.tot/l.q/l.p:1;   /* a reel priced by the foot: what one of the item costs */
+    put(keyO(l),l.t,{p:l.p*f,sup:o.sup,ts:o.ts,src:'Order',site:o.site,q:l.q,o:o.id});
+    if(o.inv&&o.inv.lines&&o.inv.lines[l.k]>0)put(keyO(l),l.t,{p:o.inv.lines[l.k]*f,sup:o.sup,ts:o.inv.ts,src:'Invoice '+(o.inv.no||''),site:o.site,q:l.q,o:o.id,paid:1});}));
+  A('pq').forEach(q=>{if(q.kind==='hist')return;const iv=q.kind==='invoice',m=(D.mats||[]).find(x=>x.id===q.req);const ls=q.items||lines(m);ls.forEach(l=>{const c=(q.lines||{})[l.k];if(c&&c.p>0)put(key(l),l.t,Object.assign({p:c.t>0&&l.q>0?c.t/l.q:c.p,sup:q.sup,ts:iv&&q.date?new Date(q.date+'T12:00:00').getTime()||q.ts:q.ts,src:iv?'Invoice '+(q.number||''):'Quote',site:m&&m.site,q:l.q},iv?{paid:1}:{}));});});
   Object.values(b).forEach(x=>x.e.sort((a,c)=>c.ts-a.ts));return b;}
 /* 12/27 (Baruch: "how are we going to monitor if something changes price"): the newest price against the one before it, same item, same supplier, same part number (a coil is not compared with a reel).
    5% or more, changed in the last 60 days. A price that is 3× another one is a different package, not a price change. */
@@ -316,6 +317,21 @@ function clip(t){try{navigator.clipboard.writeText(t).then(()=>say('Copied'),()=
 const SRCH=ph=>'<input class="sr" id="p31q" placeholder="'+ph+'" oninput="P31.q(this.value)">';
 const hitF=()=>{const w=norm(SQ).split(' ').filter(Boolean);return s=>{const n=norm(s);return w.every(x=>n.indexOf(x)>=0);};};
 /* Prices: one chart of all the material — items down, suppliers across, the cheapest in green. Fills by itself from quotes, orders and invoices. */
+/* 12/27 (Baruch: "why doesn't Menachem see the prices right away, what we have in the system"): what we already know about the items of a request, before anyone is asked.
+   by supplier: the price for one, his newest. A line in feet against a coil / reel / stick is worked out by the foot; other unit mixes show the price for one and stay out of the total. */
+const REEL={x_c742209c5576:'s_mvb56rq060j00',x_1022398b51a0:'s_mvb56rq012rg4',x_2e2e9653f70b:'s_mvb56rq0qw7pg'};   // a 250 ft Romex coil with no price of its own: a quarter of the 1,000 ft reel
+function known(m,B){const L=lines(m),rows=[],cnt={},st=new Map((D.stock||[]).map(x=>[x.id,x])),fr=e=>Date.now()-e.ts<=60*864e5;
+  L.forEach(l=>{const k=key(l);let x=B[k],div=1,rl=false;if(!x&&REEL[k]&&B[REEL[k]]){x=B[REEL[k]];div=4;rl=true;}const it=st.get(k)||{},[q,u,t]=QN(l),iu=it.unit||u||'pc';let ok=true;
+    if(u&&u!==iu&&!(u==='each'&&iu==='pc')&&!(u==='roll'&&iu==='coil')&&!(u==='coil'&&iu==='roll')){const f=String(it.name||'').match(/(\d+)\s*ft (coil|roll|reel|stick)/);if(u==='ft'&&f)div*=+f[1];else ok=false;}
+    const by=x?bySup(x).filter(e=>norm(SUP(e.sup).name)!=='garage'&&SUP(e.sup).name!=='?').map(e=>({sup:e.sup,p:e.p/div,ts:e.ts,fr:fr(e),tot:ok?e.p/div*q:0})):[];
+    by.sort((a,b)=>(b.fr-a.fr)||a.p-b.p);by.forEach(e=>cnt[e.sup]=(cnt[e.sup]||0)+1);rows.push({l,q,u,t,k:x?x.k:k,by,ok,rl,best:by[0]||null});});
+  const sups=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]),got=rows.filter(r=>r.best&&r.ok);
+  return {rows,sups,n:rows.filter(r=>r.best).length,all:rows.length,tot:got.reduce((a,r)=>a+r.best.tot,0),old:got.filter(r=>!r.best.fr).length};}
+function knownCard(m,K){const short=s=>esc(SUP(s).name.replace(/ (Electrical|Electric|Supply|Supplies|Brothers|Inc|LLC|Corp)\b.*$/i,''));if(!K.n)return '';
+  return sec('Prices we already have',K.n+' of '+K.all+' items')+'<div class="c">'+K.rows.map(r=>'<div class="r" style="display:block"'+(r.best?' onclick="'+goQ('item',r.k)+'"':'')+'><div style="display:flex;gap:10px"><b style="flex:1">'+esc(r.t)+'</b>'+(r.best&&r.ok?'<b>'+$m(r.best.tot)+'</b>':'')+'</div>'
+    +(r.best?r.by.slice(0,4).map((e,i)=>'<div style="display:flex;gap:8px;margin-top:4px;font-size:13.5px;'+(i?'color:var(--mut)':'font-weight:600;color:'+(e.fr?'var(--g)':'var(--ink)'))+'"><span style="flex:1">'+short(e.sup)+'</span><span>'+$m(e.p)+(r.ok&&r.q!==1?' × '+r.q:'')+'</span><span style="min-width:74px;text-align:right;font-weight:500;color:'+(e.fr?'var(--mut)':'var(--a)')+'">'+(e.fr?day(e.ts):'old, '+day(e.ts))+'</span></div>').join('')
+      +(r.by.length>4?'<div class="s">and '+(r.by.length-4)+' more</div>':'')+(r.rl?'<div class="s">worked out from the 1,000 ft reel</div>':'')+(r.ok?'':'<div class="s">the price is for '+(UN[(((D.stock||[]).find(x=>x.id===r.k))||{}).unit]||'one')+', not counted in the total</div>')
+      :'<div class="s" style="margin-top:3px">No price yet</div>')+'</div>').join('')+'</div><div class="key">Our last prices, not a quote. Tap an item for its history.</div>';}
 let PM='up';
 const goQ=(t,k)=>"P31.go('"+t+"','"+esc(k).replace(/'/g,"\\'")+"')";
 const UN={pc:'one',ft:'one foot',stick:'one 10 ft stick',coil:'one coil',roll:'one roll',reel:'one reel',box:'one box',pack:'one pack'};
@@ -397,10 +413,11 @@ const stage=m=>{if(isQ(m))return m.qdone||quotesOf(m.id).length?2:1;const os=ord
 const GN=['Ready to order','Waiting for prices','Ordered','Done'],GC=['#e92c2b','#f0a31c','var(--ink)','#a3a4b0'];
 const grpOf=s=>s>=5?3:s>=3?2:s===2?0:1;
 const jobOf=m=>siteName(m.site)||String(m.addr||'').split(',')[0]||'No job picked';
+let BKC=null,BKT=0;const bookC=()=>{if(!BKC||Date.now()-BKT>1500){BKC=book();BKT=Date.now();}return BKC;};   // one reading of the prices for the whole list
 function reqCard(m){const s=stage(m),g=grpOf(s),L=lines(m),C=g<2?compare(m):null,P=C&&C.qs.length?plan(m,C):null,n=needAt(m),os=ordersOf(m.id);
   const ob=g<2&&n&&!m.back?orderBy(m,P?P.by.map(x=>x.sup):null):0,ex=g===2?expOf(m):null,np=(Array.isArray(m.pdfs)?m.pdfs:[]).length;
   let amt='',sub2='';if(g===0&&P){amt='<b>'+$m(P.tot)+'</b><br><span class="go">Order</span>';sub2=C.qs.length+' quote'+(C.qs.length>1?'s':'')+' read';}
-  else if(g===1){amt='<small class="mut">'+(np?np+' paper'+(np>1?'s':'')+' to read':'No prices yet')+'</small>';}
+  else if(g===1){amt='<small class="mut">'+(np?np+' paper'+(np>1?'s':'')+' to read':(k=>k&&k.tot>0?'about<br><b style="font-size:15px;color:var(--ink)">'+$m(k.tot)+'</b>'+(k.n<k.all?'<br>'+k.n+' of '+k.all+' items':''):'No prices yet')(known(m,bookC())))+'</small>';}
   else{const t=os.reduce((a,o)=>a+oTot(o),0);amt=t?'<b>'+$m(t)+'</b>':'';sub2=os.length?esc([...new Set(os.map(o=>SUP(o.sup).name))].join(', '))+', '+(ST[(os.find(o=>o.st!=='delivered')||os[0]).st]||'').toLowerCase():(m.status==='ordered'?'marked ordered':'');}
   let dl='';if(ob)dl='<div class="dl"><i class="'+(hot(ob)?'h':'')+'">Order by '+whenTxt(ob)+'</i><span class="'+(hot(ob)?'h':'')+'">'+leftTxt(ob)+'</span></div>';
   else if(ex&&(ex.first||ex.bo))dl='<div class="dl"><i class="'+(ex.over?'h':'')+'">'+(ex.first?(ex.over?'Was expected ':'Expected ')+dY(ex.first):'Back ordered')+'</i>'+(ex.bo&&ex.first?'<i class="bo">Back ordered</i>':'')+'<span class="'+(ex.over?'h':'')+'">'+(ex.first?inTxt(ex.first):'no day yet')+'</span></div>';
@@ -544,7 +561,7 @@ function forAdd(rid,eid){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u||!e
     say(who(eid)+' added','green');}FORPK='';FORQ='';forDraw();R(true);}
 function forRm(rid,eid){const m=reqs().find(x=>x.id===rid);if(!m||!Array.isArray(m.collab))return;const i=m.collab.indexOf(eid);if(i<0)return;m.collab.splice(i,1);ajTouch(m);R(true);}
 function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This request is gone.');const C=compare(m),P=plan(m,C),B=book(),os=ordersOf(m.id),s=stage(m),L=C.L,st=READ[m.id]||'';
-  const pdfs=(Array.isArray(m.pdfs)?m.pdfs:[]),ps=papersOf(m.id),unread=pdfs.filter(p=>p&&p.id&&!ps.some(q=>q.fileId===p.id)),n=needAt(m),sent=os.filter(o=>o.st!=='new'),nw=os.find(o=>o.st==='new');
+  const pdfs=(Array.isArray(m.pdfs)?m.pdfs:[]),ps=papersOf(m.id),unread=pdfs.filter(p=>p&&p.id&&!ps.some(q=>q.fileId===p.id)),KN=!C.qs.length&&!os.length?known(m,B):null,n=needAt(m),sent=os.filter(o=>o.st!=='new'),nw=os.find(o=>o.st==='new');
   const qm=isQ(m),ex=expOf(m),rem=qm?0:L.filter(l=>itOf(m,l.k)&&!itOrd(m,l.k)&&!os.some(o=>o.st==='new'&&(o.lines||[]).some(x=>x.k===l.k))).length,OSELF='<button class="lnk" onclick="P31.ordered(\''+m.id+'\')">I ordered it myself / on the phone</button>';
   const ob=!sent.length&&n&&!m.back&&!qm?orderBy(m,P.by.map(x=>x.sup)):0,src=qm?'':{garage:'from the garage',pickup:'picked up',deliver:'delivered to the job'}[m.src]||'';
   const tag=qm?['Price only','#3b3c47']:s>=5?['Delivered','#3b3c47']:s>=3?['Ordered','#3b3c47']:ob?['Order by '+whenTxt(ob),hot(ob)?'#e92c2b':'#3b3c47']:RUSH(m)?['Needed '+String(m.when||'now').toLowerCase(),'#e92c2b']:null;
@@ -565,6 +582,10 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
      +P.by.map((g,i)=>'<div class="ar'+(i?'':' f')+'" style="cursor:default"><span>'+esc(SUP(g.sup).name)+', '+(g.n===1?esc(g.items[0].t):g.n+' items')+'</span><b>'+$m(g.tot)+'</b></div>').join('')
      +'<button class="cta" onclick="P31.order(\''+m.id+'\')">Make the order</button>'+OSELF+(P.changed?'<button class="lnk" onclick="P31.unpick(\''+m.id+'\')">Back to the cheapest way</button>':'<div class="lnk" style="cursor:default;font-weight:500">Before tax. Nothing is sent until you send it.</div>')+'</div>';}
   else if(st==='busy')t+='<div class="ans"><div class="l">Reading the papers</div><div class="v" style="font-size:26px">About half a minute</div><div class="lnk" style="cursor:default;font-weight:500">The prices show up here by themselves.</div></div>';
+  else if(KN&&KN.n&&KN.tot>0&&!unread.length&&m.status!=='ordered'){const by={};KN.rows.forEach(r=>{if(r.best&&r.ok){const g=by[r.best.sup]=by[r.best.sup]||{sup:r.best.sup,n:0,tot:0,t:r.t};g.n++;g.tot+=r.best.tot;}});
+    t+='<div class="ans"><div class="l">'+(KN.n<KN.all?'By our last prices, '+KN.n+' of '+KN.all+' items':'By our last prices')+'</div><div class="v">about '+$m(KN.tot)+'</div>'
+     +Object.values(by).sort((a,b)=>b.tot-a.tot).map((g,i)=>'<div class="ar'+(i?'':' f')+'" style="cursor:default"><span>'+esc(SUP(g.sup).name)+', '+(g.n===1?esc(g.t):g.n+' items')+'</span><b>'+$m(g.tot)+'</b></div>').join('')
+     +'<button class="cta" onclick="'+go('ask',"'"+m.id+"'")+'">Ask for prices</button><button class="lnk" onclick="'+go('quote',"'"+m.id+"','"+((SUPS()[0]||{}).id||'')+"'")+'">Type a price from a call</button>'+OSELF+'<div class="lnk" style="cursor:default;font-weight:500">Not a quote'+(KN.old?'. '+KN.old+' of these prices '+(KN.old===1?'is':'are')+' older than 60 days':'')+'.</div></div>';}
   else t+='<div class="ans"><div class="l">'+(m.status==='ordered'?'Marked ordered, no order made here':'No prices yet')+'</div><div class="v" style="font-size:26px">'+(unread.length?unread.length+' paper'+(unread.length>1?'s':'')+' not read yet':'Ask the suppliers for a price')+'</div>'
      +(unread.length?'<button class="cta" onclick="P31.reread(\''+m.id+'\')">Read the paper'+(unread.length>1?'s':'')+'</button>':'<button class="cta" onclick="'+go('ask',"'"+m.id+"'")+'">Ask for prices</button>')+'<button class="lnk" onclick="'+go('quote',"'"+m.id+"','"+((SUPS()[0]||{}).id||'')+"'")+'">Type a price from a call</button>'+OSELF+'</div>';
   /* body */
@@ -574,7 +595,7 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
   const W=sent.length?[]:warns(m,C,P,B);if(W.length)left+=sec('Check before you order',W.length)+W.slice(0,6).map(x=>wn(x[0],x[0]==='r'?'!':'?',x[1])).join('');
   const LS=listSec(m,C.qs.length?C:null,C.qs.length?P:null),vw=C.qs.length&&VIEW[m.id]==='cmp'?'cmp':'list';
   let right=C.qs.length?sec('The items',LS.n)+'<div class="sw"><button class="'+(vw==='list'?'on':'')+'" onclick="P31.view(\''+m.id+'\',\'list\')">List</button><button class="'+(vw==='cmp'?'on':'')+'" onclick="P31.view(\''+m.id+'\',\'cmp\')">Compare prices</button></div>':LS.head;
-  right+=vw==='cmp'?chart(m,C,P,B,sent.length>0):LS.list;
+  right+=vw==='cmp'?chart(m,C,P,B,sent.length>0):LS.list;if(KN&&KN.n)right+=knownCard(m,KN);
   const papH='<div class="c">'+(pdfs.map(p=>{const q=ps.find(x=>x.fileId===p.id);return '<div class="kv"><span><b>'+esc(q&&q.sup?SUP(q.sup).name:(p.name||'paper'))+'</b><br><span class="mut" style="font-size:13px">'+(q?(q.sup?esc(q.kind||'quote')+(q.number?' '+esc(q.number):'')+', '+Object.keys(q.lines||{}).length+' of '+L.length+' items':'not a price paper'):(st==='busy'?'reading…':'not read yet'))+'</span></span>'+(q&&q.total>0?'<b style="margin-left:auto">'+$m(q.total)+'</b>':'')+(p.u?'<button type="button" class="tg" style="border:0;font-family:inherit;cursor:pointer;color:inherit" onclick="P31.act(\'pdfo\',\''+m.id+'\',\''+esc(p.id)+'\')">Open</button>':'')+'<button class="ib" aria-label="Remove this PDF" onclick="P31.act(\'pdfrm\',\''+m.id+'\',\''+esc(p.id)+'\')">✕</button></div>';}).join('')||none('No papers yet. Add the quotes here as PDFs and they are read by themselves.'))
     +(String(st).indexOf('err:')===0?'<div class="note a">The papers could not be read: '+esc(st.slice(4))+'</div>':'')
     +'<div class="bts"><button class="bt" onclick="P31.act(\'pdf\',\''+m.id+'\')">Add a PDF</button>'+(unread.length&&st!=='busy'?'<button class="bt" onclick="P31.reread(\''+m.id+'\')">Read the '+unread.length+' paper'+(unread.length>1?'s':'')+'</button>':'')+(os.length?'':'<button class="bt" onclick="'+go('ask',"'"+m.id+"'")+'">Ask for prices</button><button class="bt" onclick="'+go('quote',"'"+m.id+"','"+((C.qs[0]||{}).sup||(SUPS()[0]||{}).id||'')+"'")+'">Type a price</button>')+'</div></div>';
