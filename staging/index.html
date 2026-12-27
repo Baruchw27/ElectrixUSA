@@ -65,7 +65,7 @@ html[data-theme=dark] .pn-sl i{background:#f2f2f7;color:#111}
 #pg-punch:not(.pnopen) #punchExtra{display:none!important}
 #pg-punch #punchSched,#pg-punch #myListPunch,#pg-punch #quickExp,#pg-punch #mySites{display:none!important}
 .cfimg{display:block;max-width:230px;max-height:260px;border-radius:8px;cursor:pointer;object-fit:cover}.cfile{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,.06);cursor:pointer;min-width:190px;max-width:260px}html[data-theme=dark] .cfile{background:rgba(255,255,255,.08)}.cfic{font-size:26px;line-height:1}.cfnm{display:flex;flex-direction:column;min-width:0}.cfnm b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cfnm small{font-size:12px;opacity:.65}.crow .cclip{width:34px;margin-right:-6px}</style>
-<script>window.EX_VER='vs354c1225';</script><script src="config.js?vs291c1207"></script>
+<script>window.EX_VER='vs355c1227';</script><script src="config.js?vs291c1207"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script src="sync.js?vs353c1225"></script><script src="geofence.js?vs309c1209"></script>
 <script src="extras.js?vh59c1112"></script>
@@ -6436,12 +6436,14 @@ function mcKey(n){n=String(n||'');let m;const c=x=>String(x).padStart(6,'0');
   if((m=n.match(/^(\d+) kcmil/)))return 'B'+c(200+(+m[1]))+n;
   if((m=n.match(/^(\d+)(?:-(\d+)\/(\d+))?(?:\/(\d+))?"/))){let v=+m[1];if(m[2])v+=(+m[2])/(+m[3]);if(m[4])v=(+m[1])/(+m[4]);return 'C'+c(Math.round(v*1000))+n;}
   return 'D'+n.toLowerCase();}
-function mcSort(a,b){const x=mcKey(a.name||a),y=mcKey(b.name||b);return x<y?-1:x>y?1:0;}
+// Leviton is the company brand → it comes first inside breakers, panels, outlets, switches and plates (Baruch: "Leviton for breakers, load centers, devices and wallplates")
+function mcOurs(s){return s&&s.name&&/^(breakers|panels|receptacles|switches|wall plates)/i.test(s.cat||'')&&/leviton/i.test((s.brand||'')+' '+s.name)?0:1;}
+function mcSort(a,b){const l=mcOurs(a)-mcOurs(b);if(l&&a.cat===b.cat)return l;const x=mcKey(a.name||a),y=mcKey(b.name||b);return x<y?-1:x>y?1:0;}
 function mcNorm(s){return ' '+String(s||'').toLowerCase().replace(/[“”″]/g,'"').replace(/(\d+)\s*-\s*(\d+)(?=\b(?![\/"]))/g,(w,a,b)=>(+a<=14&&+b<=4)?a+'/'+b:w).replace(/\s+/g,' ')+' ';}
 const MC_HAY=new Map();   // search text per material (kept here, never on the synced record)
 function mcHay(s){const sig=s.name+'|'+(s.cat||'')+'|'+(s.alias||'')+'|'+(s.crev||'')+'|'+(s.brand||'')+'|'+(s.desc||'');const c=MC_HAY.get(s.id);if(c&&c.k===sig)return c.h;
   const h=mcNorm([s.name,(s.aka||[]).join(' '),s.brand,s.model,s.cat,s.alias,s.desc,(s.at&&s.at.line)||''].filter(Boolean).join(' | '));MC_HAY.set(s.id,{k:sig,h});return h;}
-function mcTokens(q){q=mcNorm(q).trim();if(!q)return [];return q.split(' ').filter(Boolean).map(w=>{const b=w.replace(/[^a-z0-9\/"#.-]/g,'');const alts=new Set([w]);(MC_SYN[b]||[]).forEach(a=>alts.add(a));if(/s$/.test(b)&&b.length>3)alts.add(b.slice(0,-1));
+function mcTokens(q){q=mcNorm(q).trim().replace(/(\d)\s*-?\s*(?:inches|inch|in)\b/g,'$1"');if(!q)return [];return q.split(' ').filter(Boolean).map(w=>{const b=w.replace(/[^a-z0-9\/"#.-]/g,'');const alts=new Set([w]);(MC_SYN[b]||[]).forEach(a=>alts.add(a));if(/s$/.test(b)&&b.length>3)alts.add(b.slice(0,-1));
     if(/^\d+a$/.test(b))alts.add(b.slice(0,-1)+'a');if(/^\d+\/\d+$/.test(b))alts.add(b);return [...alts];});}
 function mcScore(s,toks){const h=mcHay(s);const nm=mcNorm(s.name);let sc=0;for(const alts of toks){let best=0;for(const a of alts){if(nm.includes(' '+a))best=Math.max(best,6);else if(nm.includes(a))best=Math.max(best,4);else if(h.includes(a))best=Math.max(best,2);}if(!best)return 0;sc+=best;}
   if(s.fav)sc+=1.5;if((s.qty||0)>0)sc+=0.5;if(mcSec(s)==='res')sc+=0.7;else if(mcSec(s)==='spec')sc-=0.5;return sc;}
