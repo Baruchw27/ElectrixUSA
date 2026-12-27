@@ -400,7 +400,10 @@ let copyBusy=false,copyNext=null;
 // copy, but the mark next to it was still the one of the newer window, so the changes in between were never asked for again.
 // Now a window always writes its own mark together with its own copy. seen0 = the mark of the copy this window opened from.
 let seen0=null;try{seen0=JSON.parse(localStorage.getItem('ex_srvseen')||'null');}catch(e){}
-function seenNow(){try{if(lastPull)return {t:lastPull,uid:seenWho(),full:fullAt};return seen0;}catch(e){return null;}}
+// 12/27 later (the old list came back a second time): a window still running an OLDER version of the app keeps writing its copy without
+// the mark. So the mark now also records the size of the copy it belongs to (len); a mark that does not fit the copy is not trusted.
+let lastLen=-1;
+function seenNow(){try{if(lastPull)return {t:lastPull,uid:seenWho(),full:fullAt,len:lastLen};return seen0?Object.assign({},seen0,{len:lastLen}):null;}catch(e){return null;}}
 function seenPut(){try{const v=seenNow();if(v&&v.t)localStorage.setItem('ex_srvseen',JSON.stringify(v));else localStorage.removeItem('ex_srvseen');}catch(e){}}
 function copyPut(str){copyNext={v:str,at:Date.now(),seen:seenNow()};if(copyBusy)return;copyBusy=true;
   (async()=>{try{while(copyNext){const rec=copyNext;copyNext=null;const r=await idbOp('readwrite',o=>o.put(rec,'copy:'+mainKey()));
@@ -411,22 +414,25 @@ window.EX_copyDel=copyDel;
 // at start: if IndexedDB holds a newer copy than localStorage, open from it
 window.EX_copyLoad=async function(){try{return await copyLoad1();}finally{window.EX_copyWait=false;}};
 async function copyLoad1(){try{const lsAt=+(localStorage.getItem('ex_copyAt_ls')||0)||0;
+    // does the mark belong to the quick copy this window opened from? (same size as when the mark was written)
+    let lsOk=false;try{const c=localStorage.getItem(KEY),sv=JSON.parse(localStorage.getItem('ex_srvseen')||'null');lsOk=!!(c&&sv&&sv.len===c.length);}catch(e){}
+    const distrust=()=>{if(!lsOk){try{localStorage.removeItem('ex_srvseen');}catch(e){}seen0=null;}return false;};   // no trusted mark → the start downloads everything
     const rec=await Promise.race([idbOp('readonly',o=>o.get('copy:'+mainKey())),new Promise(r=>setTimeout(()=>r(null),2500))]);
-    if(!rec||typeof rec.v!=='string'||!(rec.at>lsAt))return false;const d=JSON.parse(rec.v);if(!d||!Array.isArray(d.emps))return false;
+    if(!rec||typeof rec.v!=='string'||!(rec.at>lsAt||(!lsOk&&rec.seen&&rec.seen.t)))return distrust();const d=JSON.parse(rec.v);if(!d||!Array.isArray(d.emps))return distrust();
     D=d;
     // the "copy matches the server up to…" mark must not be newer than this copy, or the quick start would skip changes
     // 12/24: a copy that carries its own mark brings it along (see copyPut); an older copy without one keeps the old check
     try{if('seen' in rec){if(rec.seen&&rec.seen.t)localStorage.setItem('ex_srvseen',JSON.stringify(rec.seen));else localStorage.removeItem('ex_srvseen');}
       else{const sv=JSON.parse(localStorage.getItem('ex_srvseen')||'null');if(sv&&sv.t>rec.at+60000)localStorage.removeItem('ex_srvseen');}}catch(e){try{localStorage.removeItem('ex_srvseen');}catch(_){}}
     try{seen0=JSON.parse(localStorage.getItem('ex_srvseen')||'null');}catch(e){seen0=null;}
-    log('opened from IndexedDB copy',Math.round(rec.v.length/1024)+' KB');return true;}catch(e){log('copy load',e);return false;}}
-function localSave(){if(window.EX_copyWait)return false;let ok=false;const str=JSON.stringify(D);try{localStorage.setItem(KEY,str);ok=true;localStorage.setItem('ex_copyAt_ls',String(Date.now()));}catch(e){}
+    log('opened from IndexedDB copy',Math.round(rec.v.length/1024)+' KB');return true;}catch(e){log('copy load',e);try{localStorage.removeItem('ex_srvseen');}catch(_){}seen0=null;return false;}}
+function localSave(){if(window.EX_copyWait)return false;let ok=false;const str=JSON.stringify(D);try{localStorage.setItem(KEY,str);ok=true;localStorage.setItem('ex_copyAt_ls',String(Date.now()));}catch(e){}lastLen=ok?str.length:-1;
   if(!ok){try{localStorage.removeItem(KEY);localStorage.removeItem('ex_copyAt_ls');}catch(e){}}
   seenPut();copyPut(str);if(Object.keys(queue).length&&st.qStored===false)saveQ();return ok||!!window.indexedDB;}
 // quick start (11/6): remember up to when this phone's copy matches the server, so the next start downloads only what changed
 let fullAt=0,pullAt=0,fullTry=0;   // pullAt: change time of the newest row of the last full download (becomes lastPull once those rows are applied)
 function seenWho(){try{return String(cachedEmail()||'').toLowerCase();}catch(e){return '';}}
-function seenSave(ok){try{if(!ok||!lastPull){localStorage.removeItem('ex_srvseen');return;}localStorage.setItem('ex_srvseen',JSON.stringify({t:lastPull,uid:seenWho(),full:fullAt}));}catch(e){}}
+function seenSave(ok){try{if(!ok||!lastPull){localStorage.removeItem('ex_srvseen');return;}localStorage.setItem('ex_srvseen',JSON.stringify({t:lastPull,uid:seenWho(),full:fullAt,len:lastLen}));}catch(e){}}
 
 // ---------- pull ----------
 // History the phone keeps only for a while (see pruneOld in the app): download just the recent part, so the start-up
@@ -477,7 +483,7 @@ async function pullAll(){const rows=[];const PAGE=1000;
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','punches').gt('updated_at',since).gte('data->>in',String(lim-2*864e5))),
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').eq('coll','travel').gt('updated_at',since).gte('data->>date',limD)),
     pages(()=>sb.from('records').select('coll,id,data,deleted,updated_at').in('coll',HIST_COLLS.filter(k=>k!=='punches'&&k!=='travel')).gt('updated_at',since))]);
-  pullAt=srvTime(rows,t0);fullAt=Date.now();try{localStorage.setItem('ex_heal','1227');}catch(e){}st.okAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
+  pullAt=srvTime(rows,t0);fullAt=Date.now();try{localStorage.setItem('ex_heal','1227b');}catch(e){}st.okAt=Date.now();try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}return rows;}
 // signed in but the server no longer lets this person in (turned off by the office): wipe this phone's copy and go to sign-in
 async function turnedOff(){let member=true;try{const r=await withTO(sb.rpc('is_member'),6000,'access check');if(r&&!r.error&&r.data===false){const t=await withTO(sb.rpc('no_team_yet'),6000,'team check');member=!!(t&&t.data===true);}}catch(e){return false;}
   if(member)return false;
@@ -805,7 +811,7 @@ async function quickStart(){let sv=null;try{sv=JSON.parse(localStorage.getItem('
   try{rows=await pullSince(since,'quick start');}
   catch(e){try{if(ch&&sb.removeChannel)await withTO(sb.removeChannel(ch),3000,'reconnect');}catch(x){}throw e;}
   // once per phone after this fix: check the whole copy against the server in the background, so one that already missed changes is repaired
-  const mark=rows.length?srvTime(rows,t0):sv.t;let healed=false;try{healed=localStorage.getItem('ex_heal')==='1227';}catch(e){}fullAt=healed?(+sv.full||0):0;try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}
+  const mark=rows.length?srvTime(rows,t0):sv.t;let healed=false;try{healed=localStorage.getItem('ex_heal')==='1227b';}catch(e){}fullAt=healed?(+sv.full||0):0;try{localStorage.setItem('ex_lastseen',String(t0));}catch(e){}
   rows.forEach(r=>{if(r.coll==='stock'&&!r.deleted&&r.data&&queue[r.coll+'\u0001'+r.id]&&window.EX_stockFromServer)window.EX_stockFromServer(r.id,r.data.qty,null,r.data.qv);});
   const fresh=dropOld(rows).filter(r=>!queue[r.coll+'\u0001'+r.id]&&!((liveAt[r.coll+'\u0001'+r.id]||0)>=t0));
   const meChanged=fresh.some(r=>r.coll==='emps'&&r.id===window.EX_ME);
