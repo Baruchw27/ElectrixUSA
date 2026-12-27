@@ -202,6 +202,25 @@ async function selfCheck(req: Request) {
   return json(res);
 }
 
+// 12/27 (Baruch: "you're gonna send me a list with all the questions"): material-order conversations are remembered on the server — who, what he said,
+// what the AI asked and what he answered — for the Friday list. Only conversations that touched material; only the words, no tool results.
+const MAT_TOOLS = new Set(["find_material", "create_material_request", "add_catalog_item", "remember_word"]);
+async function logOrder(emp: string, messages: any[], j: any) {
+  if (j.stop_reason === "tool_use" || j.stop_reason === "pause_turn") return;                    // the AI is still working: wait for its answer
+  const all = messages.concat([{ role: "assistant", content: j.content ?? [] }]);
+  const blocks = (m: any) => typeof m.content === "string" ? [{ type: "text", text: m.content }] : Array.isArray(m.content) ? m.content : [];
+  const used = all.flatMap((m: any) => m.role === "assistant" ? blocks(m).filter((c: any) => c.type === "tool_use") : []);
+  if (!used.some((c: any) => MAT_TOOLS.has(c.name))) return;
+  const turns: any[] = [];
+  for (const m of all) {
+    const t = blocks(m).filter((c: any) => c.type === "text" && c.text).map((c: any) => c.text).join("\n").trim().slice(0, 1500);
+    if (t) turns.push({ w: m.role === "assistant" ? "ai" : "me", t });
+  }
+  const card = used.filter((c: any) => c.name === "create_material_request").pop();
+  const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  await Promise.race([adm.rpc("ask_log_put", { p_emp: emp, p_turns: turns.slice(-60), p_items: card?.input?.items ?? null }), new Promise((r) => setTimeout(r, 2500))]);
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.headers.get("x-push-secret")) return await selfCheck(req);
@@ -234,5 +253,6 @@ Deno.serve(async (req) => {
     const busy = [429, 500, 503, 529].includes(r.status);
     return json({ error: msg, status: r.status, busy, wait: Number(r.headers.get("retry-after")) || 0 }, busy ? 503 : 502);
   }
+  try { await logOrder(me.id, Array.isArray(body.messages) ? body.messages : messages, j); } catch (_) { /* the log never stands in the way of an answer */ }
   return json({ content: j.content ?? [], stop_reason: j.stop_reason });
 });
