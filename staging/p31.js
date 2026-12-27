@@ -184,7 +184,24 @@ const CSS=`#p31{--card:#fff;--ink:#212229;--mut:#6e6f7b;--soft:#f1f1f4;--soft2:#
 #p31 .n3 small.od{color:var(--ink);font-weight:600;margin-top:2px}
 #p31 .n3 small.od u{text-decoration:underline;text-decoration-color:var(--bd);text-underline-offset:3px;cursor:pointer;font-weight:600}
 #p31 .n3 small.od u.lt{color:#e92c2b;text-decoration-color:#e92c2b}
-#p31 .dl i.bo,#p31 .tg.bo{background:#e92c2b;color:#fff}`;
+#p31 .dl i.bo,#p31 .tg.bo{background:#e92c2b;color:#fff}
+#p31 .tg.d{background:var(--rbg);color:var(--r)}#p31 .tg.q8{background:none;box-shadow:inset 0 0 0 1.5px var(--bd);color:var(--mut)}
+#p31 .bt.dkb{background:var(--inv);border-color:var(--inv);color:var(--invt)}#p31 .bt.dkb span,#p31 .g6b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#p31 .g6b{margin-top:12px}
+#p31 .g6{padding:14px 16px 16px}#p31 .g6h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px}#p31 .g6h>div:first-child{min-width:0}#p31 .g6h b{font-size:16px;font-weight:700;display:block}#p31 .g6h small{font-size:12.5px;color:var(--mut);display:block}
+#p31 .g6t{text-align:right;flex:0 0 auto}#p31 .g6t b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+#p31 .li4{display:flex;align-items:center;gap:9px;padding:7px 0;min-height:52px;border-top:1px solid var(--soft);font-size:14px;line-height:1.25}#p31 .li4.on{background:var(--rbg);margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:12px;border-top-color:transparent}#p31 .li4.on+.li4{border-top-color:transparent}
+#p31 .li4[onclick]{cursor:pointer}#p31 .q4{width:38px;flex:0 0 auto;font-weight:800;font-size:14px}#p31 .q4 small{font-weight:600;font-size:10.5px;color:var(--mut)}#p31 .n4{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}#p31 .n4[onclick]{cursor:pointer}#p31 .n4 small{display:block;font-size:12px;font-weight:500;color:var(--mut);margin-top:2px}#p31 .st4{margin-top:5px;line-height:1}
+#p31 .p4{text-align:right;flex:0 0 auto;white-space:nowrap}#p31 .p4 b{font-weight:700;font-variant-numeric:tabular-nums}#p31 .p4 b.old{color:var(--a)}#p31 .p4 small{font-size:12px;color:var(--mut)}
+#p31 .mv{font:inherit;font-size:13.5px;font-weight:700;color:#e92c2b;background:none;border:0;min-height:44px;padding:0 0 0 4px;white-space:nowrap;cursor:pointer;flex:0 0 auto}#p31.dk .mv,#p31.dk .sl7{color:#ff6b61}
+#p31 .sl7{font:inherit;font-size:13.5px;font-weight:700;color:#e92c2b;background:none;border:0;min-height:44px;margin:-13px 0;padding:0 0 0 14px;white-space:nowrap;cursor:pointer}#p31 .hd7{display:flex;justify-content:space-between;align-items:center;margin:0 4px 10px;font-size:13px;color:var(--mut)}#p31 .hd7 .sl7{margin:-8px 0}
+#p31 .cb{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid var(--bd);background:var(--card);position:relative}#p31 .cb.on{background:#e92c2b;border-color:#e92c2b}#p31 .cb.on:after{content:"";position:absolute;left:7px;top:3px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+#p31 .ck7{justify-content:flex-start;gap:10px}#p31 .ck7 .q4{font-size:14px}
+#p31 .bar7{position:sticky;bottom:10px;z-index:5;background:#212229;color:#fff;border-radius:22px;padding:16px;margin:4px 0 10px;box-shadow:0 10px 30px rgba(0,0,0,.28)}#p31.dk .bar7{background:#2e2f39}#p31 .bar7>b{display:block;font-size:16px;font-weight:800}#p31 .bar7>small{display:block;font-size:13px;color:#b9bac4;margin-top:1px}
+#p31 .b7g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}#p31 .b7{font:inherit;font-size:14px;font-weight:700;min-height:48px;padding:0 6px;border-radius:14px;border:0;background:#3b3c47;color:#fff;white-space:nowrap;cursor:pointer}#p31.dk .b7{background:#454652}#p31 .b7.fw{grid-column:1/-1}#p31 .b7.p{background:#e92c2b}#p31 .b7.o{background:none;box-shadow:inset 0 0 0 1.5px #5a5b68}
+#p31 .lk7{font:inherit;font-size:13.5px;font-weight:700;color:var(--mut);background:none;border:0;min-height:44px;width:100%;margin-top:4px;cursor:pointer;flex:0 0 auto}
+#p31 .q9{padding:4px 16px}#p31 .q9r{display:flex;align-items:center;gap:8px 10px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--soft)}#p31 .q9r:first-child{border-top:0}#p31 .q9n{flex:1 1 150px;min-width:0;cursor:pointer}#p31 .q9n b{font-size:15.5px;font-weight:700;display:block}#p31 .q9n small{font-size:12.5px;color:var(--mut);display:block}
+#p31 .q9b{display:flex;gap:8px;flex:0 0 auto}#p31 .q9b button{font:inherit;font-size:14px;font-weight:700;min-height:44px;padding:0 16px;border-radius:22px;border:0;background:var(--soft);color:var(--ink);white-space:nowrap;cursor:pointer}#p31 .q9b button.y{background:var(--gbg);color:var(--g)}
+#p31 table.t9 td.e9{color:var(--mut)}`;
 const TABS=[['home','Requests'],['orders','Orders'],['inv','Invoices'],['prices','Prices'],['sups','Suppliers'],['jobs','Jobs']];
 const PARENT={req:'home',quote:'req',ask:'req',order:'orders',send:'order',invoice:'inv',item:'prices',sup:'sups',job:'jobs'};
 const TOPOF=t=>{while(PARENT[t])t=PARENT[t];return t;};
@@ -212,8 +229,8 @@ function R(keep){const n=$('p31n');if(!n)return;const el=$('p31'),sc=scroller(),
   if(typeof h==='string')h={t:'',b:'<div style="height:14px"></div>'+h};const tp=$('p31t');if(tp.__h!==h.t){tp.innerHTML=h.t||'';tp.__h=h.t;}$('p31b').innerHTML=h.b||'';if(keep&&sc)sc.scrollTop=y;try{if(CHAT&&!(V.tab==='req'&&V.a===CHAT))CHAT='';chatBtn();chatDraw();}catch(e){}try{if(FORPK&&!(V.tab==='req'&&V.a===FORPK)){FORPK='';forDraw();}}catch(e){}}
 function nav(tab,a,b){if(tab==='back'||tab==='reqs'||tab==='today')tab='home';if(!SR||!document.getElementById('p31h')){open();}if(!PARENT[tab])HIST=[];else if(V&&V.tab&&!(V.tab===tab&&V.a===a))HIST.push(V);if(HIST.length>12)HIST.shift();V={tab,a,b};SQ='';EDITK='';SX=null;R();try{sxDraw();}catch(e){}try{const h=document.getElementById('p31h'),sc=scroller();if(sc&&h){const top=h.getBoundingClientRect().top;if(top<0)sc.scrollTop+=top;}}catch(e){}}
 
-const reqState=m=>{const os=ordersOf(m.id),qs=quotesOf(m.id);if(os.length)return os.every(o=>o.st==='delivered')?['Delivered','g']:os.some(o=>o.st==='new')?['Order not sent','d']:['Ordered','g'];
-  if(m.status==='delivered')return ['Delivered','g'];if(m.status==='ordered')return ['Ordered',''];return qs.length?[qs.length+' quote'+(qs.length>1?'s':''),'a']:['Not ordered','d'];};
+const reqState=m=>{const os=ordersOf(m.id),qs=quotesOf(m.id),ar=reqArr(m);if(m.got||(ar.n&&ar.a===ar.n))return ['Arrived','g'];if(ar.a)return [ar.a+' of '+ar.n+' arrived','a'];if(os.length)return os.every(o=>o.st==='delivered')?['Arrived','g']:os.some(o=>o.st==='new')?['Order not sent','d']:['Ordered','g'];
+  if(m.status==='delivered')return ['Arrived','g'];if(m.status==='ordered')return ['Ordered',''];return qs.length?[qs.length+' quote'+(qs.length>1?'s':''),'a']:['Asked','d'];};
 const reqRow=m=>{const s=reqState(m),L=lines(m);return row(esc(siteName(m.site)||m.addr||'No job')+' · '+L.length+' line'+(L.length===1?'':'s'),esc(who(m.from))+' · '+day(m.ts)+' '+tm(m.ts)+(m.when?' · '+esc(m.when):'')+(m.note?' · "'+esc(String(m.note).slice(0,60))+'"':''),ch(s[0],s[1]),'',go('req',"'"+m.id+"'"));};
 const openReqs=()=>reqs().filter(m=>!isQ(m)&&m.status!=='delivered'&&!m.got&&!ordersOf(m.id).some(o=>o.st!=='new'));
 function invDiff(o){if(!o.inv)return null;let ord=num(o.fee),bil=num(o.inv.fee);(o.lines||[]).forEach(l=>{ord+=l.p*Q(l);bil+=(o.inv.lines&&o.inv.lines[l.k]>0?o.inv.lines[l.k]:l.p)*Q(l);});if(o.inv.total>0)bil=o.inv.total;if(!oPriced(o))return {ord:0,bil,over:0,np:1};return {ord,bil,over:bil-ord};}
@@ -409,7 +426,7 @@ async function readPapers(m,force){try{const have=new Set(papersOf(m.id).map(q=>
   READ[m.id]='ok';}catch(e){READ[m.id]='err:'+(e.message||e);}R(true);}
 
 /* ───── Requests: the first page ───── */
-const stage=m=>{if(isQ(m))return m.qdone||quotesOf(m.id).length?2:1;const os=ordersOf(m.id).filter(o=>o.st!=='new');if(m.got||m.status==='delivered'||m.st==='completed'||(os.length&&os.every(o=>o.st==='delivered')))return 5;if(os.some(o=>o.st==='way'))return 4;if(os.length||m.status==='ordered')return 3;return quotesOf(m.id).length?2:1;};
+const stage=m=>{if(isQ(m))return m.qdone||quotesOf(m.id).length?2:1;const os=ordersOf(m.id).filter(o=>o.st!=='new');if(m.got||m.status==='delivered'||m.st==='completed'||(os.length&&os.every(o=>o.st==='delivered')&&!lines(m).some(l=>itOf(m,l.k)&&!lnDone(m,l.k))))return 5;if(os.some(o=>o.st==='way'))return 4;if(os.length||m.status==='ordered')return 3;return quotesOf(m.id).length?2:1;};
 const GN=['Ready to order','Waiting for prices','Ordered','Done'],GC=['#e92c2b','#f0a31c','var(--ink)','#a3a4b0'];
 const grpOf=s=>s>=5?3:s>=3?2:s===2?0:1;
 const jobOf=m=>siteName(m.site)||String(m.addr||'').split(',')[0]||'No job picked';
@@ -471,12 +488,13 @@ function listSec(m,C,P){const meU=ME();let its=null;try{its=liItems(m);}catch(e)
     return '<div class="li3">'+''
      +'<b class="q3">'+esc(dq[0])+(dq[1]?'<small> '+esc(UL(dq[1]))+'</small>':'')+'</b><div class="n3"'+(ed?' onclick="P31.act(\'editk\','+A+','+K+')"':'')+'>'+esc(dq[2])+(i.cu?' <span class="tg">custom</span>':'')+(state?' '+state:'')+(i.desc?'<small>'+esc(i.desc)+'</small>':'')+odH+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'')+'</div>'
      +(c?'<div class="p3"><b>'+$m(c.tot)+'</b><small>'+short(sp)+'</small></div>':'')+'</div>';};
-  const hd=sec('The list',(pr&&nd?pr.d+' of '+pr.n+' ready':its.length+' item'+(its.length===1?'':'s'))+(ed?' · tap an item to change it':''));let h='<div class="c" style="padding-top:8px;padding-bottom:10px">'
+  let hd=sec('The list',(pr&&nd?pr.d+' of '+pr.n+' ready':its.length+' item'+(its.length===1?'':'s'))+(ed?' · tap an item to change it':''));let h='<div class="c" style="padding-top:8px;padding-bottom:10px">'
     +(shown.map(rowH).join('')||none(its.length?'Everything is ready.':'No items yet.'))
     +(ed?'<div class="wr" style="margin-top:12px"><textarea id="p31new" class="i" rows="1" placeholder="Type materials, one per line, like 25x 3-way switches" style="border-radius:14px"></textarea><button aria-label="Add" onclick="P31.act(\'add\','+A+')">+</button></div>':'')
     +'<div class="bts">'+(ed?'<button class="bt" onclick="P31.act(\'pickm\','+A+')">Add from the material list</button><button class="bt" onclick="P31.act(\'custom\','+A+')">Add a custom item</button>':'')
     +(tk?'<button class="bt" onclick="P31.act(\'miss\','+A+')">'+(MISS?'Show all items':'Show missing only')+'</button>':'')
     +(canPu&&its.some(i=>(N(i.pk)||0)<(N(i.q)||1))?'<button class="bt" onclick="P31.act(\'pu\','+A+')">'+esc(puL)+'</button>':'')+(mgr?'<button class="bt" onclick="P31.act(\'man\','+A+')">Manage materials</button>':'')+'</div></div>';
+  {const N6=list6(m,C,P,{its,ed,prep,rowH,UL,N,canPu,mgr,puL,tk});if(N6){hd=N6.hd;h=N6.h;}}   /* 12/27: by supplier, one word per item, pick many */
   /* details: job, sent to, where from, status */
   const opt=(cur,v,l)=>'<option value="'+esc(v)+'"'+(String(cur)===String(v)?' selected':'')+'>'+esc(l)+'</option>';
   let sites=[];try{sites=(typeof visSites==='function'?visSites():D.sites)||[];}catch(e){sites=D.sites||[];}
@@ -536,7 +554,7 @@ function atJob(m){const col=(Array.isArray(m.collab)?m.collab:[]),arr=(Array.isA
   const inp='<input type="file" accept="image/*" capture="environment" multiple hidden onchange="P31.arrAdd(\''+id+'\',this)">';
   return '<div class="c aj" style="margin-top:12px"><h2>At the job</h2><div class="ajf"><small>For</small>'+col.map(x=>'<span class="ajc">'+esc(who(x)||'?')+'<button aria-label="Remove '+esc(who(x))+'" onclick="P31.forRm(\''+id+'\',\''+esc(x)+'\')">✕</button></span>').join('')+'<button class="ajc add" onclick="P31.forPick(\''+id+'\')">+ Add person</button></div>'
    +(m.got?'<div class="ajok"><i>✓</i><div><b>Arrived</b><small>'+cap(dayName(m.got.at))+' '+tm(m.got.at)+' · '+esc(who(m.got.by)||'?')+'</small></div></div>'+th+(arr.length<AJ_MAX?'<label class="bt ajp">Add another picture'+inp+'</label>':'')
-     :th+(arr.length<AJ_MAX?'<label class="ajcam">'+AJ_CAM+'<span>'+(arr.length?'Add another picture':'Take a picture of the material')+'</span>'+inp+'</label>':'')+'<button class="bt p wd" onclick="P31.here(\''+id+'\')">It\'s here</button>')+'</div>';}
+     :th+(arr.length<AJ_MAX?'<label class="ajcam">'+AJ_CAM+'<span>'+(arr.length?'Add another picture':'Take a picture of the material')+'</span>'+inp+'</label>':'')+(reqArr(m).w?'<button class="bt p wd" onclick="P31.came(\''+id+'\')">What came?</button>':'<button class="bt p wd" onclick="P31.here(\''+id+'\')">It\'s here</button>'))+'</div>';}
 function arrAdd(rid,inp){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u)return;const have=(Array.isArray(m.arr)?m.arr:[]).length;let fs=Array.from(inp.files||[]).filter(f=>!f.type||/^image\//.test(f.type));if(!fs.length)return;
   if(have+fs.length>AJ_MAX){say('Up to '+AJ_MAX+' pictures');fs=fs.slice(0,Math.max(0,AJ_MAX-have));}const wasGot=!!m.got;let told=false;
   fs.forEach(f=>{try{shrink(f,d=>{if(!d)return;if(!Array.isArray(m.arr))m.arr=[];if(m.arr.length>=AJ_MAX)return;m.arr.push({d,by:u.id,ts:Date.now()});ajTouch(m);
@@ -562,7 +580,7 @@ function forAdd(rid,eid){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u||!e
 function forRm(rid,eid){const m=reqs().find(x=>x.id===rid);if(!m||!Array.isArray(m.collab))return;const i=m.collab.indexOf(eid);if(i<0)return;m.collab.splice(i,1);ajTouch(m);R(true);}
 function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This request is gone.');const C=compare(m),P=plan(m,C),B=book(),os=ordersOf(m.id),s=stage(m),L=C.L,st=READ[m.id]||'';
   const pdfs=(Array.isArray(m.pdfs)?m.pdfs:[]),ps=papersOf(m.id),unread=pdfs.filter(p=>p&&p.id&&!ps.some(q=>q.fileId===p.id)),KN=!C.qs.length&&!os.length?known(m,B):null,n=needAt(m),sent=os.filter(o=>o.st!=='new'),nw=os.find(o=>o.st==='new');
-  const qm=isQ(m),ex=expOf(m),rem=qm?0:L.filter(l=>itOf(m,l.k)&&!itOrd(m,l.k)&&!os.some(o=>o.st==='new'&&(o.lines||[]).some(x=>x.k===l.k))).length,OSELF='<button class="lnk" onclick="P31.ordered(\''+m.id+'\')">I ordered it myself / on the phone</button>';
+  const qm=isQ(m),ex=expOf(m),rem=qm?0:L.filter(l=>itOf(m,l.k)&&!itOrd(m,l.k)&&!os.some(o=>o.st==='new'&&(o.lines||[]).some(x=>x.k===l.k))).length,OSELF='<button class="lnk" onclick="P31.ordered(\''+m.id+'\')">All from one supplier</button>';
   const ob=!sent.length&&n&&!m.back&&!qm?orderBy(m,P.by.map(x=>x.sup)):0,src=qm?'':{garage:'from the garage',pickup:'picked up',deliver:'delivered to the job'}[m.src]||'';
   const tag=qm?['Price only','#3b3c47']:s>=5?['Delivered','#3b3c47']:s>=3?['Ordered','#3b3c47']:ob?['Order by '+whenTxt(ob),hot(ob)?'#e92c2b':'#3b3c47']:RUSH(m)?['Needed '+String(m.when||'now').toLowerCase(),'#e92c2b']:null;
   let t='<h1>'+esc(jobOf(m))+(tag?' <span class="pill" style="background:'+tag[1]+';color:#fff;font-size:13px;vertical-align:6px">'+tag[0]+'</span>':'')+(m.back&&!qm?' <span class="pill" style="background:#3b3c47;color:#fff;font-size:13px;vertical-align:6px">Entered later</span>':'')+'</h1><div class="sub">'+L.length+' item'+(L.length===1?'':'s')+' for '+esc(who(m.from)||'?')+(src?', '+src:'')+', asked '+dayName(m.ts)+' '+tm(m.ts)+'</div>';
@@ -573,8 +591,8 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
        :has?'<button class="cta" onclick="P31.priceReady('+I+')">Price is ready</button>'
        :(unread.length?'<button class="cta" onclick="P31.reread('+I+')">Read the paper'+(unread.length>1?'s':'')+'</button>':'<button class="cta" onclick="'+go('ask',I)+'">Ask for prices</button>')+'<button class="lnk" onclick="'+go('quote',I+",'"+((SUPS()[0]||{}).id||'')+"'")+'">Type a price from a call</button><button class="lnk" onclick="P31.priceReady('+I+')">Price is ready</button>')
      +'<div class="lnk" style="cursor:default;font-weight:500">'+(pr?'You sent the price in the messages. "Order it now" asks when and how, then it is a normal request.':'You write the price to '+esc(who(m.from)||'the person who asked')+' in the messages. Nothing is ordered.')+'</div></div>';}
-  else if(os.length){const ot=os.reduce((a,o)=>a+oTot(o),0);t+='<div class="ans"><div class="l">'+(nw?'Order made, not sent yet':s>=5?'Delivered':rem?'Ordered, '+rem+' item'+(rem===1?'':'s')+' still to order':'Ordered')+'</div><div class="v"'+(ot>0?'':' style="font-size:26px"')+'>'+(ot>0?$m(ot):'No price typed')+'</div>'
-     +os.map((o,i)=>'<div class="ar'+(i?'':' f')+'" onclick="'+go(o.st==='new'?'send':'order',"'"+o.id+"'")+'"><span>'+esc(SUP(o.sup).name)+', order '+esc(o.no||'')+(o.eta?'<br><span style="color:#b9bac4;font-size:13px">arrives '+whenTxt(o.eta)+'</span>':'')+'</span><b>'+ST[o.st]+'</b></div>').join('')
+  else if(os.length){const EM9=estMap(m,B),S9=os.map(o=>oSum(o,EM9)),ot=S9.reduce((a,x)=>a+(x.n-x.miss>0?x.v:0),0),oe=S9.some(x=>x.est>0);   /* 12/27: an order marked by hand shows our last prices */t+='<div class="ans"><div class="l">'+(nw?'Order made, not sent yet':s>=5?'Delivered':rem?'Ordered, '+rem+' item'+(rem===1?'':'s')+' still to order':'Ordered')+'</div><div class="v"'+(ot>0?'':' style="font-size:26px"')+'>'+(ot>0?(oe?'about ':'')+$m(ot):'No price yet')+'</div>'
+     +os.map((o,i)=>'<div class="ar'+(i?'':' f')+'" onclick="'+go(o.st==='new'?'send':'order',"'"+o.id+"'")+'"><span>'+esc(SUP(o.sup).name)+', order '+esc(o.no||'')+(o.eta?'<br><span style="color:#b9bac4;font-size:13px">arrives '+whenTxt(o.eta)+'</span>':'')+'</span><b>'+(o.st!=='new'&&oDone(o,m)?'Arrived':ST[o.st])+'</b></div>').join('')
      +(nw?'<button class="cta" onclick="'+go('send',"'"+nw.id+"'")+'">Send the order</button>':'')+(rem&&s<5?'<button class="lnk" onclick="P31.ordered(\''+m.id+'\')">Mark the other '+rem+' item'+(rem===1?'':'s')+' ordered</button>':'')+'</div>';}
   else if(C.qs.length&&P.by.length){const sav=P.changed?P.tot-P.baseTot:(P.one&&P.by.length>1?P.one.tot-P.tot:0);
     t+='<div class="ans"><div class="l">'+(P.changed?'Your order, changed by hand':P.miss.length?'Cheapest for the '+(L.length-P.miss.length)+' items that have a price':'Cheapest way to buy everything')+'</div><div class="v">'+$m(P.tot)+'</div>'
@@ -643,24 +661,65 @@ function vSend(){const o=A('po').find(x=>x.id===V.a);if(!o)return none('This ord
     +sec('After this','')+'<div class="c">'+(rest.length?'<div class="kv"><span>Next to send</span><b>'+rest.map(x=>esc(SUP(x.sup).name)+', '+$m(oTot(x))).join('<br>')+'</b></div>':'')+'<div class="kv"><span class="mut">The men will see</span><b>Ordered</b></div><div class="kv"><span class="mut">Not ordering after all?</span><button class="tg" style="border:0;font-family:inherit;cursor:pointer" onclick="P31.delOrder(\''+o.id+'\')">Remove this order</button></div></div>'};}
 
 /* ───── orders ───── */
+/* ───── orders (Idea 9): one row per supplier and request. Older one-item orders are not rewritten — they are shown rolled into one row. ───── */
 const OSTEP={new:2,ordered:3,confirmed:3,way:4,delivered:5};
 function ordCard(o){const d=invDiff(o);const tag=o.st==='new'?'<span class="go">Send</span>':o.eta&&o.st!=='delivered'?'<span class="tg g">'+cap(dayName(o.eta))+'</span>':o.st==='delivered'?(d?(d.over>0.005?'<span class="tg" style="background:var(--rbg);color:var(--r)">'+$m(d.over)+' over</span>':(d.np?'<span class="tg">Invoice in</span>':'<span class="tg g">Invoice OK</span>')):'<span class="tg a">Invoice?</span>'):'';
   return '<div class="card" onclick="'+go(o.st==='new'?'send':'order',"'"+o.id+"'")+'">'+ring(OSTEP[o.st]||3,5,o.st==='new'?'#e92c2b':o.st==='delivered'?'#a3a4b0':'var(--ink)')+'<div class="n"><b>'+esc(siteName(o.site)||'No job')+'</b><small>'+esc(SUP(o.sup).name)+', order '+esc(o.no||'')+', '+day(o.ts)+'</small></div><div class="amt"><b>'+oAmt(o)+'</b>'+(tag?'<br>'+tag:'')+'</div></div>';}
 const ordRow=o=>{const d=invDiff(o);return row(esc(SUP(o.sup).name)+' · '+esc(siteName(o.site)||'No job'),'Order '+esc(o.no||'')+' · '+day(o.ts)+' · '+(o.lines||[]).length+' lines',oAmt(o),ch(d?(d.over>0.005?$m(d.over)+' over':d.np?'Invoice in':'Invoice OK'):ST[o.st],d?(d.over>0.005?'d':'g'):o.st==='new'?'d':o.st==='delivered'?'g':''),go('order',"'"+o.id+"'"));};
-function vOrders(){const os=A('po').slice().sort((a,b)=>b.ts-a.ts),g=k=>os.filter(o=>o.st===k),open=os.filter(o=>o.st!=='delivered'),tot=open.reduce((a,o)=>a+oTot(o),0),way=g('ordered').length+g('confirmed').length+g('way').length;
-  const t='<div class="hero">'+coil(open.length?way/open.length:0,String(open.length),'open')+'<div><h3>'+$m(tot)+'</h3><p>on order right now</p><div class="leg"><span><i style="background:#e92c2b"></i>'+g('new').length+' to send</span><span><i style="background:#8a8b98"></i>'+way+' coming</span><span><i style="background:#5a5b68"></i>'+g('delivered').length+' delivered</span></div></div></div>';
-  if(!os.length)return {t,b:'<div class="c" style="margin-top:14px">'+none('No orders yet. An order starts from the prices on a request.')+'</div>'};
-  return {t,b:[['new','Not sent yet'],['way','On the way'],['confirmed','Confirmed'],['ordered','Ordered'],['delivered','Delivered']].map(x=>g(x[0]).length?sec(x[1],g(x[0]).length)+'<div class="grid">'+g(x[0]).slice(0,x[0]==='delivered'?12:99).map(ordCard).join('')+'</div>':'').join('')};}
-function vOrder(){const o=A('po').find(x=>x.id===V.a);if(!o)return none('This order is gone.');const d=invDiff(o),nx={new:null,ordered:'confirmed',confirmed:'way',way:'delivered'}[o.st];
-  const dt=ts=>{const x=new Date(ts),p=v=>String(v).padStart(2,'0');return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate())+'T'+p(x.getHours())+':'+p(x.getMinutes());};
-  const t='<h1>Order '+esc(o.no)+' <span class="pill" style="background:#3b3c47;color:#fff;font-size:13px;vertical-align:6px">'+ST[o.st]+'</span></h1><div class="sub">'+esc(SUP(o.sup).name)+', '+esc(siteName(o.site)||'No job')+(o.self?', ordered by hand':o.via?', sent by '+VIA[o.via].toLowerCase():'')+(o.cnf?', confirmation '+esc(o.cnf):'')+'</div>'
-    +'<div class="ans"><div class="l">'+(o.st==='delivered'?'Delivered':o.eta?'Arrives':'Total, before tax')+'</div><div class="v"'+(o.eta&&o.st!=='delivered'?' style="font-size:28px"':'')+'>'+(o.eta&&o.st!=='delivered'?cap(whenTxt(o.eta)):oAmt(o))+'</div>'
-    +(o.st==='new'?'<button class="cta" onclick="'+go('send',"'"+o.id+"'")+'">Send the order</button>':nx?'<button class="cta" onclick="P31.setSt(\''+o.id+'\',\''+nx+'\')">Mark: '+ST[nx].toLowerCase()+'</button>':'')+'</div>';
+const matOf=rid=>(rid&&(D.mats||[]).find(x=>x&&x.id===rid&&!x.deleted))||null;
+/* an order is done when it is marked delivered, when its request is marked arrived, or when every one of its items arrived (or is from the garage) */
+const oDone=(o,m)=>o.st==='delivered'||(!!m&&(!!m.got||m.status==='delivered'||m.st==='completed'))||(!!m&&(o.lines||[]).length>0&&o.lines.every(l=>!itOf(m,l.k)||lnDone(m,l.k)));
+const ASK_AFTER=14*864e5,ASK_AGAIN=7*864e5;
+function ordGroups(){const B=bookC(),EMC={},em=rid=>EMC[rid]||(EMC[rid]=matOf(rid)?estMap(matOf(rid),B):{}),G={},now=Date.now();
+  A('po').forEach(o=>{if(!o||o.st==='new')return;const key=o.req?o.req+'|'+o.sup:'_'+o.id;(G[key]=G[key]||{key,req:o.req||'',sup:o.sup,site:o.site||'',os:[]}).os.push(o);});
+  return Object.values(G).map(g=>{const m=matOf(g.req);g.m=m;g.os.sort((a,b)=>a.ts-b.ts);g.ts=g.os[g.os.length-1].ts;g.t0=Math.min.apply(null,g.os.map(o=>o.sentAt||o.ts||0));g.gar=isGar(g.sup);
+    let v=0,est=0,miss=0,n=0,arr=0,bo=0,eta='',way=false,cnf=false,fut=false;
+    g.os.forEach(o=>{const dn=oDone(o,m),s=oSum(o,em(o.req));v+=s.v;est+=s.est;miss+=s.miss;if(o.st==='way')way=true;if(o.st==='confirmed')cnf=true;if(+o.eta>now)fut=true;if(+o.eta>0&&!dn){const y=ymd(new Date(+o.eta));if(!eta||y<eta)eta=y;}
+      (o.lines||[]).forEach(l=>{n++;const it=m&&itOf(m,l.k);if(dn||(m&&!it)||(it&&lnDone(m,l.k))){arr++;return;}if(it){if(it.bo)bo++;if(it.eta){if(it.eta>=TODAY())fut=true;if(!it.bo&&(!eta||it.eta<eta))eta=it.eta;}}});});
+    g.open=g.os.filter(o=>!oDone(o,m));g.done=!g.open.length;g.sum={v,est,miss,n};g.n=n;g.arr=arr;
+    g.chip=g.done?{t:g.gar?'From garage':'Arrived',cl:g.gar?'':'g'}:arr>0?{t:arr+' of '+n+' arrived',cl:'a'}:bo?{t:'Back order',cl:'a'}:eta?{t:'Arriving '+dShort(eta),cl:eta<TODAY()?'d':''}:{t:way?'On the way':cnf?'Confirmed':'Ordered',cl:''};
+    g.ask=!g.done&&!fut&&now-g.t0>=ASK_AFTER&&Math.max.apply(null,g.open.map(o=>+o.askAt||0))<=now;return g;}).sort((a,b)=>b.ts-a.ts);}
+const grpGo=g=>g.os.length===1?go('order',"'"+g.os[0].id+"'"):go('order',"'g:"+g.key+"'");
+const grpSub=g=>esc(SUP(g.sup).name)+' · '+pl(g.n,'item')+(g.os.length>1?' · '+g.os.length+' orders in one':'')+' · '+day(g.ts)+(g.sum.est?' · our last prices':'');
+const grpAmt=g=>{const t=sumTxt(g.sum);return t?'<b>'+t+'</b>':'<small>'+(g.gar?'Garage':'No price yet')+'</small>';};
+function grpCard(g){return '<div class="card" onclick="'+grpGo(g)+'">'+ring(g.done?5:g.chip.t==='On the way'?4:3,5,g.done?'#a3a4b0':'var(--ink)')+'<div class="n"><b>'+esc(siteName(g.site)||'No job')+'</b><small>'+grpSub(g)+'</small></div><div class="amt">'+grpAmt(g)+'<br>'+chip(g.chip)+'</div></div>';}
+function vOrders(){const dr=A('po').filter(o=>o.st==='new').sort((a,b)=>b.ts-a.ts),G=ordGroups(),ask=G.filter(g=>g.ask),way=G.filter(g=>!g.done&&!g.ask),done=G.filter(g=>g.done),open=dr.length+ask.length+way.length,all=V.a==='all';
+  let tot=dr.reduce((a,o)=>a+oTot(o),0),est=0;ask.concat(way).forEach(g=>{tot+=g.sum.v;est+=g.sum.est;});
+  const t='<div class="hero">'+coil(open?(ask.length+way.length)/open:0,String(open),'open')+'<div><h3>'+(est?'<span style="font-size:15px;font-weight:600;letter-spacing:0">about </span>':'')+$m(tot)+'</h3><p>on order right now'+(est?', part by our last prices':'')+'</p><div class="leg"><span><i style="background:#e92c2b"></i>'+dr.length+' to send</span><span><i style="background:#8a8b98"></i>'+way.length+' coming</span>'+(ask.length?'<span><i style="background:#f0a31c"></i>'+ask.length+' to check</span>':'')+'<span><i style="background:#5a5b68"></i>'+done.length+' done</span></div></div></div>';
+  if(!dr.length&&!G.length)return {t,b:'<div class="c" style="margin-top:14px">'+none('No orders yet. An order starts from the prices on a request.')+'</div>'};
+  let b='';if(dr.length)b+=sec('Not sent yet',dr.length)+'<div class="grid">'+dr.map(ordCard).join('')+'</div>';
+  if(ask.length)b+=sec('Did it arrive?','ordered 2 weeks ago or more')+'<div class="c q9">'+ask.map(g=>'<div class="q9r"><div class="q9n" onclick="'+grpGo(g)+'"><b>'+esc(siteName(g.site)||'No job')+'</b><small>'+esc(shortS(g.sup))+' · '+pl(g.n-g.arr,'item')+' · ordered '+day(g.t0)+'</small></div><div class="q9b"><button class="y" onclick="P31.arrQ('+Jq(g.key)+',1)">Yes</button><button onclick="P31.arrQ('+Jq(g.key)+',0)">Not yet</button></div></div>').join('')+'</div>';
+  if(way.length)b+=sec('On the way',way.length)+'<div class="grid">'+way.map(grpCard).join('')+'</div>';
+  if(done.length)b+=sec('Done',done.length)+'<div class="grid">'+done.slice(0,all?400:12).map(grpCard).join('')+'</div>'+(done.length>12?'<div class="bts"><button class="bt wd" onclick="'+(all?go('orders'):go('orders',"'all'"))+'">'+(all?'Show less':'Show all '+done.length)+'</button></div>':'');
+  if(G.length)b+='<div class="key" style="margin:14px 6px 0">One row per supplier and job. An order closes when its items arrive.</div>';
+  return {t,b};}
+/* "Did it arrive?" — Yes closes the row (its items get the time, no message to anybody: it is old news), Not yet asks again in a week */
+function arrQ(key,yes){const g=ordGroups().find(x=>x.key===key);if(!g)return;const now=Date.now(),me=(ME()||{}).id;
+  if(!yes){g.open.forEach(o=>{o.askAt=now+ASK_AGAIN;(o.log=o.log||[]).push({ts:now,by:me,txt:'Not arrived yet'});});sv();say('OK, I will ask again in a week');R(true);return;}
+  const ks=[];g.open.forEach(o=>(o.lines||[]).forEach(l=>ks.push(l.k)));if(g.m)cameDo(g.m,ks,true);   /* the items first (they get the time), then whatever is still open */
+  g.open.forEach(o=>{if(o.st!=='delivered'){o.st='delivered';(o.log=o.log||[]).push({ts:now,by:me,txt:'Arrived'});}});sv();if(g.req)etaToReq(g.req);say('Closed, marked as arrived','green');R(true);}
+const lnTable=(rows,foot)=>'<table class="t9"><thead><tr><th>Qty</th><th>Item</th><th class="n">Each</th><th class="n">Line</th></tr></thead><tbody>'+rows+'</tbody>'+(foot||'')+'</table>';
+const lnRow=(o,l,m,EM)=>{const a=lnAmt(o,l,EM),it=m&&itOf(m,l.k),s=oDone(o,m)?{t:isGar(o.sup)?'From garage':'Arrived',cl:isGar(o.sup)?'':'g'}:it?lnSt(m,l.k):m?{t:'Removed',cl:''}:{t:ST[o.st]==='Delivered'?'Arrived':'Ordered',cl:''};
+  return '<tr><td style="font-weight:800;white-space:nowrap">'+l.q+' '+esc(l.u&&l.u!=='pc'?l.u:'')+'</td><td>'+esc(l.t)+'<div style="margin-top:4px">'+chip(s)+'</div></td><td class="n'+(a&&a.est?' e9':'')+'">'+(a?$m(a.p):'—')+'</td><td class="n'+(a&&a.est?' e9':'')+'" style="font-weight:700">'+(a?$m(a.v):'—')+'</td></tr>';};
+const estNote=s=>s.est?'<div class="note">'+(s.est===s.n?'These are our last prices, not a quote.':'The gray prices are our last prices, not a quote.')+' The invoice has the real ones.</div>':'';
+function vOrderG(key){const g=ordGroups().find(x=>x.key===key);if(!g)return none('These orders are gone.');const m=g.m,EM=m?estMap(m,bookC()):{},wait=m?cameKeys(m,'g:'+key).length:0,tx=sumTxt(g.sum);
+  const t='<h1>'+esc(siteName(g.site)||'No job')+' <span class="pill" style="background:#3b3c47;color:#fff;font-size:13px;vertical-align:6px">'+esc(g.chip.t)+'</span></h1><div class="sub">'+esc(SUP(g.sup).name)+', '+g.os.length+' orders shown as one</div>'
+    +'<div class="ans"><div class="l">'+(g.sum.est?'By our last prices':'Total, before tax')+'</div><div class="v"'+(tx?'':' style="font-size:26px"')+'>'+(tx||(g.gar?'From the garage':'No price yet'))+'</div>'+(wait?'<button class="cta" onclick="P31.came('+Jq(g.req)+','+Jq('g:'+key)+')">What came?</button>':'')+'</div>';
+  let rows='';g.os.forEach(o=>(o.lines||[]).forEach(l=>{rows+=lnRow(o,l,m,EM);}));
+  return {t,b:'<div class="two"><div>'+sec('What was ordered',pl(g.n,'item')+(g.arr&&!g.done?' · '+g.arr+' arrived':''))+'<div class="c">'+lnTable(rows,'<tfoot><tr><td></td><th>Total</th><td></td><td class="n" style="white-space:nowrap">'+(tx||'—')+'</td></tr></tfoot>')+estNote(g.sum)+'</div></div>'
+    +'<div>'+sec('The orders in this row',g.os.length)+'<div class="c">'+g.os.slice().reverse().map(o=>{const s=oSum(o,EM);return row('Order '+esc(o.no||''),day(o.ts)+' · '+pl((o.lines||[]).length,'item')+' · '+esc(String(((o.lines||[])[0]||{}).t||'').slice(0,40))+((o.lines||[]).length>1?', …':''),sumTxt(s)||'—','',go('order',"'"+o.id+"'"));}).join('')+'</div>'
+    +'<div class="key">Each item was marked ordered by itself, so each became its own order. From now on they go on one order.</div>'+(g.req&&m?'<div class="bts"><button class="bt" onclick="'+go('req',"'"+g.req+"'")+'">The request</button></div>':'')+'</div></div>'};}
+function vOrder(){if(String(V.a||'').indexOf('g:')===0)return vOrderG(String(V.a).slice(2));const o=A('po').find(x=>x.id===V.a);if(!o)return none('This order is gone.');const d=invDiff(o),m=matOf(o.req),EM=m?estMap(m,bookC()):{},s=oSum(o,EM),dn=o.st!=='new'&&oDone(o,m),gar=isGar(o.sup),tx=sumTxt(s);
+  const wait=m&&o.st!=='new'?cameKeys(m,o.id).length:0,nxs=dn||o.st==='new'?[]:o.st==='ordered'?['confirmed','way']:o.st==='confirmed'?['way']:[],stT=o.st==='new'?ST.new:dn?(gar?'From garage':'Arrived'):ST[o.st];
+  const t='<h1>Order '+esc(o.no)+' <span class="pill" style="background:#3b3c47;color:#fff;font-size:13px;vertical-align:6px">'+stT+'</span></h1><div class="sub">'+esc(SUP(o.sup).name)+', '+esc(siteName(o.site)||'No job')+(o.self?', ordered by hand':o.via?', sent by '+VIA[o.via].toLowerCase():'')+(o.cnf?', confirmation '+esc(o.cnf):'')+'</div>'
+    +'<div class="ans"><div class="l">'+(dn?(gar?'From the garage':'Arrived'):o.eta?'Arrives':s.est?'By our last prices':'Total, before tax')+'</div><div class="v"'+((o.eta&&!dn)||!tx?' style="font-size:28px"':'')+'>'+(o.eta&&!dn?cap(whenTxt(o.eta)):tx||(gar?'Nothing to pay':'No price yet'))+'</div>'
+    +(o.st==='new'?'<button class="cta" onclick="'+go('send',"'"+o.id+"'")+'">Send the order</button>':dn?'':wait?'<button class="cta" onclick="P31.came('+Jq(o.req)+','+Jq(o.id)+')">What came?</button>':'<button class="cta" onclick="P31.setSt(\''+o.id+'\',\'delivered\')">It arrived</button>')
+    +(nxs.length?'<div style="display:flex;gap:8px;margin-top:6px">'+nxs.map(k=>'<button class="lnk" style="min-height:44px;margin-top:0;flex:1;white-space:nowrap" onclick="P31.setSt(\''+o.id+'\',\''+k+'\')">Mark: '+ST[k].toLowerCase()+'</button>').join('')+'</div>':'')+'</div>';
   return {t,b:'<div class="two"><div><div class="tm"><div><small>Arrives</small><b>'+(o.eta?cap(dayName(o.eta))+' '+tm(o.eta):'Not set')+'</b><button class="tmb" onclick="P31.dt(\'oeta\',\''+o.id+'\')">'+(o.eta?'Change':'Set the day and time')+'</button></div><div><small>Needed at the job</small><b>'+(o.need?cap(dayName(o.need))+' '+tm(o.need):'No time set')+'</b>'+(o.eta&&o.need&&o.eta>o.need?'<span style="color:#e92c2b;font-weight:700">arrives after it is needed</span>':'')+'</div></div>'
-    +steps(OSTEP[o.st]||3)+sec('The story','')+'<div class="c">'+(o.log||[]).map(x=>'<div class="kv"><span>'+esc(x.txt)+'</span><span class="mut" style="font-size:12.5px;white-space:nowrap">'+day(x.ts)+' '+tm(x.ts)+', '+esc(who(x.by))+'</span></div>').join('')+'</div>'
+    +steps(dn?5:OSTEP[o.st]||3)+sec('The story','')+'<div class="c">'+(o.log||[]).map(x=>'<div class="kv"><span>'+esc(x.txt)+'</span><span class="mut" style="font-size:12.5px;white-space:nowrap">'+day(x.ts)+' '+tm(x.ts)+', '+esc(who(x.by))+'</span></div>').join('')+'</div>'
     +'<div class="bts">'+(o.st!=='new'?'<button class="bt" onclick="'+go('invoice',"'"+o.id+"'")+'">'+(o.inv?'Open the invoice':'Add the invoice')+'</button>':'<button class="bt" onclick="P31.delOrder(\''+o.id+'\')">Remove this order</button>')+(o.req?'<button class="bt" onclick="'+go('req',"'"+o.req+"'")+'">The request</button>':'')+'</div></div>'
-    +'<div>'+sec('What was ordered',(o.lines||[]).length+' item'+((o.lines||[]).length===1?'':'s'))+'<div class="c"><table><thead><tr><th>Qty</th><th>Item</th><th class="n">Each</th><th class="n">Line</th></tr></thead><tbody>'+(o.lines||[]).map(l=>'<tr><td style="font-weight:800;white-space:nowrap">'+l.q+' '+esc(l.u&&l.u!=='pc'?l.u:'')+'</td><td>'+esc(l.t)+'</td><td class="n">'+(l.p>0?$m(l.p):'—')+'</td><td class="n" style="font-weight:700">'+(l.p>0?$m(l.p*Q(l)):'—')+'</td></tr>').join('')+'</tbody><tfoot><tr><td></td><th>Total'+(o.fee?' (incl. '+$m(o.fee)+' delivery)':'')+'</th><td></td><td class="n">'+oAmt(o)+'</td></tr></tfoot></table>'
-    +(d&&d.np?'<div class="note">Invoice '+esc(o.inv.no||'')+': billed '+$m(d.bil)+'. No price was typed on this order.</div>':d?'<div class="note'+(d.over>0.005?' a':'')+'">Invoice '+esc(o.inv.no||'')+': ordered '+$m(d.ord)+', billed '+$m(d.bil)+(d.over>0.005?', '+$m(d.over)+' over':'')+'</div>':'')+'</div></div></div>'};}
+    +'<div>'+sec('What was ordered',pl((o.lines||[]).length,'item'))+'<div class="c">'+lnTable((o.lines||[]).map(l=>lnRow(o,l,m,EM)).join(''),'<tfoot><tr><td></td><th>Total'+(o.fee?' (incl. '+$m(o.fee)+' delivery)':'')+'</th><td></td><td class="n" style="white-space:nowrap">'+(tx||'—')+'</td></tr></tfoot>')+estNote(s)
+    +(d&&d.np?'<div class="note">Invoice '+esc(o.inv.no||'')+': billed '+$m(d.bil)+'. No price was agreed on this order'+(s.est?', only our last prices':'')+'.</div>':d?'<div class="note'+(d.over>0.005?' a':'')+'">Invoice '+esc(o.inv.no||'')+': ordered '+$m(d.ord)+', billed '+$m(d.bil)+(d.over>0.005?', '+$m(d.over)+' over':'')+'</div>':'')+'</div></div></div>'};}
 
 /* ───── 12/21 Baruch: just a price · where it was ordered · the day it is expected · the app's own day and time sheets ───── */
 const isQ=m=>!!(m&&m.quote);   /* a request that only asks for a price. ("Quote" on this page already means a supplier's price paper, so the screens say "Price only".) */
@@ -678,6 +737,159 @@ const agoT=ts=>{const mn=Math.floor((Date.now()-ts)/6e4);return mn<1?'just now':
 const hm=v=>{const p=String(v).split(':'),h=+p[0],mi=+p[1]||0;return ((h%12)||12)+':'+pad2(mi)+' '+(h<12?'AM':'PM');};
 /* an item is ordered: the time, and the count it was ordered with (so a later change of the count is seen). Through liSet, or the server keeps its older copy of the item. */
 function markOrdered(m,ks,x){const now=Date.now();(ks||[]).forEach(k=>{const l=itOf(m,k);if(!l)return;const c={od:now,oq:String(l.q==null?'':l.q)};if(x&&x.eta)c.eta=x.eta;if(x&&x.bo)c.bo=true;try{liSet(m,k,c);}catch(e){m[k]=Object.assign({},l,c);}});}
+/* ───── 12/27 Menachem's four ideas (6 who gets what · 7 mark many · 8 one word per item, "What came?" · 9 one order per supplier and job) ─────
+   New fields, all additive (an older app version ignores them): on a request line  rcv / rcvBy (the time it arrived, who said so),  gar (from the garage),
+   mvFrom (the request it was moved from);  on an order line  ep / et (our last price each / for the line — an estimate, kept apart from p / tot so it never
+   counts as an agreed price or as a new price in the price book);  on an order  askAt (do not ask "Did it arrive?" again before this time).
+   Which supplier an item sits under is the same pkDoc pick the price chart already saves. */
+const pl=(n,w)=>n+' '+w+(n===1?'':'s'),Jq=s=>esc("'"+String(s).replace(/[\\']/g,'\\$&')+"'"),r4=x=>Math.round(x*1e4)/1e4;
+const shortS=sid=>SUP(sid).name.replace(/ (Electrical|Electric|Supply|Supplies|Brothers|Inc|LLC|Corp)\b.*$/i,'');
+const GAR=()=>A('psup').find(s=>s&&norm(s.name)==='garage')||null,isGar=sid=>{const g=GAR();return !!g&&g.id===sid;};
+const lnOrd=(m,k)=>{let b=null;ordersOf(m.id).forEach(o=>{if(o.st!=='new'&&(o.lines||[]).some(x=>x.k===k)&&(!b||o.ts>b.ts))b=o;});return b;};
+const dShort=y=>{const n=dayDiff(y);return n===0?'today':n===1?'tomorrow':new Date(y+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});};
+const srcOf=m=>{try{return mcSrc(m);}catch(e){return m.src||'deliver';}};
+/* one word per item — the same six words everywhere in Purchasing: Asked · Ordered · Back order · Arriving <day> · Arrived · From garage */
+function lnSt(m,k){const l=itOf(m,k);if(!l)return {c:'gone',t:'Removed',cl:''};const o=lnOrd(m,k),od=+l.od>0||!!o;
+  if(l.gar||(o&&isGar(o.sup))||(l.done&&!od&&srcOf(m)==='garage'))return {c:'garage',t:'From garage',cl:'',o};
+  if(m.got||m.status==='delivered'||m.st==='completed'||+l.rcv>0||l.done||num(l.pk)>0||(o&&o.st==='delivered'))return {c:'arrived',t:'Arrived',cl:'g',o};
+  if(od&&l.bo)return {c:'bo',t:'Back order'+(l.eta?' · '+dShort(l.eta):''),cl:'a',o};
+  const eta=od?(l.eta||(o&&+o.eta>0?ymd(new Date(+o.eta)):'')):'';
+  if(eta)return {c:'eta',t:'Arriving '+dShort(eta),cl:eta<TODAY()?'d':'',o,eta};
+  return od?{c:'ordered',t:'Ordered',cl:'',o}:{c:'asked',t:'Asked',cl:'q8',o:null};}
+const lnDone=(m,k)=>{const c=lnSt(m,k).c;return c==='arrived'||c==='garage'||c==='gone';};
+const chip=s=>'<span class="tg '+(s.cl||'')+'">'+esc(s.t)+'</span>';
+/* how far a request is: n = items on it, a = arrived or from the garage, w = ordered and still waiting */
+function reqArr(m){let n=0,a=0,w=0;lines(m).forEach(l=>{if(!itOf(m,l.k))return;n++;const c=lnSt(m,l.k).c;if(c==='arrived'||c==='garage')a++;else if(c!=='asked')w++;});return {n,a,w};}
+function estMap(m,B){const o={};try{known(m,B||bookC()).rows.forEach(r=>{o[r.l.k]=r;});}catch(e){}return o;}
+/* what a line of an order costs: the agreed price, or our last price (kept on the line when it was marked, looked up for older orders) */
+function lnAmt(o,l,EM){if(l.p>0)return {v:l.p*Q(l),p:l.p,est:0};if(l.ep>0)return {v:+l.et>0?+l.et:l.ep*l.q,p:+l.ep,est:1};if(isGar(o.sup))return null;
+  const r=EM&&EM[l.k],e=r&&r.ok?(r.by.find(z=>z.sup===o.sup)||r.best):null;return e&&e.tot>0?{v:e.tot,p:e.p,est:1}:null;}
+function oSum(o,EM){let v=num(o.fee),est=0,miss=0,n=0;(o.lines||[]).forEach(l=>{n++;const a=lnAmt(o,l,EM);if(a){v+=a.v;if(a.est)est++;}else miss++;});return {v,est,miss,n};}
+const sumTxt=s=>s.n-s.miss<=0?'':(s.est?'about ':'')+$m(s.v);
+/* Idea 9: items marked ordered by hand from supplier S for request R go on ONE order. An order for the same R+S that was made by hand, is not delivered and has
+   no invoice yet gets the new lines ("Added 3 items"); otherwise one new order is made with all of them. */
+function placeBy(m,sid,keys,x){x=x||{};const me=(ME()||{}).id,now=Date.now(),C=compare(m),q=C.qs.find(z=>z.sup===sid),EM=estMap(m,book()),gar=!!x.gar||isGar(sid);
+  const price=l=>{const c=q&&C.cell(q,l);if(c)return {p:c.p,tot:c.tot};const r=EM[l.k],e=!gar&&r&&r.ok?(r.by.find(z=>z.sup===sid)||r.best):null;return e&&e.tot>0?{p:0,tot:0,ep:r4(e.p),et:r4(e.tot)}:{p:0,tot:0};};
+  const ks=(keys||[]).filter(k=>itOf(m,k)&&!itOrd(m,k)),Ls=C.L.filter(l=>ks.indexOf(l.k)>=0);if(!Ls.length)return null;
+  const nl=Ls.map(l=>Object.assign({k:l.k,key:key(l),t:l.t,q:l.q,u:l.u},price(l)));
+  let o=ordersOf(m.id).filter(z=>z.sup===sid&&z.self&&z.st!=='new'&&z.st!=='delivered'&&!z.inv).sort((a,b)=>b.ts-a.ts)[0]||null;const added=!!o;
+  if(o){o.lines=(o.lines||[]).concat(nl);(o.log=o.log||[]).push({ts:now,by:me,txt:'Added '+pl(nl.length,'item')});}
+  else{o={id:uid('po'),no:ordNo(),req:m.id,site:m.site||'',sup:sid,ts:now,by:me,st:'ordered',via:'phone',sentAt:now,self:1,need:needAt(m)||0,lines:nl,fee:q&&Ls.length===C.L.length?num(q.fee):0,quote:q?q.id:null,log:[{ts:now,by:me,txt:gar?'Taken from the garage':'Ordered by hand, typed in here afterwards'}]};A('po').push(o);}
+  const no=String(x.no||'').trim();if(no&&String(o.cnf||'').split(', ').indexOf(no)<0){o.cnf=o.cnf?o.cnf+', '+no:no;o.log.push({ts:now,by:me,txt:'Confirmation '+no});}
+  markOrdered(m,ks,{eta:x.day,bo:x.bo});if(gar)ks.forEach(k=>{try{liSet(m,k,{gar:1});}catch(e){m[k]=Object.assign({},m[k],{gar:1});}});
+  /* the men see "Ordered" once everything on the request is ordered (the same fields an order sent from here writes) */
+  if(TOUCH_REQ&&m.status==='open'&&lines(m).every(l=>itOrd(m,l.k))){m.status='ordered';m.st='ordered';m.stAt=now;m.stBy=me;}
+  ajTouch(m);return {o,n:nl.length,added};}
+/* Idea 8: these items came. Only the line gets a time; the request's own 'got' is set — by here(), the one place that tells the people at the job, once —
+   only when every item has arrived or is from the garage. quiet = no message (the answer to an old "Did it arrive?"). */
+function cameDo(m,keys,quiet){const u=ME()||{},now=Date.now();let n=0;(keys||[]).forEach(k=>{const l=itOf(m,k);if(!l||lnDone(m,k))return;const c={rcv:now,rcvBy:u.id};try{liSet(m,k,c);}catch(e){m[k]=Object.assign({},l,c);}n++;});
+  ordersOf(m.id).forEach(o=>{if(o.st==='new'||o.st==='delivered')return;if((o.lines||[]).length&&o.lines.every(l=>!itOf(m,l.k)||lnDone(m,l.k))){o.st='delivered';(o.log=o.log||[]).push({ts:now,by:u.id,txt:'Arrived'});}});
+  const all=!m.got&&lines(m).some(l=>itOf(m,l.k))&&lines(m).every(l=>!itOf(m,l.k)||lnDone(m,l.k));
+  if(all&&!quiet){here(m.id);etaToReq(m.id);return {n,all};}if(all)m.got={by:u.id,at:now};ajTouch(m);etaToReq(m.id);return {n,all};}
+/* the items of a request, split the way the page shows them: still to order (by supplier) and already ordered (by supplier) */
+function split6(m,C,P){const B=bookC(),EM=estMap(m,B),pd=pkDoc(m.id),pk=(pd&&pd.pick)||{},Qs=s=>C&&C.qs.find(x=>x.sup===s),LM={},T={},Dn={},drafts=ordersOf(m.id).filter(o=>o.st==='new');
+  lines(m).forEach(l=>{LM[l.k]=l;});
+  lines(m).forEach(l0=>{const k=l0.k;if(!itOf(m,k))return;const s=lnSt(m,k);
+    if(s.c!=='asked'){const g=s.o?s.o.sup:(s.c==='arrived'?'_a':s.c==='garage'?'_g':'_o');(Dn[g]=Dn[g]||{sup:g,os:{},items:[]}).items.push({k,s});if(s.o)Dn[g].os[s.o.id]=s.o;return;}
+    const dr=drafts.find(o=>(o.lines||[]).some(x=>x.k===k))||null,r=EM[k];
+    let sup=dr?dr.sup:'';if(!sup&&pk[k]&&A('psup').some(z=>z.id===pk[k]))sup=pk[k];if(!sup&&P&&P.map[k])sup=P.map[k];if(!sup&&r&&r.best&&r.ok)sup=r.best.sup;
+    let pr=null;const q=sup&&Qs(sup),c=q&&C.cell(q,LM[k]);if(c)pr={tot:c.tot,p:c.p,fr:true};else{const e=sup&&r&&r.ok&&r.by.find(z=>z.sup===sup);if(e&&e.tot>0)pr={tot:e.tot,p:e.p,fr:e.fr};}
+    const g=T[sup]=T[sup]||{sup,items:[],tot:0,old:0,draft:null};if(dr)g.draft=dr;g.items.push({k,s,pr,dr:!!dr});if(pr){g.tot+=pr.tot;if(!pr.fr)g.old++;}});
+  return {todo:Object.values(T).sort((a,b)=>(!a.sup)-(!b.sup)||b.tot-a.tot),done:Object.values(Dn).sort((a,b)=>(a.sup[0]==='_')-(b.sup[0]==='_')),LM};}
+/* Idea 7: picking many items */
+let SEL=null;const selClear=()=>{SEL=null;};
+function sel(what,k){const rid=V&&V.tab==='req'?V.a:'',m=reqs().find(x=>x.id===rid);if(!m)return;
+  if(what==='on'){SEL={rid,on:{}};EDITK='';}else if(what==='off')SEL=null;else if(!SEL||SEL.rid!==rid)return;
+  else if(what==='t'){if(SEL.on[k])delete SEL.on[k];else SEL.on[k]=1;}
+  else if(what==='all'){const ks=lines(m).filter(l=>itOf(m,l.k)).map(l=>l.k),all=ks.every(x=>SEL.on[x]);SEL.on={};if(!all)ks.forEach(x=>SEL.on[x]=1);}
+  R(true);}
+const selKeys=m=>SEL&&SEL.rid===m.id?lines(m).map(l=>l.k).filter(k=>SEL.on[k]&&itOf(m,k)):[];
+function garSup(){let g=GAR();if(!g){g={id:uid('ps'),name:'Garage',via:'phone',email:'',phone:'',rep:'',acct:'',cut:'',sameDay:'',note:'',ts:Date.now()};A('psup').push(g);}return g;}
+function bulk(what){const m=SEL&&reqs().find(x=>x.id===SEL.rid);if(!m)return;const ks=selKeys(m);if(!ks.length){say('Pick the items first');return;}
+  const todo=ks.filter(k=>!itOrd(m,k)),wait=ks.filter(k=>itOrd(m,k)&&!lnDone(m,k)),skip=n=>n?' · '+n+' skipped':'';
+  if(what==='ord'){if(!todo.length){say('Those are already ordered');return;}ordered(m.id,'','',todo);}
+  else if(what==='gar'){if(!todo.length){say('Those are already ordered');return;}const r=placeBy(m,garSup().id,todo,{gar:1});selClear();say(pl(r?r.n:0,'item')+' from the garage'+skip(ks.length-todo.length),'green');R(true);}
+  else if(what==='bo'){if(!wait.length){say(todo.length?'Mark them ordered first':'Those already arrived');return;}SX={kind:'bo7',rid:m.id,ks:wait,skip:ks.length-wait.length,day:'',bo:true,ym:TODAY().slice(0,7)};sxDraw();}
+  else if(what==='arr'){const open=ks.filter(k=>!lnDone(m,k));if(!open.length){say('Those already arrived');return;}selClear();const r=cameDo(m,open);if(!r.all){say(pl(r.n,'item')+' arrived'+skip(ks.length-open.length),'green');R(true);}}
+  else if(what==='to'){if(!todo.length){say('Ordered items stay with their order');return;}SX={kind:'to7',rid:m.id,ks:todo,skip:ks.length-todo.length};sxDraw();}
+  else if(what==='rm'){SX={kind:'rm7',rid:m.id,ks};sxDraw();}}
+/* the sheets of the four ideas: SXX draws one, SXA is what its buttons do */
+const ckRow=(on,act,inner)=>'<div class="r pk ck7'+(on?' on':'')+'" onclick="'+act+'"><i class="cb'+(on?' on':'')+'"></i>'+inner+'</div>';
+const qtyOf=(m,k)=>{const l=lines(m).find(x=>x.k===k);if(!l)return ['','',''];const d=QN(l);let u=d[1];try{u=u?(mcUnitL(u)||u):'';}catch(e){}return [d[0],u,d[2]];};
+function mvRows(S,m){const C=compare(m),L0=C.L.find(x=>x.k===S.k),r=estMap(m,bookC())[S.k],pr={},used={},w=norm(S.q).split(' ').filter(Boolean),hit=s=>{const n=norm(s);return w.every(x=>n.indexOf(x)>=0);};
+  C.qs.forEach(q=>{const c=L0&&C.cell(q,L0);if(c)pr[q.sup]={tot:c.tot,p:c.p,ts:q.ts||0,fr:true,qt:1};});if(r&&r.ok)r.by.forEach(e=>{if(!pr[e.sup]&&e.tot>0)pr[e.sup]={tot:e.tot,p:e.p,ts:e.ts,fr:e.fr};});
+  A('po').forEach(o=>{if(o.st!=='new')used[o.sup]=(used[o.sup]||0)+1;});const all=SUPS().filter(s=>norm(s.name)!=='garage'&&hit(s.name));
+  const a=all.filter(s=>pr[s.id]).sort((x,y)=>pr[x.id].p-pr[y.id].p),b=all.filter(s=>!pr[s.id]).sort((x,y)=>(used[y.id]||0)-(used[x.id]||0)||String(x.name).localeCompare(String(y.name)));
+  const one=(s,i)=>{const p=pr[s.id];return '<div class="r pk'+(S.cur===s.id?' on':'')+'" onclick="P31.sx(\'mvs\','+Jq(s.id)+')"><div><b>'+esc(s.name)+'</b><div class="s">'+(p?$m(p.p)+' each · '+(p.qt?'quote':p.fr?day(p.ts):'<span style="color:var(--a);font-weight:600">old, '+day(p.ts)+'</span>')+(i===0&&a.length>1?' · <span style="color:var(--g);font-weight:700">cheapest</span>':''):(used[s.id]?pl(used[s.id],'order')+' so far':'no price for this item'))+'</div></div>'+(p?'<b class="rt" style="align-self:center">'+$m(p.tot)+'</b>':'')+'<i class="rd"></i></div>';};
+  return (a.length?'<div class="sxl">Has a price for it, cheapest first</div>'+a.map(one).join(''):'')+(b.length?'<div class="sxl">'+(a.length?'The other suppliers':'Suppliers, most used first')+'</div>'+b.map(s=>one(s,-1)).join(''):'')
+    +(!a.length&&!b.length?none('No supplier with that name.'):'')+(w.length?'':'<div class="sxl">No order needed</div><div class="r pk" onclick="P31.sx(\'mvg\')"><div><b>From the garage</b><div class="s">We have it, nothing to buy</div></div><i class="rd"></i></div>');}
+const SXX={
+  mv:(S,m)=>{const d=qtyOf(m,S.k);return sxFrame('Who gets this item?',esc((d[0]+' '+d[1]).trim()+' · '+String(d[2]).slice(0,60)),'<input class="sr sxi" type="search" placeholder="Search a supplier" autocomplete="off" value="'+esc(S.q||'')+'" oninput="P31.sx(\'mvq\',this.value)"><div id="p31mvl">'+mvRows(S,m)+'</div>');},
+  of:(S,m)=>{const ex=ordersOf(m.id).filter(z=>z.sup===S.sup&&z.self&&z.st!=='new'&&z.st!=='delivered'&&!z.inv)[0];
+    return sxFrame('Ordered from '+shortS(S.sup),pl(S.keys.length,'item')+' · '+esc(jobOf(m))+(S.tot>0?' · about '+$m(S.tot):'')+(ex?'<br>Added to order '+esc(ex.no||'')+', the one you already have there':'<br>One order for all of them'),
+      '<div class="sxl">Order or confirmation number</div><input class="sr sxi" id="p31sno" placeholder="Optional" autocomplete="off" value="'+esc(S.no)+'" oninput="P31.sx(\'no\',this.value)"><div class="sxl" style="margin-top:16px">Arriving, if you know the day</div>'+etaH(S),
+      '<button class="bt p wd" onclick="P31.sx(\'save\')">Save</button>');},
+  came:(S,m)=>{const ks=cameKeys(m,S.scope),n=ks.filter(k=>S.on[k]).length,sp=S.scope&&S.scope.indexOf('g:')!==0?A('po').find(o=>o.id===S.scope):null,g=S.scope&&S.scope.indexOf('g:')===0?S.scope.split('|')[1]:sp?sp.sup:'';
+    if(!ks.length)return sxFrame('What came?',esc(jobOf(m)),none('Nothing is on the way for this request.')+(m.got?'':'<button class="bt wd" style="margin-top:8px" onclick="P31.sx(\'whole\')">The whole request is here</button>'));
+    return sxFrame('What came?',esc(jobOf(m))+(g?' · '+esc(shortS(g)):''),'<button class="bt p wd" onclick="P31.sx(\'cameall\')">Everything came · '+pl(ks.length,'item')+'</button><div class="sxl">Or tick only what came</div>'
+      +ks.map(k=>{const d=qtyOf(m,k),s=lnSt(m,k);return ckRow(!!S.on[k],'P31.sx(\'ck\','+Jq(k)+')','<b class="q4">'+esc(d[0])+(d[1]?'<small> '+esc(d[1])+'</small>':'')+'</b><div style="flex:1;min-width:0"><b>'+esc(d[2])+'</b><div class="s">'+(s.o?esc(shortS(s.o.sup))+' · ':'')+esc(s.t)+'</div></div>');}).join(''),
+      '<div class="bts" style="flex:0 0 auto"><button class="bt'+(n?' dkb':'')+'" style="flex:1" onclick="P31.sx(\'camesave\')">'+(n?'Save · '+n+' came':'Tick the ones that came')+'</button></div>'+(S.scope||m.got?'':'<button class="lk7" onclick="P31.sx(\'whole\')">The whole request is here</button>'));},
+  bo7:(S,m)=>sxFrame('Back order',pl(S.ks.length,'item')+' · '+esc(jobOf(m))+(S.skip?' · '+S.skip+' not ordered yet, skipped':''),etaH(S),'<button class="bt p wd" onclick="P31.sx(\'save\')">Save</button>'),
+  rm7:(S,m)=>sxFrame('Remove '+pl(S.ks.length,'item')+'?',esc(jobOf(m)),S.ks.map(k=>{const d=qtyOf(m,k);return '<div class="r" style="cursor:default"><div><b>'+esc((d[0]+' '+d[1]).trim())+' · '+esc(d[2])+'</b>'+(itOrd(m,k)?'<div class="s">Already ordered. It comes off the list, the order keeps it.</div>':'')+'</div></div>';}).join(''),
+      '<div class="bts" style="flex:0 0 auto"><button class="bt p" style="flex:1" onclick="P31.sx(\'rmyes\')">Yes, remove</button><button class="bt" style="flex:1" onclick="P31.sx(\'x\')">Keep them</button></div>'),
+  to7:(S,m)=>{const L=reqs().filter(x=>x.id!==m.id&&!isQ(x)&&!x.got&&x.status!=='delivered'&&x.st!=='completed').sort((a,b)=>((b.site===m.site)-(a.site===m.site))||(b.ts||0)-(a.ts||0)).slice(0,30);
+    return sxFrame('Move to another request',pl(S.ks.length,'item')+(S.skip?' · '+S.skip+' already ordered, they stay':''),L.length?L.map(x=>'<div class="r" onclick="P31.sx(\'tos\','+Jq(x.id)+')"><div><b>'+esc(jobOf(x))+'</b><div class="s">'+pl(lines(x).filter(l=>itOf(x,l.k)).length,'item')+' · '+esc(who(x.from)||'?')+' · asked '+day(x.ts||0)+(x.site===m.site?' · same job':'')+'</div></div><span class="rt" style="align-self:center">›</span></div>').join(''):none('No other open request to move them to.'));}};
+function cameKeys(m,scope){let only=null;if(scope){only={};const os=scope.indexOf('g:')===0?A('po').filter(o=>o.st!=='new'&&o.req+'|'+o.sup===scope.slice(2)):A('po').filter(o=>o.id===scope);os.forEach(o=>(o.lines||[]).forEach(l=>only[l.k]=1));}
+  return lines(m).map(l=>l.k).filter(k=>itOf(m,k)&&itOrd(m,k)&&!lnDone(m,k)&&(!only||only[k]));}
+const SXA={
+  mvq:(S,v)=>{S.q=String(v||'');const m=reqs().find(x=>x.id===S.rid),l=$('p31mvl');if(m&&l)l.innerHTML=mvRows(S,m);},
+  mvs:(S,v)=>{const d=pkDoc(S.rid,true);d.pick=d.pick||{};d.pick[S.k]=v;d.ts=Date.now();sv();SX=null;sxDraw();say('Moved to '+shortS(v),'green');R(true);},
+  mvg:S=>{const m=reqs().find(x=>x.id===S.rid);if(!m)return;const r=placeBy(m,garSup().id,[S.k],{gar:1});SX=null;sxDraw();if(r)say('1 item from the garage','green');R(true);},
+  ck:(S,v)=>{if(S.on[v])delete S.on[v];else S.on[v]=1;sxDraw();},
+  cameall:S=>{const m=reqs().find(x=>x.id===S.rid);if(!m)return;const ks=cameKeys(m,S.scope);SX=null;sxDraw();const r=cameDo(m,ks);if(!r.all)say(pl(r.n,'item')+' arrived','green');R(true);},
+  camesave:S=>{const m=reqs().find(x=>x.id===S.rid);if(!m)return;const ks=cameKeys(m,S.scope).filter(k=>S.on[k]);if(!ks.length){say('Tick the ones that came');return;}SX=null;sxDraw();const r=cameDo(m,ks);if(!r.all)say(pl(r.n,'item')+' arrived','green');R(true);},
+  whole:S=>{const rid=S.rid;SX=null;sxDraw();here(rid);},
+  rmyes:S=>{const m=reqs().find(x=>x.id===S.rid);if(!m)return;let n=0;S.ks.forEach(k=>{if(!itOf(m,k))return;try{liSet(m,k,{gone:true});}catch(e){m[k]=Object.assign({},m[k],{gone:true});}n++;});ajTouch(m);SX=null;selClear();sxDraw();say(pl(n,'item')+' removed','green');R(true);},
+  tos:(S,v)=>{const m=reqs().find(x=>x.id===S.rid),to=reqs().find(x=>x.id===v);if(!m||!to)return;let n=0;const u=(ME()||{}).id,now=Date.now();
+    S.ks.forEach(k=>{const l=itOf(m,k);if(!l||itOrd(m,k))return;const f={t:l.t||'',q:l.q,u:l.u||'pc',mvFrom:m.id};['sid','desc','cu','ai'].forEach(x=>{if(l[x]!=null)f[x]=l[x];});
+      try{liNew(to,f);}catch(e){const ords=lines(to).map(z=>+z.ord||0);to['li_'+uid('i')]=Object.assign({done:false,ord:ords.length?Math.max.apply(null,ords)+1:0,by:u,ts:now,rev:0},f);}
+      try{liSet(m,k,{gone:true});}catch(e){m[k]=Object.assign({},l,{gone:true});}n++;});
+    ajTouch(to);ajTouch(m);SX=null;selClear();sxDraw();say(pl(n,'item')+' moved to '+jobOf(to),'green');R(true);}};
+function ofOpen(rid,sup){const m=reqs().find(x=>x.id===rid);if(!m||isQ(m))return;const C=compare(m),g=split6(m,C.qs.length?C:null,C.qs.length?plan(m,C):null).todo.find(x=>x.sup===sup);if(!g||!sup)return;
+  const keys=g.items.filter(i=>!i.dr).map(i=>i.k);if(!keys.length)return;SX={kind:'of',rid,sup,keys,tot:g.tot,no:'',day:'',bo:false,ym:TODAY().slice(0,7)};sxDraw();}
+function ofSave(){const S=SX,m=S&&reqs().find(x=>x.id===S.rid);if(!m)return;const r=placeBy(m,S.sup,S.keys,{no:S.no,day:S.day,bo:S.bo});SX=null;EDITK='';selClear();sxDraw();
+  if(!r){say('That is already ordered');R(true);return;}say(pl(r.n,'item')+' ordered from '+shortS(S.sup)+(r.added?', added to order '+(r.o.no||''):''),'green');R(true);}
+function boSave(clear){const S=SX,m=S&&reqs().find(x=>x.id===S.rid);if(!m)return;let n=0;S.ks.forEach(k=>{if(!itOf(m,k))return;const c={eta:S.day||'',bo:!!S.bo};try{liSet(m,k,c);}catch(e){Object.assign(m[k],c);}n++;});
+  ajTouch(m);const bo=S.bo,sk=S.skip;SX=null;selClear();sxDraw();say(pl(n,'item')+(bo?' on back order':S.day?' arriving '+dShort(S.day):' saved')+(sk?' · '+sk+' skipped':''),'green');R(true);}
+function mvOpen(rid,k){const m=reqs().find(x=>x.id===rid);if(!m||!itOf(m,k)||itOrd(m,k))return;const C=compare(m),S6=split6(m,C.qs.length?C:null,C.qs.length?plan(m,C):null),g=S6.todo.find(x=>x.items.some(i=>i.k===k));SX={kind:'mv',rid,k,q:'',cur:g?g.sup:''};sxDraw();}
+function cameOpen(rid,scope){const m=reqs().find(x=>x.id===rid);if(!m)return;SX={kind:'came',rid,scope:scope||'',on:{}};sxDraw();}
+/* the list of a request (ideas 6, 7, 8). X = what listSec already worked out. Returns null for a request that only asks for a price: that one keeps the plain list. */
+function list6(m,C,P,X){if(isQ(m))return null;const rid=Jq(m.id),S6=split6(m,C,P),selOn=!!(SEL&&SEL.rid===m.id),flat=srcOf(m)==='garage',ar=reqArr(m),np=selOn?selKeys(m).length:0;
+  const by={};X.its.forEach(i=>by[i.k]=i);
+  const row=(x,todo)=>{const i=by[x.k];if(!i)return '';if(MISS&&X.tk&&i.done)return '';if(EDITK===i.k&&X.ed&&!selOn)return X.rowH(i);const K=Jq(i.k),l=S6.LM[i.k],dq=l?QN(l):[i.q==null?'':i.q,i.u&&i.u!=='pc'?i.u:'',i.t||''],on=selOn&&!!SEL.on[i.k],q=X.N(i.q),pk=X.N(i.pk)||0,pq=X.N(i.pq)||0;
+    const more=(i.desc?'<small>'+esc(i.desc)+'</small>':'')+(pk>0&&q!==null&&pk<q?'<small>Picked up '+pk+' of '+q+'</small>':!i.done&&pq>0?'<small>'+pq+' of '+q+' ready</small>':'')+(i.cu?'<small>custom item</small>':'')+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'');
+    const right=todo?'<div class="p4">'+(x.pr?'<b'+(x.pr.fr?'':' class="old"')+'>'+$m(x.pr.tot)+'</b>':'<small>no price</small>')+'</div>'+(selOn||x.dr||!X.prep?'':'<button class="mv" aria-label="Move to another supplier" onclick="event.stopPropagation();P31.mv('+rid+','+K+')">Move ›</button>'):chip(x.s);
+    return '<div class="li4'+(on?' on':'')+'"'+(selOn?' onclick="P31.sel(\'t\','+K+')"':'')+'>'+(selOn?'<i class="cb'+(on?' on':'')+'"></i>':'')+'<b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(!selOn&&X.ed?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+(todo?'<div class="st4">'+chip(x.s)+'</div>':'')+more+'</div>'+right+'</div>';};
+  const selB=selOn?'<button class="sl7" onclick="P31.sel(\'all\')">Select all</button><button class="sl7" onclick="P31.sel(\'off\')">Done</button>':(X.prep&&ar.n?'<button class="sl7" onclick="P31.sel(\'on\')">Select</button>':'');
+  const hd=sec('The list',(selOn?np+' picked':ar.a&&ar.a<ar.n?ar.a+' of '+ar.n+' arrived':pl(ar.n,'item'))+selB);
+  let h=C?'<div class="hd7"><span>'+(selOn?np+' picked':'Tap an item to change it')+'</span><span>'+selB+'</span></div>':'';
+  if(!ar.n)h+='<div class="c">'+none('No items yet.')+'</div>';
+  if(flat){const all=[];S6.todo.forEach(g=>g.items.forEach(x=>all.push(x)));S6.done.forEach(g=>g.items.forEach(x=>all.push(x)));const ord={};lines(m).forEach((l,n)=>ord[l.k]=n);all.sort((a,b)=>ord[a.k]-ord[b.k]);
+    if(all.length)h+='<div class="c g6">'+all.map(x=>row(x,false)).join('')+'</div>';}
+  else{let sum=0,ng=0;S6.todo.forEach(g=>{sum+=g.tot;if(g.sup)ng++;const nm=g.sup?SUP(g.sup).name:'No price yet',n=g.items.length;
+      h+='<div class="c g6"><div class="g6h"><div><b>'+esc(nm)+'</b><small>'+pl(n,'item')+(g.draft?' · order made, not sent yet':g.sup?'':' · move them to a supplier, or ask')+'</small></div>'+(g.tot>0?'<div class="g6t"><small>about</small><b>'+$m(g.tot)+'</b></div>':'')+'</div>'
+        +g.items.map(x=>row(x,true)).join('')+(g.old?'<div class="note a">'+(g.old===1?'1 of these prices is':g.old+' of these prices are')+' older than 60 days</div>':'')
+        +(selOn?'':g.draft?'<button class="bt wd g6b" onclick="'+go('send',"'"+g.draft.id+"'")+'">Send the order</button>':g.sup?(X.prep?'<button class="bt dkb wd g6b" onclick="P31.of('+rid+','+Jq(g.sup)+')"><span>Ordered from '+esc(shortS(g.sup))+'</span></button>':''):'<button class="bt wd g6b" onclick="'+go('ask',"'"+m.id+"'")+'">Ask for prices</button>')+'</div>';});
+    if(S6.todo.length&&sum>0)h+='<div class="key" style="margin:0 6px 4px">Together about '+$m(sum)+' by our last prices'+(ng>1?'. One order per supplier, not one per item.':'.')+'</div>';
+    if(S6.done.length){if(S6.todo.length)h+=sec('Ordered',ar.w?pl(ar.w,'item')+' on the way':'all arrived');
+      S6.done.forEach(g=>{const os=Object.values(g.os),nm=g.sup==='_a'?'Arrived':g.sup==='_g'?'From the garage':g.sup==='_o'?'Marked ordered':SUP(g.sup).name,o=os[0];
+        h+='<div class="c g6"><div class="g6h"><div><b>'+esc(nm)+'</b><small>'+pl(g.items.length,'item')+(os.length===1?' · order '+esc(o.no||''):os.length>1?' · '+os.length+' orders':'')+'</small></div>'+(os.length&&!selOn?'<button class="mv" onclick="'+(os.length===1?go('order',"'"+o.id+"'"):go('order',"'g:"+m.id+'|'+g.sup+"'"))+'">Order ›</button>':'')+'</div>'+g.items.map(x=>row(x,false)).join('')+'</div>';});}}
+  if(selOn)h+='<div class="bar7"><b>'+(np?pl(np,'item')+' picked':'Pick the items')+'</b><small>'+(np?'What happened to them?':'Tap the items above, then say what happened to them')+'</small><div class="b7g"><button class="b7 p fw" onclick="P31.bulk(\'ord\')">Ordered from…</button><button class="b7" onclick="P31.bulk(\'gar\')">From the garage</button><button class="b7" onclick="P31.bulk(\'bo\')">Back order</button><button class="b7" onclick="P31.bulk(\'arr\')">Arrived</button><button class="b7 o" onclick="P31.bulk(\'rm\')">Remove</button><button class="b7 fw" onclick="P31.bulk(\'to\')">Move to another request</button></div></div>';
+  else h+='<div class="c" style="padding-top:12px;padding-bottom:10px">'+(X.ed?'<div class="wr" style="margin-top:0"><textarea id="p31new" class="i" rows="1" placeholder="Type materials, one per line, like 25x 3-way switches" style="border-radius:14px"></textarea><button aria-label="Add" onclick="P31.act(\'add\','+rid+')">+</button></div>':'')
+    +'<div class="bts">'+(X.ed?'<button class="bt" onclick="P31.act(\'pickm\','+rid+')">Add from the material list</button><button class="bt" onclick="P31.act(\'custom\','+rid+')">Add a custom item</button>':'')
+    +(X.tk?'<button class="bt" onclick="P31.act(\'miss\','+rid+')">'+(MISS?'Show all items':'Show missing only')+'</button>':'')
+    +(X.canPu&&X.its.some(i=>(X.N(i.pk)||0)<(X.N(i.q)||1))?'<button class="bt" onclick="P31.act(\'pu\','+rid+')">'+esc(X.puL)+'</button>':'')+(X.mgr?'<button class="bt" onclick="P31.act(\'man\','+rid+')">Manage materials</button>':'')+'</div></div>';
+  return {hd,h};}
 /* sheets */
 let SX=null,HOMEQ=false,PRICING='';
 function calH(S,min){const a=S.ym.split('-'),y=+a[0],mo=+a[1],first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),t=TODAY();let c='';for(let i=0;i<first.getDay();i++)c+='<span></span>';
@@ -705,9 +917,9 @@ function sxDraw(){const el=$('p31sx');if(!el)return;if(!SX){if(el.innerHTML)el.i
     else{const T=['08:00','12:00','15:00'],oth=T.indexOf(S.time)<0;
       h=sxFrame(S.fn==='need'?'Needed at the job':'Arrives',m?esc(jobOf(m)):'',calH(S,'')+'<div class="sxl" style="margin-top:14px">Time</div><div class="chs t">'+T.map(v=>'<button class="'+(S.time===v?'on':'')+'" onclick="P31.sx(\'time\',\''+v+'\')">'+hm(v)+'</button>').join('')+'<button class="'+(oth?'on':'')+'" onclick="P31.sx(\'tl\')">'+(oth?hm(S.time):'Other time')+'</button></div>',
         '<div class="bts"><button class="bt p" style="flex:1" onclick="P31.sx(\'save\')">Save</button>'+(S.had?'<button class="bt" onclick="P31.sx(\'clear\')">No time</button>':'')+'</div>');}}
-  el.innerHTML=h;const nl=$('p31sxl');if(nl&&y)nl.scrollTop=y;
+  if(SXX[S.kind]&&m)h=SXX[S.kind](S,m);el.innerHTML=h;const nl=$('p31sxl');if(nl&&y)nl.scrollTop=y;
   if(S.kind==='dt'&&S.tl&&nl){try{const r=nl.querySelector('.on')||nl.querySelector('[data-t="08:00"]');if(r)nl.scrollTop=Math.max(0,r.offsetTop-nl.offsetTop-nl.clientHeight/2+r.offsetHeight/2);}catch(e){}}}
-function sx(what,v){if(what==='x'){SX=null;sxDraw();return;}const S=SX;if(!S)return;
+function sx(what,v){if(what==='x'){SX=null;sxDraw();return;}const S=SX;if(!S)return;if(SXA[what]){SXA[what](S,v);return;}
   switch(what){case 'mo':{const a=S.ym.split('-'),x=new Date(+a[0],+a[1]-1+v,1);S.ym=x.getFullYear()+'-'+pad2(x.getMonth()+1);break;}
     case 'day':S.day=(S.kind!=='dt'&&S.day===v)?'':v;break;case 'wk':S.day=wkY(v);S.ym=S.day.slice(0,7);break;case 'bo':S.bo=!S.bo;break;
     case 'time':S.time=v;S.tl=false;break;case 'tl':S.tl=!S.tl;break;case 'sup':S.sup=v;S.other=false;break;case 'other':S.other=true;break;
@@ -715,16 +927,16 @@ function sx(what,v){if(what==='x'){SX=null;sxDraw();return;}const S=SX;if(!S)ret
     case 'save':sxSave();return;case 'clear':sxSave(true);return;default:return;}
   sxDraw();if(what==='other'){try{const i=$('p31son');if(i)i.focus();}catch(e){}}}
 function sxSave(clear){const S=SX;if(!S)return;const m=reqs().find(x=>x.id===S.rid);
-  if(S.kind==='sup'){supSave();return;}
+  if(S.kind==='sup'){supSave();return;}if(S.kind==='of'){ofSave();return;}if(S.kind==='bo7'){boSave();return;}
   if(S.kind==='eta'){if(!m)return;const ks=[S.k].concat(S.all?lines(m).filter(x=>x.k!==S.k&&itOrd(m,x.k)&&itOf(m,x.k)&&!itHere(m,itOf(m,x.k))).map(x=>x.k):[]);
     ks.forEach(k=>{if(!itOf(m,k))return;const c=clear?{eta:'',bo:false}:{eta:S.day||'',bo:!!S.bo};try{liSet(m,k,c);}catch(e){Object.assign(m[k],c);}});ajTouch(m);SX=null;sxDraw();say(clear?'Expected date cleared':'Saved','green');R(true);return;}
   if(S.kind==='dt'){let ts=0;if(!clear){if(!S.day){say('Pick a day first');return;}ts=new Date(S.day+'T'+(S.time||'08:00')+':00').getTime();if(!isFinite(ts)){say('Pick a day first');return;}}
     const fn=S.fn,id=S.id;SX=null;sxDraw();if(fn==='need')setNeed(id,ts);else setEta(id,ts);}}
 /* "Where did you order it?" — one sheet for both ways of saying it is ordered: one item (or the items left) on a request, and an order that was placed by hand instead of sent from here */
-function ordered(rid,k,oid){const m=reqs().find(x=>x.id===rid);if(!m)return;if(isQ(m)){say('This is only a price. Tap "Order it now" first.');return;}
+function ordered(rid,k,oid,sel){const m=reqs().find(x=>x.id===rid);if(!m)return;if(isQ(m)){say('This is only a price. Tap "Order it now" first.');return;}
   const C=compare(m),P=C.qs.length?plan(m,C):null;let keys=null,rec='';
   if(oid){const o=A('po').find(x=>x.id===oid);if(!o)return;rec=o.sup;keys=(o.lines||[]).map(l=>l.k);}
-  else{const draft=x=>ordersOf(m.id).some(o=>o.st==='new'&&(o.lines||[]).some(l=>l.k===x));keys=(k?[k]:C.L.map(l=>l.k).filter(x=>!draft(x))).filter(x=>!itOrd(m,x));if(!keys.length){say('That is already ordered');return;}
+  else{const draft=x=>ordersOf(m.id).some(o=>o.st==='new'&&(o.lines||[]).some(l=>l.k===x));keys=(sel&&sel.length?sel:k?[k]:C.L.map(l=>l.k).filter(x=>!draft(x))).filter(x=>!itOrd(m,x));if(!keys.length){say('That is already ordered');return;}
     if(P){const c={};keys.forEach(x=>{const s=P.map[x];if(s)c[s]=(c[s]||0)+1;});rec=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||'';}}
   SX={kind:'sup',rid,keys,oid:oid||'',sup:rec,rec,other:false,name:'',add:true,det:false,no:'',day:'',bo:false,ym:TODAY().slice(0,7)};sxDraw();}
 function supSave(){const S=SX,m=S&&reqs().find(x=>x.id===S.rid);if(!m)return;let sid=S.other?'':S.sup;const me=(ME()||{}).id,now=Date.now();
@@ -736,9 +948,8 @@ function supSave(){const S=SX,m=S&&reqs().find(x=>x.id===S.rid);if(!m)return;let
   if(S.oid){o=A('po').find(x=>x.id===S.oid);if(!o)return;o.log=o.log||[];
     if(o.sup!==sid){const was=SUP(o.sup).name;o.sup=sid;o.lines=(o.lines||[]).map(l=>Object.assign({},l,price(l)));o.fee=num(q&&q.fee);o.quote=q?q.id:null;o.log.push({ts:now,by:me,txt:'Ordered from '+SUP(sid).name+' instead of '+was});}
     if(o.st==='new'){o.st='ordered';o.via='phone';o.sentAt=now;o.log.push({ts:now,by:me,txt:'Ordered by '+VIA.phone});}o.self=1;ks=(o.lines||[]).map(l=>l.k);}
-  else{ks=(S.keys||[]).filter(k=>itOf(m,k)&&!itOrd(m,k));const Ls=C.L.filter(l=>ks.indexOf(l.k)>=0);if(!Ls.length){SX=null;sxDraw();say('That is already ordered');return;}
-    o={id:uid('po'),no:ordNo(),req:m.id,site:m.site||'',sup:sid,ts:now,by:me,st:'ordered',via:'phone',sentAt:now,self:1,need:needAt(m)||0,
-      lines:Ls.map(l=>Object.assign({k:l.k,key:key(l),t:l.t,q:l.q,u:l.u},price(l))),fee:q&&Ls.length===C.L.length?num(q.fee):0,quote:q?q.id:null,log:[{ts:now,by:me,txt:'Ordered by hand, typed in here afterwards'}]};A('po').push(o);}
+  else{const r=placeBy(m,sid,S.keys,{no:S.no,day:S.day,bo:S.bo});SX=null;EDITK='';selClear();sxDraw();if(!r){say('That is already ordered');R(true);return;}   /* 12/27: one order per supplier and request (placeBy) */
+    say(pl(r.n,'item')+' ordered from '+shortS(sid)+(r.added?', added to order '+(r.o.no||''):''),'green');R(true);return;}
   if(String(S.no||'').trim()){o.cnf=String(S.no).trim();o.log.push({ts:now,by:me,txt:'Confirmation '+o.cnf});}
   markOrdered(m,ks,{eta:S.day,bo:S.bo});
   /* the men see "Ordered" once everything on the request is ordered (the same fields an order sent from here writes) */
@@ -772,6 +983,6 @@ const paper=u=>{if(!u||typeof EX_view!=='function')return;EX_view(u,'Paper',/\.(
 (function hookOL(){if(typeof openList!=='function'){setTimeout(hookOL,500);return;}if(openList.__p31)return;const _ol=openList;
   const f=function(c,id){try{if(c==='mats'&&id&&OK()&&reqs().some(x=>x.id===id)){try{goTab('mat');}catch(e){}setTimeout(()=>nav('req',id),80);return;}}catch(e){}return _ol.apply(this,arguments);};
   f.__p31=1;f.__p11=_ol.__p11||0;/* so the Material page does not wrap it a second time */window.openList=f;})();
-window.P31={cancelReq,pm:v=>{PM=v;R(true);},ps:v=>{PS=v;R(true);},sx,ordered,eta:etaOpen,dt:dtOpen,priceReady,orderNow,homeq:v=>{HOMEQ=!!v;R(true);},here,arrAdd,arrRm,arrView,forPick,forAdd,forRm,forQ:v=>{FORQ=v;const l=$('p31pl');if(l)l.innerHTML=forRows();},paper,art:{bulb:BULB,bg:BULBBG},open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{compare,plan,lines,book,OK,needAt,orderBy,stage,expOf,itOrd,root:()=>SR,sx:()=>SX}};
+window.P31={of:ofOpen,mv:mvOpen,came:cameOpen,sel,bulk,arrQ,cancelReq,pm:v=>{PM=v;R(true);},ps:v=>{PS=v;R(true);},sx,ordered,eta:etaOpen,dt:dtOpen,priceReady,orderNow,homeq:v=>{HOMEQ=!!v;R(true);},here,arrAdd,arrRm,arrView,forPick,forAdd,forRm,forQ:v=>{FORQ=v;const l=$('p31pl');if(l)l.innerHTML=forRows();},paper,art:{bulb:BULB,bg:BULBBG},open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,lines(m)));},_:{lnSt,reqArr,split6,ordGroups,placeBy,sel:()=>SEL,compare,plan,lines,book,OK,needAt,orderBy,stage,expOf,itOrd,root:()=>SR,sx:()=>SX}};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();setTimeout(hook,1500);
 })();
