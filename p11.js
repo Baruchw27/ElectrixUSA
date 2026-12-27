@@ -638,8 +638,12 @@ function expOf(r){let last='',bo=false;try{liItems(r).forEach(i=>{if(i.done||(nu
 
 /* ---------- G: track it ---------- */
 let curT=null;
+/* 12/27: the two marks the old checklist page shows to people who handle material ("Not sure — check", "New item") are on the request page too, now that a manager lands here from a notification. Never for the crews. */
+function p11Marks(i,m){let ok=false;try{ok=canHandleMat(m);}catch(e){}if(!ok)return '';let s=null;try{s=i.sid?mcGet(i.sid):null;}catch(e){}
+  return (i.ai==='unsure'?' <span class="p11tag" style="background:#fdecc8;color:#7a4b00;white-space:nowrap">'+E(tt('Not sure — check'))+'</span>':'')+(s&&s.ai&&Date.now()-(+s.ai.ts||0)<14*864e5?' <span class="p11tag" style="white-space:nowrap">'+E(tt('New item'))+'</span>':'');}
 P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).find(x=>x.id===id);if(!r){toast(tt('That list is not on this phone (yet).'));return;}curT=id;esLoad();const m=M();
-  const its=(()=>{try{return liItems(r)}catch(e){return []}})();const ix=stepIx(r);const st=stOf(r);const v=srcL(r);
+  const its=(()=>{try{return liItems(r)}catch(e){return []}})();try{if(its.some(i=>p11Marks(i,m)))gMore=true;}catch(e){}   /* a marked line is never hidden behind "show all" for the people who must check it */
+  const ix=stepIx(r);const st=stOf(r);const v=srcL(r);
   const srcTxt=v==='garage'?L('Pick up at the garage'):v==='pickup'?L('Pick up at the store'):L('Deliver to the job');
   const tm=ts=>ts?(()=>{try{return fmtT(ts)}catch(e){return new Date(ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}})():'';
   const day=ts=>ts?(()=>{try{return when(ts)}catch(e){return ''}})():'';
@@ -655,7 +659,7 @@ P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).fin
     :'<div class="p11stp">'+steps.map((s,i)=>'<div class="'+(i<ix?'d':(i===ix?'x':''))+'"><i>'+(i<ix?I('chk',14,2.6):(i+1))+'</i>'+E([L('Asked'),L('Ordered'),L('On the way'),L('At the job')][i])+(i===1&&ex.txt&&!r.got&&ix<4?'<small class="p11ex">'+E(ex.txt)+'</small>':'')+'</div>').join('')+'</div>');
   if(r.miss&&!r.got)h+='<div class="p11card p11bad">'+I('alert',18)+'<div class="p11w"><b>'+E(L('Missing at the job'))+'</b><small>'+E((r.miss.items||[]).map(k=>{const i=r[k];return i?nmItem(i).a:'';}).filter(Boolean).join(', ')+(r.miss.note?' — '+r.miss.note:''))+'</small></div></div>';
   if(r.note)h+='<div class="p11note">'+I('note',16)+'<span>'+E(r.note)+'</span></div>';
-  h+='<div class="p11list">'+its.slice(0,gMore?999:3).map(i=>{const n=nmItem(i);const q=num(i.q);return '<div class="p11it"><div class="p11w"><b>'+E(n.a)+(i.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+(!r.got&&!i.done&&!((num(i.pk)||0)>0)&&(i.eta||i.bo)?'<small class="p11exi">'+(i.eta?E(L('Expected')+' '+dayL(i.eta)):'')+(i.bo?' <span class="p11tag p11tagr">'+E(L('Back ordered'))+'</span>':'')+'</small>':'')+'</div><b class="p11qty">'+E(q!==null?fmt(q):i.q||'')+'</b></div>';}).join('')
+  h+='<div class="p11list">'+its.slice(0,gMore?999:3).map(i=>{const n=nmItem(i);const q=num(i.q);return '<div class="p11it"><div class="p11w"><b>'+E(n.a)+(i.cu?' <span class="p11tag">'+E(L('custom'))+'</span>':'')+p11Marks(i,m)+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+(!r.got&&!i.done&&!((num(i.pk)||0)>0)&&(i.eta||i.bo)?'<small class="p11exi">'+(i.eta?E(L('Expected')+' '+dayL(i.eta)):'')+(i.bo?' <span class="p11tag p11tagr">'+E(L('Back ordered'))+'</span>':'')+'</small>':'')+'</div><b class="p11qty">'+E(q!==null?fmt(q):i.q||'')+'</b></div>';}).join('')
    +(its.length>3?'<div class="p11it"><button class="p11link p11l" onclick="P11.gMore()">'+E(gMore?L('Show less'):L('Show {n} more').replace('{n}',its.length-3))+'</button></div>':'')+'</div>';
   if(r.photos&&r.photos.length)h+='<div class="p11thumbs" onclick="viewMatPhotos(\''+J(r.id)+'\')">'+r.photos.slice(0,6).map(p=>'<span><img src="'+E(p.d)+'"></span>').join('')+'</div>';
   if(canPdf(m))h+=pdfBlock(r,m);
@@ -781,7 +785,8 @@ function hook(){
   if(typeof openList==='function'&&!openList.__p11){const prev=openList;if(!_openList)_openList=openList;const f=function(coll,id){if(coll==='mats'&&ON()){const r=(D.mats||[]).find(x=>x.id===id);const m=M();let prep=false;try{prep=mcPrep(r,m);}catch(e){}
       /* 12/21 (Shauly): a manager on someone else's request went to the old prepare page, where there is no picture and no "It's here". He now gets the request page when the request is for him, is already ordered / ready / completed / arrived, or is only a price; the prepare list is one tap away ("Open checklist"). */
       const forMe=!!r&&Array.isArray(r.collab)&&r.collab.includes(m.id),far=!!r&&(!!r.got||!!r.quote||['ordered','ready','completed'].includes(stOf(r)));
-      if(r&&(!(prep&&r.from!==m.id)||forMe||far)){P11.track(id);return;}}return prev.apply(this,arguments);};f.__p11=1;openList=f;window.openList=f;}
+      /* 12/27 Baruch: a manager who opened someone else's OPEN request from a notification still landed on the old Material list page. Everyone now gets the request page; the prepare list stays one tap away ("Open checklist"). */
+      if(r){P11.track(id);return;}}return prev.apply(this,arguments);};f.__p11=1;openList=f;window.openList=f;}
   if(window.P2&&P2.newMat&&!P2.newMat.__p11){const _nm=P2.newMat;P2.newMat=function(items,site){if(!FORM())return _nm.apply(this,arguments);try{closeSheet();}catch(e){}if(site)JOB={site,addr:'',sub:''};if(items){FOUND=[];SPOKEN=String(items).replace(/\n/g,', ');eMode='say';P11.newReq();drawE(true);P11.readText(SPOKEN);return;}P11.newReq();};P2.newMat.__p11=1;}
   /* Menachem's checklist shows the note, "all here" and "missing" from the new screens */
   if(typeof liDraw==='function'&&!liDraw.__p11){const _ld=liDraw;const f=function(){const out=_ld.apply(this,arguments);try{if(liCur&&liCur.coll==='mats'){const r=(D.mats||[]).find(x=>x.id===liCur.id);const box=$('liBox');if(r&&box&&(r.note||r.got||r.miss)){const d=document.createElement('div');d.className='p11 p11inj';
