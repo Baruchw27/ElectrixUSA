@@ -185,6 +185,12 @@ const CSS=`#p31{--card:#fff;--ink:#212229;--mut:#6e6f7b;--soft:#f1f1f4;--soft2:#
 #p31 .n3 small.od u{text-decoration:underline;text-decoration-color:var(--bd);text-underline-offset:3px;cursor:pointer;font-weight:600}
 #p31 .n3 small.od u.lt{color:#e92c2b;text-decoration-color:#e92c2b}
 #p31 .dl i.bo,#p31 .tg.bo{background:#e92c2b;color:#fff}
+#p31 .tg.d{background:var(--rbg);color:var(--r)}#p31 .tg.c3q{background:none;box-shadow:inset 0 0 0 1.5px var(--bd);color:var(--mut)}#p31 .li4 .tg{flex:0 0 auto;line-height:1.35}
+#p31 .st4{margin-top:4px;padding:3px 0;line-height:1.35}#p31 .li4.o3{gap:10px}#p31 .cw3{font:inherit;color:inherit;background:none;border:0;padding:11px 0;margin:-11px 0;min-height:44px;display:inline-flex;align-items:center;flex:0 0 auto;cursor:pointer}
+#p31 .g6h .mv{margin:-6px 0;padding-left:10px}#p31 .g6>.li4:first-child{border-top:0}
+@media(max-width:359px){#p31 .li4.o3{flex-wrap:wrap;row-gap:5px;padding:9px 0 10px}#p31 .li4.o3 .n4{flex:1 1 calc(100% - 48px)}#p31 .li4.o3>.tg,#p31 .li4.o3>.cw3{margin-left:48px}}
+#p31 .sx .r.pk.ck3{justify-content:flex-start;gap:11px;min-height:56px;padding:9px 4px}#p31 .ck3 .cb{width:26px;height:26px;border-radius:50%}#p31 .ck3 .cb.on:after{left:8px;top:4px}#p31 .ck3 .q4{font-size:14px;width:40px}#p31 .ck3 .nm3{flex:1;min-width:0}#p31 .ck3 .nm3 b{display:block;overflow-wrap:anywhere;line-height:1.25}
+#p31 .sx .sxl.c3{margin:14px 2px 4px}#p31 .lk3{font:inherit;font-size:13.5px;font-weight:700;color:var(--mut);background:none;border:0;min-height:44px;width:100%;margin-top:4px;padding:0;white-space:nowrap;cursor:pointer;flex:0 0 auto}
 #p31 .bt.dkb{background:var(--inv);border-color:var(--inv);color:var(--invt)}#p31 .bt.dkb span,#p31 .g6b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#p31 .bt.dkb span{display:block;min-width:0}#p31 .g6b{margin-top:12px}
 #p31 .g6{padding:14px 16px 14px}#p31 .g6h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px}#p31 .g6h>div:first-child{min-width:0}#p31 .g6h b{font-size:16px;font-weight:700;display:block}#p31 .g6h small{font-size:12.5px;color:var(--mut);display:block}
 #p31 .g6t{text-align:right;flex:0 0 auto}#p31 .g6t b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
@@ -489,13 +495,13 @@ function listSec(m,C,P){const meU=ME();let its=null;try{its=liItems(m);}catch(e)
     return '<div class="li3">'+''
      +'<b class="q3">'+esc(dq[0])+(dq[1]?'<small> '+esc(UL(dq[1]))+'</small>':'')+'</b><div class="n3"'+(ed?' onclick="P31.act(\'editk\','+A+','+K+')"':'')+'>'+esc(dq[2])+(i.cu?' <span class="tg">custom</span>':'')+(state?' '+state:'')+(i.desc?'<small>'+esc(i.desc)+'</small>':'')+odH+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'')+'</div>'
      +(c?'<div class="p3"><b>'+$m(c.tot)+'</b><small>'+short(sp)+'</small></div>':'')+'</div>';};
-  const hd=sec('The list',(pr&&nd?pr.d+' of '+pr.n+' ready':its.length+' item'+(its.length===1?'':'s'))+(ed?' · tap an item to change it':''));const tail=mt=>''
+  const hd=sec('The list',arrT(m)||((pr&&nd?pr.d+' of '+pr.n+' ready':its.length+' item'+(its.length===1?'':'s'))+(ed?' · tap an item to change it':'')));const tail=mt=>''
     +(ed?'<div class="wr" style="margin-top:'+mt+'"><textarea id="p31new" class="i" rows="1" placeholder="Type materials, one per line, like 25x 3-way switches" style="border-radius:14px"></textarea><button aria-label="Add" onclick="P31.act(\'add\','+A+')">+</button></div>':'')
     +'<div class="bts">'+(ed?'<button class="bt" onclick="P31.act(\'pickm\','+A+')">Add from the material list</button><button class="bt" onclick="P31.act(\'custom\','+A+')">Add a custom item</button>':'')
     +(tk?'<button class="bt" onclick="P31.act(\'miss\','+A+')">'+(MISS?'Show all items':'Show missing only')+'</button>':'')
     +(canPu&&its.some(i=>(N(i.pk)||0)<(N(i.q)||1))?'<button class="bt" onclick="P31.act(\'pu\','+A+')">'+esc(puL)+'</button>':'')+(mgr?'<button class="bt" onclick="P31.act(\'man\','+A+')">Manage materials</button>':'')+'</div></div>';
   let h='<div class="c" style="padding-top:8px;padding-bottom:10px">'+(shown.map(rowH).join('')||none(its.length?'Everything is ready.':'No items yet.'))+tail('12px');
-  if(splitOn(m))h=list6(m,C,P,{its,ed,prep,rowH,UL,N,tk})+'<div class="c" style="padding-top:12px;padding-bottom:10px">'+tail('0');   /* 12/27 idea 1: the items still to order, by supplier */
+  {const h3=list3(m,C,P,{its,ed,prep,rowH,UL,N,tk});if(h3!=null)h=h3+'<div class="c" style="padding-top:12px;padding-bottom:10px">'+tail('0');}   /* 12/27 idea 1: the items still to order, by supplier · idea 3: one word per item, the ordered part by order */
   /* details: job, sent to, where from, status */
   const opt=(cur,v,l)=>'<option value="'+esc(v)+'"'+(String(cur)===String(v)?' selected':'')+'>'+esc(l)+'</option>';
   let sites=[];try{sites=(typeof visSites==='function'?visSites():D.sites)||[];}catch(e){sites=D.sites||[];}
@@ -555,7 +561,7 @@ function atJob(m){const col=(Array.isArray(m.collab)?m.collab:[]),arr=(Array.isA
   const inp='<input type="file" accept="image/*" capture="environment" multiple hidden onchange="P31.arrAdd(\''+id+'\',this)">';
   return '<div class="c aj" style="margin-top:12px"><h2>At the job</h2><div class="ajf"><small>For</small>'+col.map(x=>'<span class="ajc">'+esc(who(x)||'?')+'<button aria-label="Remove '+esc(who(x))+'" onclick="P31.forRm(\''+id+'\',\''+esc(x)+'\')">✕</button></span>').join('')+'<button class="ajc add" onclick="P31.forPick(\''+id+'\')">+ Add person</button></div>'
    +(m.got?'<div class="ajok"><i>✓</i><div><b>Arrived</b><small>'+cap(dayName(m.got.at))+' '+tm(m.got.at)+' · '+esc(who(m.got.by)||'?')+'</small></div></div>'+th+(arr.length<AJ_MAX?'<label class="bt ajp">Add another picture'+inp+'</label>':'')
-     :th+(arr.length<AJ_MAX?'<label class="ajcam">'+AJ_CAM+'<span>'+(arr.length?'Add another picture':'Take a picture of the material')+'</span>'+inp+'</label>':'')+'<button class="bt p wd" onclick="P31.here(\''+id+'\')">It\'s here</button>')+'</div>';}
+     :th+(arr.length<AJ_MAX?'<label class="ajcam">'+AJ_CAM+'<span>'+(arr.length?'Add another picture':'Take a picture of the material')+'</span>'+inp+'</label>':'')+(reqArr(m).w?'<button class="bt p wd" onclick="P31.came(\''+id+'\')">What came?</button>':'<button class="bt p wd" onclick="P31.here(\''+id+'\')">It\'s here</button>'))+'</div>';}
 function arrAdd(rid,inp){const m=reqs().find(x=>x.id===rid),u=ME();if(!m||!u)return;const have=(Array.isArray(m.arr)?m.arr:[]).length;let fs=Array.from(inp.files||[]).filter(f=>!f.type||/^image\//.test(f.type));if(!fs.length)return;
   if(have+fs.length>AJ_MAX){say('Up to '+AJ_MAX+' pictures');fs=fs.slice(0,Math.max(0,AJ_MAX-have));}const wasGot=!!m.got;let told=false;
   fs.forEach(f=>{try{shrink(f,d=>{if(!d)return;if(!Array.isArray(m.arr))m.arr=[];if(m.arr.length>=AJ_MAX)return;m.arr.push({d,by:u.id,ts:Date.now()});ajTouch(m);
@@ -593,7 +599,7 @@ function vReq(){const m=reqs().find(x=>x.id===V.a);if(!m)return none('This reque
        :(unread.length?'<button class="cta" onclick="P31.reread('+I+')">Read the paper'+(unread.length>1?'s':'')+'</button>':'<button class="cta" onclick="'+go('ask',I)+'">Ask for prices</button>')+'<button class="lnk" onclick="'+go('quote',I+",'"+((SUPS()[0]||{}).id||'')+"'")+'">Type a price from a call</button><button class="lnk" onclick="P31.priceReady('+I+')">Price is ready</button>')
      +'<div class="lnk" style="cursor:default;font-weight:500">'+(pr?'You sent the price in the messages. "Order it now" asks when and how, then it is a normal request.':'You write the price to '+esc(who(m.from)||'the person who asked')+' in the messages. Nothing is ordered.')+'</div></div>';}
   else if(os.length){const EM9=estMap(m),S9=os.map(o=>oSum(o,EM9)),oe=S9.some(x=>x.est>0),ot=oe?S9.reduce((a,x)=>a+(x.n-x.miss>0?x.v:0),0):os.reduce((a,o)=>a+oTot(o),0);   /* 12/27 idea 2: an order marked by hand shows our last prices */t+='<div class="ans"><div class="l">'+(nw?'Order made, not sent yet':s>=5?'Delivered':rem?'Ordered, '+rem+' item'+(rem===1?'':'s')+' still to order':'Ordered')+'</div><div class="v"'+(ot>0?'':' style="font-size:26px"')+'>'+(ot>0?(oe?abt($m(ot)):$m(ot)):'No price typed')+'</div>'
-     +os.map((o,i)=>'<div class="ar'+(i?'':' f')+'" onclick="'+go(o.st==='new'?'send':'order',"'"+o.id+"'")+'"><span>'+esc(SUP(o.sup).name)+', order '+esc(o.no||'')+(o.eta?'<br><span style="color:#b9bac4;font-size:13px">arrives '+whenTxt(o.eta)+'</span>':'')+'</span><b>'+ST[o.st]+'</b></div>').join('')
+     +os.map((o,i)=>'<div class="ar'+(i?'':' f')+'" onclick="'+go(o.st==='new'?'send':'order',"'"+o.id+"'")+'"><span>'+esc(SUP(o.sup).name)+', order '+esc(o.no||'')+(o.eta?'<br><span style="color:#b9bac4;font-size:13px">arrives '+whenTxt(o.eta)+'</span>':'')+'</span><b>'+(o.st!=='new'&&o.st!=='delivered'&&oDone(o,m)?'Arrived':ST[o.st])+'</b></div>').join('')   /* idea 3: all its items came */
      +(nw?'<button class="cta" onclick="'+go('send',"'"+nw.id+"'")+'">Send the order</button>':'')+(rem&&s<5?'<button class="lnk" onclick="P31.ordered(\''+m.id+'\')">Mark the other '+rem+' item'+(rem===1?'':'s')+' ordered</button>':'')+'</div>';}
   else if(C.qs.length&&P.by.length){const sav=P.changed?P.tot-P.baseTot:(P.one&&P.by.length>1?P.one.tot-P.tot:0);
     t+='<div class="ans"><div class="l">'+(P.changed?'Your order, changed by hand':P.miss.length?'Cheapest for the '+(L.length-P.miss.length)+' items that have a price':'Cheapest way to buy everything')+'</div><div class="v">'+$m(P.tot)+'</div>'
@@ -687,7 +693,7 @@ const ordRow=o=>{const d=invDiff(o);return row(esc(SUP(o.sup).name)+' · '+esc(s
 const matOf=rid=>(rid&&(D.mats||[]).find(x=>x&&x.id===rid&&!x.deleted))||null;
 const isGar=sid=>norm(SUP(sid).name)==='garage';
 /* an order is done when it is marked delivered, when it came from the garage, when its request is marked arrived / delivered / completed, or when every one of its items still on the request is ready there */
-const oDone=(o,m)=>{if(o.st==='delivered'||isGar(o.sup))return true;if(!m)return false;if(m.got||m.status==='delivered'||m.st==='completed')return true;const its=(o.lines||[]).map(l=>itOf(m,l.k)).filter(Boolean);return its.length>0&&its.every(l=>!!l.done||num(l.pk)>0);};
+const oDone=(o,m)=>{if(o.st==='delivered'||isGar(o.sup))return true;if(!m)return false;if(m.got||m.status==='delivered'||m.st==='completed')return true;const its=(o.lines||[]).map(l=>itOf(m,l.k)).filter(Boolean);return its.length>0&&its.every(l=>!!l.done||num(l.pk)>0||+l.rcv>0);};   /* idea 3: an item ticked in "What came?" counts as here */
 /* what a line of an order costs: the agreed price; else our last price — kept on the line when it was marked (ep, et), looked up for older orders. est = it is not an agreed price. */
 function lnAmt(o,l,EM){if(l.p>0)return {v:l.p*Q(l),p:l.p,est:0};if(isGar(o.sup))return null;if(!o.self)return null;if(+l.ep>0)return {v:+l.et>0?+l.et:+l.ep*l.q,p:+l.ep,est:1};
   const r=EM&&EM[l.k],e=r&&r.ok?(r.by.find(z=>z.sup===o.sup)||r.best):null;return e&&e.tot>0?{v:e.tot,p:e.p,est:1}:null;}
@@ -750,7 +756,7 @@ const pad2=n=>String(n).padStart(2,'0'),ymd=d=>d.getFullYear()+'-'+pad2(d.getMon
 const dY=y=>{const d=new Date(y+'T12:00');if(isNaN(d))return String(y||'');return d.toLocaleDateString('en-US',d.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'});};
 const itOf=(m,k)=>{const l=m&&m[k];return l&&typeof l==='object'&&!l.gone?l:null;};
 const itOrd=(m,k)=>{const l=itOf(m,k);return !!(l&&+l.od>0)||ordersOf(m.id).some(o=>o.st!=='new'&&(o.lines||[]).some(x=>x.k===k));};
-const itHere=(m,l)=>!!m.got||!!l.done||num(l.pk)>0;
+const itHere=(m,l)=>!!m.got||!!l.done||num(l.pk)>0||+l.rcv>0;
 function expOf(m){let last='',first='',bo=false;lines(m).forEach(x=>{const l=itOf(m,x.k);if(!l||itHere(m,l))return;if(l.bo)bo=true;if(l.eta){if(!last||l.eta>last)last=l.eta;if(!first||l.eta<first)first=l.eta;}});return {last,first,bo,over:!!first&&first<TODAY()};}
 const dayDiff=y=>Math.round((new Date(y+'T12:00').getTime()-new Date(TODAY()+'T12:00').getTime())/864e5);
 const inTxt=y=>{const n=dayDiff(y);return n===0?'today':n===1?'tomorrow':n>1?'in '+n+' days':n===-1?'1 day late':(-n)+' days late';};
@@ -780,16 +786,14 @@ function split6(m,C,P){const EM=estMap(m),pd=pkDoc(m.id),pk=(pd&&pd.pick)||{},Qs
 /* the rows of the list. X = what listSec already worked out. A row opened for editing is listSec's own edit row (Save, Mark ready, Mark ordered, Remove…), in its place. */
 function list6(m,C,P,X){const rid=Jq(m.id),S6=split6(m,C,P),by={};X.its.forEach(i=>by[i.k]=i);const hid=i=>MISS&&X.tk&&i.done;
   const row=x=>{const i=by[x.k];if(!i||hid(i))return '';if(EDITK===i.k&&X.ed)return X.rowH(i);const K=Jq(i.k),l=S6.LM[i.k],dq=l?QN(l):[i.q==null?'':i.q,i.u&&i.u!=='pc'?i.u:'',i.t||''],q=X.N(i.q),pq=X.N(i.pq)||0;
-    return '<div class="li4"><b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+(i.cu?' <span class="tg">custom</span>':'')+(pq>0?' <span class="tg a">'+pq+' of '+q+' ready</span>':'')+(i.desc?'<small>'+esc(i.desc)+'</small>':'')+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'')+'</div>'
+    return '<div class="li4"><b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+'<div class="st4">'+chip(lnSt(m,i.k))+'</div>'+more3(i,X,null)+'</div>'
       +'<div class="r4"><div class="p4">'+(x.pr?'<b'+(x.pr.fr?'':' class="old"')+'>'+$m(x.pr.tot)+'</b>':'<small>no price</small>')+'</div>'+(x.dr||!X.prep?'':'<button class="mv" aria-label="Move to another supplier" onclick="P31.mv('+rid+','+K+')">Move ›</button>')+'</div></div>';};
   let h='',sum=0,ng=0;S6.todo.forEach(g=>{const rows=g.items.map(row).join('');if(!rows)return;sum+=g.tot;if(g.sup)ng++;const n=g.items.length,nm=g.sup?SUP(g.sup).name:'No price yet',askT=n===1?'Ask for a price for this item':'Ask for prices for these '+n;
     h+='<div class="c g6"><div class="g6h"><div><b>'+esc(nm)+'</b><small>'+pl(n,'item')+(g.draft?' · order made, not sent yet':g.sup?'':' · move them to a supplier, or ask')+'</small></div>'+(g.tot>0?'<div class="g6t"><small>'+(g.est?'about':'quoted')+'</small><b>'+$m(g.tot)+'</b></div>':'')+'</div>'+rows
       +(g.old?'<div class="note a">'+(g.old===1?'1 of these prices is':g.old+' of these prices are')+' older than 60 days</div>':'')
       +(g.draft?'<button class="bt wd g6b" onclick="'+go('send',"'"+g.draft.id+"'")+'">Send the order</button>':g.sup?(X.prep?'<button class="bt dkb wd g6b" onclick="P31.of('+rid+','+Jq(g.sup)+')"><span>Ordered from '+esc(shortS(g.sup))+'</span></button>':'')+'<button class="g6a" onclick="P31.askFor('+rid+','+Jq(g.sup)+')">'+askT+'</button>':'<button class="bt wd g6b" onclick="P31.askFor('+rid+',\'\')">'+askT+'</button>')+'</div>';});
   if(h&&sum>0)h+='<div class="key" style="margin:0 6px 12px">Together about '+$m(sum)+' by our last prices'+(ng>1?'. One order per supplier, not one per item.':'.')+'</div>';
-  const dn=S6.done.map(k=>by[k]).filter(i=>i&&!hid(i));
-  if(dn.length)h+='<div class="c g6"><div class="g6h"><div><b>'+(dn.every(i=>itOrd(m,i.k))?'Already ordered':'Ordered or ready')+'</b><small>'+pl(dn.length,'item')+'</small></div></div>'+dn.map(X.rowH).join('')+'</div>';
-  return h;}
+  return h+ord3(m,X,S6.done,!!h);}
 /* "Move ›": which supplier gets this item. With a price for it first (cheapest on top), then the others, most used first. */
 function mvRows(S,m){const C=compare(m),L0=C.L.find(x=>x.k===S.k),r=estMap(m)[S.k],pr={},used={},w=norm(S.q).split(' ').filter(Boolean),hit=s=>{const n=norm(s);return w.every(x=>n.indexOf(x)>=0);};
   C.qs.forEach(q=>{const c=L0&&C.cell(q,L0);if(c)pr[q.sup]={tot:c.tot,p:c.p,ts:q.ts||0,fr:true,qt:1};});if(r&&r.ok)r.by.forEach(e=>{if(!pr[e.sup]&&e.tot>0)pr[e.sup]={tot:e.tot,p:e.p,ts:e.ts,fr:e.fr};});
@@ -825,6 +829,74 @@ function placeBy(m,sid,keys,x){x=x||{};const me=(ME()||{}).id,now=Date.now(),C=c
 function ofSave(){const S=SX,m=S&&reqs().find(x=>x.id===S.rid);if(!m)return;const sid=S.sup,r=placeBy(m,sid,(S.keys||[]).filter(k=>toOrder(m,k)),{no:S.no,day:S.day,bo:S.bo});
   if(!r){SX=null;sxDraw();say('That is already ordered');R(true);return;}
   SX=null;EDITK='';sxDraw();say(r.added?pl(r.n,'item')+' added to the '+shortS(sid)+' order':pl(r.n,'item')+' ordered from '+shortS(sid),'green');R(true);}
+/* ───── 12/27 idea 3 (Baruch approved): every item shows where it stands, in one word — Asked · Ordered · Arriving <day> · Back order · <day> · Arrived · From garage —
+   the ordered part of the list by order, and "What came?" (some items came, the rest is still on the way).
+   New on a line of the request: rcv = the time it came, rcvBy = who said so. Nothing else is written; the request's own 'got' is still written only by here().
+   A man who taps "It's here" (got) makes every line Arrived here. The men's pages do not read rcv. */
+const lnOrd=(m,k)=>{let b=null;ordersOf(m.id).forEach(o=>{if(o.st!=='new'&&(o.lines||[]).some(x=>x.k===k)&&(!b||o.ts>b.ts))b=o;});return b;};
+const dShort=y=>{const n=dayDiff(y);return n===0?'today':n===1?'tomorrow':new Date(y+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});};
+const srcOf=m=>{try{return mcSrc(m);}catch(e){return m.src||'deliver';}};
+function lnSt(m,k){const l=itOf(m,k);if(!l)return {c:'gone',t:'Removed',cl:''};const o=lnOrd(m,k),od=+l.od>0||!!o;
+  if((o&&isGar(o.sup))||(!od&&(l.done||num(l.pk)>0)&&srcOf(m)==='garage'))return {c:'garage',t:'From garage',cl:'',o};
+  if(m.got||m.status==='delivered'||m.st==='completed'||+l.rcv>0||l.done||num(l.pk)>0||(o&&o.st==='delivered'))return {c:'arrived',t:'Arrived',cl:'g',o};
+  if(od&&l.bo)return {c:'bo',t:'Back order'+(l.eta?' · '+dShort(l.eta):''),cl:'a',o};
+  const eta=od?(l.eta||(o&&+o.eta>0?ymd(new Date(+o.eta)):'')):'';
+  if(eta)return {c:'eta',t:'Arriving '+dShort(eta),cl:eta<TODAY()?'d':'',o};
+  return od?{c:'ordered',t:'Ordered',cl:'',o}:{c:'asked',t:'Asked',cl:'c3q',o:null};}
+const lnDone=(m,k)=>{const c=lnSt(m,k).c;return c==='arrived'||c==='garage'||c==='gone';};
+const chip=s=>'<span class="tg '+(s.cl||'')+'">'+esc(s.t)+'</span>';
+/* how far a request is: n = items on it, a = arrived or from the garage, w = ordered and still on the way, arr = lines that say Arrived */
+function reqArr(m){let n=0,a=0,w=0,arr=0;lines(m).forEach(l=>{if(!itOf(m,l.k))return;n++;const c=lnSt(m,l.k).c;if(c==='arrived'){a++;arr++;}else if(c==='garage')a++;else if(c!=='asked')w++;});return {n,a,w,arr};}
+const on3=m=>!!m&&!isQ(m);   /* a request that only asks for a price keeps the plain list */
+const arrT=m=>{if(!on3(m)||srcOf(m)==='garage')return '';const r=reqArr(m);return r.arr?r.a+' of '+r.n+' arrived':'';};
+/* the small grey lines under a name (what the plain list said with its marks) */
+function more3(i,X,s){const q=X.N(i.q),pk=X.N(i.pk)||0,pq=X.N(i.pq)||0;
+  return (i.desc?'<small>'+esc(i.desc)+'</small>':'')+(pk>0?'<small>Picked up'+(q!==null&&pk<q?' '+pk+' of '+q:'')+'</small>':i.done?(s&&s.c==='arrived'&&!s.all?'<small>Marked ready</small>':''):pq>0?'<small>'+pq+' of '+q+' ready</small>':'')
+    +(i.cu?'<small>custom item</small>':'')+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'');}
+/* one line that is not in a to-order group: count, name, the word on the right. Tap the name = today's edit row; tap the word of an item on the way = its expected day. */
+function row3(m,X,i,s){if(EDITK===i.k&&X.ed)return X.rowH(i);const rid=Jq(m.id),K=Jq(i.k),l=lines(m).find(x=>x.k===i.k),dq=l?QN(l):[i.q==null?'':i.q,i.u&&i.u!=='pc'?i.u:'',i.t||''],way=s.c==='ordered'||s.c==='eta'||s.c==='bo';
+  return '<div class="li4 o3"><b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+more3(i,X,s)+'</div>'
+    +(way&&X.prep?'<button class="cw3" aria-label="Expected day" onclick="P31.eta('+rid+','+K+')">'+chip(s)+'</button>':chip(s))+'</div>';}
+/* the lines that are not in a to-order group (ks, in the order of the list): not ordered yet (only on a request the split is off for), then one card per order —
+   what is still on the way first — then the lines that are here without an order. */
+function ord3(m,X,ks,after){const by={};X.its.forEach(i=>by[i.k]=i);const G={},gs=[],ask=[],got=!!m.got||m.status==='delivered'||m.st==='completed';let w=0,real=false;
+  (ks||[]).forEach(k=>{const i=by[k];if(!i||!itOf(m,k)||(MISS&&X.tk&&i.done))return;const s=lnSt(m,k);s.all=got;if(s.c==='asked'){ask.push({i,s});return;}
+    const id=s.o?s.o.id:s.c==='garage'?'_g':s.c==='arrived'?'_a':'_o';if(!G[id]){G[id]={id,o:s.o||null,items:[],w:0};gs.push(G[id]);}G[id].items.push({i,s});if(s.c!=='arrived'&&s.c!=='garage'){G[id].w++;w++;}if(s.o||id==='_o')real=true;});
+  gs.sort((a,b)=>(!a.o)-(!b.o)||(!a.w)-(!b.w)||(a.o&&b.o?(a.o.ts||0)-(b.o.ts||0):0));
+  let h=ask.length?'<div class="c g6"><div class="g6h"><div><b>Not ordered yet</b><small>'+pl(ask.length,'item')+'</small></div></div>'+ask.map(x=>row3(m,X,x.i,x.s)).join('')+'</div>':'';
+  if(gs.length&&(after||ask.length))h+=sec(real?'Ordered':'Arrived',w?pl(w,'item')+' on the way':real?'all arrived':'');
+  gs.forEach(g=>{const o=g.o,n=g.items.length;h+='<div class="c g6"><div class="g6h"><div><b>'+esc(o?SUP(o.sup).name:g.id==='_g'?'From the garage':g.id==='_a'?'Arrived':'Marked ordered')+'</b><small>'+pl(n,'item')+(o?' · order '+esc(o.no||''):' · not on an order')+'</small></div>'
+      +(o?'<button class="mv" aria-label="Open the order" onclick="'+go('order',"'"+o.id+"'")+'">Order ›</button>':'')+'</div>'+g.items.map(x=>row3(m,X,x.i,x.s)).join('')+'</div>';});
+  return h;}
+/* the list of a request. null = keep the plain list (only a price, or no items yet). From the garage: one card, in the order of the list. */
+function list3(m,C,P,X){if(!on3(m)||!X.its.length)return null;
+  if(srcOf(m)==='garage'){const rows=X.its.filter(i=>itOf(m,i.k)&&!(MISS&&X.tk&&i.done)).map(i=>row3(m,X,i,lnSt(m,i.k))).join('');return rows?'<div class="c g6">'+rows+'</div>':'';}
+  if(splitOn(m)&&m.st!=='completed')return list6(m,C,P,X);
+  return ord3(m,X,X.its.map(i=>i.k),false);}
+/* "What came?": the ordered items that are still on the way */
+const cameKeys=m=>{const ts=k=>{const o=lnOrd(m,k);return o?(o.ts||0):Infinity;};return lines(m).map((l,n)=>({k:l.k,n})).filter(x=>itOf(m,x.k)&&itOrd(m,x.k)&&!lnDone(m,x.k)).sort((a,b)=>(ts(a.k)-ts(b.k))||0||(a.n-b.n)).map(x=>x.k);};   /* by order, like the cards of the list */
+function cameOpen(rid){const m=reqs().find(x=>x.id===rid);if(!m||m.got)return;SX={kind:'came',rid,on:{}};sxDraw();}
+function cameT(k){const S=SX;if(!S||S.kind!=='came')return;S.on[k]=!S.on[k];sxDraw();}
+SXX.came=(S,m)=>{const ks=cameKeys(m),n=ks.filter(k=>S.on[k]).length,whole='<button class="lk3" onclick="P31.cameGo(\'whole\')">The whole request is here</button>';
+  if(!ks.length)return sxFrame('What came?',esc(jobOf(m)),none('Nothing is on the way for this request.'),whole);
+  return sxFrame('What came?',esc(jobOf(m)),'<button class="bt p wd" onclick="P31.cameGo(\'all\')">Everything came · '+pl(ks.length,'item')+'</button><div class="sxl c3">Or tick only what came</div>'
+    +ks.map(k=>{const l=lines(m).find(x=>x.k===k),d=l?QN(l):['','',''],s=lnSt(m,k);let u=d[1];try{u=u?(mcUnitL(u)||u):'';}catch(e){}
+      return '<div class="r pk ck3'+(S.on[k]?' on':'')+'" role="checkbox" aria-checked="'+(S.on[k]?'true':'false')+'" onclick="P31.cameT('+Jq(k)+')"><i class="cb'+(S.on[k]?' on':'')+'"></i><b class="q4">'+esc(d[0])+(u?'<small> '+esc(u)+'</small>':'')+'</b><div class="nm3"><b>'+esc(d[2])+'</b><div class="s">'+(s.o?esc(shortS(s.o.sup))+' · ':'')+esc(s.t)+'</div></div></div>';}).join(''),
+    '<button class="bt wd'+(n?' dkb':'')+'" style="flex:0 0 auto;margin-top:10px" onclick="P31.cameGo(\'save\')">'+(n?'Save · '+n+' came':'Tick the ones that came')+'</button>'+whole);};
+function cameGo(what){const S=SX;if(!S||S.kind!=='came')return;const m=m6(S);if(!m){SX=null;sxDraw();return;}
+  if(what==='whole'){SX=null;sxDraw();here(m.id);return;}
+  const ks=cameKeys(m).filter(k=>what==='all'||S.on[k]);if(!ks.length){say('Tick the ones that came');return;}SX=null;sxDraw();cameDo(m,ks);}
+/* These items came: each gets the time and who said so. ONE message for the whole save, never one per item, never two:
+   — everything on the request is now here (arrived or from the garage) → here(): the request's own 'got' and today's "Material arrived at …" message, unchanged;
+   — only some of it (12/27 Baruch: "why only when the full order came… whoever needs to know") → one message to the same people here() tells, starting with the same
+     words (so a person who wants only "Material arrived" still gets it), with the count and the names. Names and counts only — never a price. */
+function cameDo(m,keys){const u=ME();if(!m||!u||m.got)return null;const now=Date.now(),was=cameKeys(m).length,ks=[];
+  (keys||[]).forEach(k=>{const l=itOf(m,k);if(!l||lnDone(m,k))return;const c={rcv:now,rcvBy:u.id};try{liSet(m,k,c);}catch(e){m[k]=Object.assign({},l,c);}ks.push(k);});if(!ks.length)return {n:0,all:false};
+  if(lines(m).every(l=>!itOf(m,l.k)||lnDone(m,l.k))){here(m.id);return {n:ks.length,all:true};}
+  ajTouch(m);const nm=ks.map(k=>{const l=lines(m).find(x=>x.k===k),t0=String(l?QN(l)[2]:'').trim();return t0.length>40?t0.slice(0,39).trim()+'…':t0;}),n=ks.length;
+  try{pushTo(ajPeople(m),()=>{let es=false;try{es=lang()==='es';}catch(e){}
+    return t('Material arrived at')+' '+ajJob(m)+' — '+n+(es?' de ':' of ')+was+(es?(was===1?' artículo':' artículos'):(was===1?' item':' items'))+': '+nm.slice(0,2).join(', ')+(n>2?' +'+(n-2)+(es?' más':' more'):'')+' ('+ajFull(u.id)+')';},'mat',{mat:m.id});}catch(e){console.warn('p31 came',e);}
+  say(pl(n,'item')+' arrived','green');R(true);return {n,all:false};}
 /* sheets */
 let SX=null,HOMEQ=false,PRICING='';
 function calH(S,min){const a=S.ym.split('-'),y=+a[0],mo=+a[1],first=new Date(y,mo-1,1),n=new Date(y,mo,0).getDate(),t=TODAY();let c='';for(let i=0;i<first.getDay();i++)c+='<span></span>';
@@ -920,5 +992,6 @@ const paper=u=>{if(!u||typeof EX_view!=='function')return;EX_view(u,'Paper',/\.(
   const f=function(c,id){try{if(c==='mats'&&id&&OK()&&reqs().some(x=>x.id===id)){try{goTab('mat');}catch(e){}setTimeout(()=>nav('req',id),80);return;}}catch(e){}return _ol.apply(this,arguments);};
   f.__p31=1;f.__p11=_ol.__p11||0;/* so the Material page does not wrap it a second time */window.openList=f;})();
 window.P31={arrQ,of:ofOpen,mv:mvOpen,askFor,askMode,askTick,cancelReq,pm:v=>{PM=v;R(true);},ps:v=>{PS=v;R(true);},sx,ordered,eta:etaOpen,dt:dtOpen,priceReady,orderNow,homeq:v=>{HOMEQ=!!v;R(true);},here,arrAdd,arrRm,arrView,forPick,forAdd,forRm,forQ:v=>{FORQ=v;const l=$('p31pl');if(l)l.innerHTML=forRows();},paper,art:{bulb:BULB,bg:BULBBG},open,close,x:xit,go:nav,act,chat:chatToggle,view:(rid,v)=>{VIEW[rid]=v;EDITK='';R(true);},fold:(rid,k)=>{OPENS[rid+k]=!OPENS[rid+k];R(true);},pick,pickAll,unpick,order,setNeed,setEta,say:sayMsg,asked,newReq,gar:()=>{try{garOpen();}catch(e){}},reread:id=>{const m=reqs().find(x=>x.id===id);if(m)readPapers(m,true);},q:v=>{SQ=v.trim();R(true);},saveQuote,delQuote,sent,setSt,delOrder,saveInv,credit,accept,saveSup,read,copy:id=>{const m=reqs().find(x=>x.id===id);if(m)clip(askText(m,askL(m)));},_:{placeBy,ordGroups,oSum,oDone,invDiff,compare,plan,lines,book,OK,needAt,orderBy,stage,expOf,itOrd,root:()=>SR,sx:()=>SX,split6,splitOn,askL}};
+Object.assign(window.P31,{came:cameOpen,cameT,cameGo});Object.assign(window.P31._,{lnSt,reqArr,cameKeys});   /* idea 3 */
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',hook);else hook();setTimeout(hook,1500);
 })();
