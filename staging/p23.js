@@ -24,7 +24,7 @@ const wide=()=>window.innerWidth>=900;
 const satB=k=>{try{return typeof satBooked==='function'?satBooked(k):D.crews.some(c=>slotHasAny(c.id+'|'+k))||loansForDay(k).length>0;}catch(e){return false;}};
 
 /* ───────── Spanish ───────── */
-Object.assign(ES,{'Open until done':'Abierto hasta terminar','Not saved yet — tap Save, or ✕ to take it off':'Todavía no está guardado — toque Guardar, o ✕ para quitarlo','Not saved yet — tap Save first':'Todavía no está guardado — toque Guardar primero','%1 is not after the start (%2).':'%1 no es después del inicio (%2).','Nothing was changed.':'No se cambió nada.','Send somewhere else':'Mandar a otro trabajo','Done, back to':'Terminado, volver a','Done':'Terminado','Copy the whole day':'Copiar todo el día','Same as yesterday':'Igual que ayer','No job yet':'Todavía sin trabajo','+ Book a job':'+ Reservar un trabajo',
+Object.assign(ES,{'After 8:00 PM the Schedule opens on tomorrow':'Después de las 8:00 PM el Horario abre en mañana','After 8:00 PM the Schedule opens on the next work day':'Después de las 8:00 PM el Horario abre en el próximo día de trabajo','This is today,':'Esto es hoy,','not tomorrow.':'no mañana.','not the next work day.':'no el próximo día de trabajo.','Open until done':'Abierto hasta terminar','Not saved yet — tap Save, or ✕ to take it off':'Todavía no está guardado — toque Guardar, o ✕ para quitarlo','Not saved yet — tap Save first':'Todavía no está guardado — toque Guardar primero','%1 is not after the start (%2).':'%1 no es después del inicio (%2).','Nothing was changed.':'No se cambió nada.','Send somewhere else':'Mandar a otro trabajo','Done, back to':'Terminado, volver a','Done':'Terminado','Copy the whole day':'Copiar todo el día','Same as yesterday':'Igual que ayer','No job yet':'Todavía sin trabajo','+ Book a job':'+ Reservar un trabajo',
  'Open full job':'Abrir el trabajo','open tasks':'tareas abiertas','open task':'tarea abierta','files':'archivos','file':'archivo','No photos yet':'Todavía no hay fotos',
  'Day':'Día','Changed by':'Cambiado por','Fingercheck':'Fingercheck','in':'adentro','Stay late':'Quedarse tarde','Send home':'Mandar a casa',
  'Keep this crew late today?':'¿Dejar esta cuadrilla más tarde hoy?','Send this crew home?':'¿Mandar esta cuadrilla a casa?','They get a message.':'Reciben un mensaje.',
@@ -99,6 +99,8 @@ function wxIcon(c){if(c==null)return '';if(c<=1)return IC.sun;if(c<=3||c===45||c
 +'.p23d.td .n{color:#d93025}.p23d.on .n{background:#d93025;color:#fff}.p23d.off .n{color:var(--g3);text-decoration:line-through}.p23d.on.off .n{background:var(--g3);color:#fff;text-decoration:none}'
 +'.p23d .h{font-size:10.5px;color:var(--g3);height:13px;direction:rtl}.p23d .hn{font-size:9px;line-height:10px;color:var(--g4);height:20px;max-width:100%;overflow:hidden;text-align:center;padding:0 1px;font-weight:600}.p23d .x{height:16px;color:var(--g4);display:flex;align-items:center;gap:2px;font-size:10.5px}'
 +'.p23d .l{width:24px;height:3px;border-radius:2px;background:var(--g2);overflow:hidden;margin-top:2px}.p23d .l i{display:block;height:3px;background:#5a6bd8}.p23d .l.gap i{background:#c0392b}'
++'.sc-rel.ev{background:#1f2130;color:#fff}html[data-theme=dark] .sc-rel.ev{background:#e9e9ee;color:#1c1c1e}.p23eve{font-size:13px;color:var(--g4);margin:0 2px 8px}'
++'.p23evt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px;padding:10px 12px;border-radius:14px;background:#fdf1d6;border:1.5px solid #e9b949;font-size:14px;line-height:1.3;color:#6b4a00}.p23evt button{flex:0 0 auto;background:#1f2130;color:#fff;font-weight:700;font-size:14px;border:0;border-radius:11px;padding:10px 13px;min-height:44px;white-space:nowrap;cursor:pointer}html[data-theme=dark] .p23evt{background:#3a2f12;border-color:#8a6a1c;color:#f4dca0}html[data-theme=dark] .p23evt button{background:#e9e9ee;color:#1c1c1e}'
 +'.p23back{background:var(--card,#fff);border:1.5px solid #f0c2bd;color:#d93025;font-weight:700;font-size:13px;border-radius:10px;padding:3px 8px;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.12)}'
 +'html[data-theme=dark] .p23back{background:#1c1c1e}.p23back.l{left:2px}.p23back.r{right:2px}'
 +'.p23sum{font-size:13px;color:var(--g4);margin:8px 4px 8px}'
@@ -167,6 +169,20 @@ const shut=()=>{P.jo=null;P.ja=false;P.jt=false;P.pm=false;P.pmSel=[];P.add=null
 
 /* ───────── top box ───────── */
 function stripDays(k){const out=[];const t0=todayK();const from=addD(k<t0?k:t0,-21);const to=addD(k>t0?k:t0,60);for(let x=from;x<=to;x=addD(x,1)){const wd=new Date(x+'T12:00').getDay();if(wd===6&&!satB(x)&&x!==k)continue;out.push(x);}return out;}
+/* Baruch 12/29: "every night when I do the schedule for tomorrow it still gives me today till 12" — Sunday–Thursday from 8:00 PM the
+   Schedule opens on the next work day (for the people who make the schedule). Going to another day by hand stays free; on today a
+   yellow strip says so. Friday and Saturday nothing changes. After midnight everything is as always. */
+const EVE_H=20;
+const eveOn=()=>{try{const d=new Date();return d.getDay()<=4&&d.getHours()>=EVE_H&&schedCanEdit();}catch(e){return false;}};
+const eveNext=()=>{let k=addD(todayK(),1);for(let i=0;i<10&&(isOff(k)||(new Date(k+'T12:00').getDay()===6&&!satB(k)));i++)k=addD(k,1);return k;};
+const offOf=k=>{const a=new Date();a.setHours(12,0,0,0);return Math.round((new Date(k+'T12:00')-a)/864e5);};
+let eveSet=null;   // {day: the evening it was opened on, k: the day it opened}
+function eveOpen(){try{if(!eveOn())return;const k=eveNext();boardDay=offOf(k);P.stripX=null;eveSet={day:todayK(),k:k};}catch(e){}}
+function eveMidnight(){try{if(eveSet&&eveSet.day!==todayK()){if(selK()===addD(eveSet.k,1))boardDay=0;eveSet=null;}}catch(e){}}   // the page stayed open past midnight: the day it showed is now "today"
+function eveBar(k,t0,ed){if(!ed||!eveOn())return '';const nx=eveNext();const tm=nx===addD(t0,1);
+  if(k===nx&&eveSet&&eveSet.k===k)return '<div class="p23eve">'+E(T(tm?'After 8:00 PM the Schedule opens on tomorrow':'After 8:00 PM the Schedule opens on the next work day'))+'</div>';
+  if(k===t0)return '<div class="p23evt"><span><b>'+E(T('This is today,'))+'</b> '+E(T(tm?'not tomorrow.':'not the next work day.'))+'</span><button type="button" onclick="boardPick(\''+nx+'\')">'+E(tm?T('Tomorrow'):new Date(nx+'T12:00').toLocaleDateString(LOC(),{weekday:'short',day:'numeric'}))+' ›</button></div>';
+  return '';}
 function topBox(k){const t0=todayK();const d=new Date(k+'T12:00');const h=heb(k);const N=D.crews.length||1;
   const rel=k===t0?T('Today'):k===addD(t0,1)?T('Tomorrow'):k===addD(t0,-1)?T('Yesterday'):'';
   const cell=x=>{const dd=new Date(x+'T12:00');const hh=heb(x);const off=isOff(x);const n=D.crews.filter(c=>slotHasAny(c.id+'|'+x)).length;const w=WX&&WX.d&&WX.d[x];const hol=holiday(x);
@@ -174,8 +190,8 @@ function topBox(k){const t0=todayK();const d=new Date(k+'T12:00');const h=heb(k)
       +'<span class="h">'+(hh?gem(hh.d):'')+'</span><span class="hn">'+(hol?E(hol.n):'')+'</span><span class="x">'+(off?IC.offS:(w?wxIcon(w.c)+'<span>'+w.t+'°</span>':''))+'</span>'
       +(off||dd.getDay()===6?'<span class="l" style="visibility:hidden"></span>':'<span class="l'+(n<N&&x>=t0?' gap':'')+'"><i style="width:'+Math.round(n/N*100)+'%"></i></span>')+'</button>';};
   const ed=schedCanEdit();
-  return '<div class="p23top" id="p23top"><div class="sc-head" style="margin-bottom:6px"><div><div class="sc-wd">'+E(d.toLocaleDateString(LOC(),{weekday:'long'}))+(h?' · <span dir="rtl">'+gem(h.d)+' '+(HMHE[h.m]||'')+'</span>':'')+'</div><div class="sc-md">'+E(d.toLocaleDateString(LOC(),{month:'long',day:'numeric'}))+(rel?'<span class="sc-rel'+(k===t0?' td':'')+'">'+E(rel)+'</span>':'')+'</div></div>'
-    +'<div style="margin-left:auto;display:flex;align-items:center;gap:8px"><button type="button" class="p23back" style="display:none" id="p23back" onclick="P23.today()"></button>'+(ed&&k>=t0&&!isOff(k)?'<button type="button" class="p23more" aria-label="More" onclick="P23.dayMenu(\''+k+'\')">'+IC.more+'</button>':'')+'</div></div>'
+  return '<div class="p23top" id="p23top"><div class="sc-head" style="margin-bottom:6px"><div><div class="sc-wd">'+E(d.toLocaleDateString(LOC(),{weekday:'long'}))+(h?' · <span dir="rtl">'+gem(h.d)+' '+(HMHE[h.m]||'')+'</span>':'')+'</div><div class="sc-md">'+E(d.toLocaleDateString(LOC(),{month:'long',day:'numeric'}))+(rel?'<span class="sc-rel'+(k===t0?' td':(ed&&eveOn()&&k===eveNext()?' ev':''))+'">'+E(rel)+'</span>':'')+'</div></div>'
+    +'<div style="margin-left:auto;display:flex;align-items:center;gap:8px"><button type="button" class="p23back" style="display:none" id="p23back" onclick="P23.today()"></button>'+(ed&&k>=t0&&!isOff(k)?'<button type="button" class="p23more" aria-label="More" onclick="P23.dayMenu(\''+k+'\')">'+IC.more+'</button>':'')+'</div></div>'+eveBar(k,t0,ed)
     +'<div class="p23box"><div class="p23sw"><div class="p23strip" id="p23strip">'+stripDays(k).map(cell).join('')+'</div></div></div></div>';}
 
 /* ───────── crew cards ───────── */
@@ -526,7 +542,7 @@ function wire(k){const top=document.getElementById('p23top');try{const tb=docume
 /* ───────── undo: remember the schedule as it was drawn; a save of schedule rows can be taken back for 10 s ───────── */
 let SNAP={};function snap(){try{SNAP=JSON.parse(JSON.stringify(D.sched||{}));}catch(e){SNAP={};}}
 try{document.addEventListener('pointerdown',()=>{window._p23ptr=Date.now();},true);}catch(e){}
-const _rs=renderSched;renderSched=function(){const r=_rs.apply(this,arguments);try{const cp=document.querySelector('#todayBoard .p21copy');if(cp)cp.remove();}catch(e){}snap();return r;};
+const _rs=renderSched;renderSched=function(){eveMidnight();const r=_rs.apply(this,arguments);try{const cp=document.querySelector('#todayBoard .p21copy');if(cp)cp.remove();}catch(e){}snap();return r;};
 let undoing=false;
 if(typeof window.EX_saveNow==='function'){const _sn=window.EX_saveNow;window.EX_saveNow=async function(o){const keys=(o&&o.keys||[]).filter(x=>x&&x[0]==='sched').map(x=>x[1]);
   const before={};keys.forEach(k=>{before[k]=Object.prototype.hasOwnProperty.call(SNAP,k)?SNAP[k]:undefined;});
@@ -674,4 +690,6 @@ if(typeof window.renderMore==='function'){const _rm=window.renderMore;window.ren
   if(pg&&(m.role==='owner'||m.all||m.role==='manager')&&!document.getElementById('p23set')){const b=document.createElement('div');b.id='p23set';b.className='card';b.style.cssText='padding:12px 14px;margin:10px 0;cursor:pointer;display:flex;align-items:center;gap:10px';
     b.innerHTML='<span style="color:var(--g4);line-height:0">'+IC.offS.replace(/width="12" height="12"/,'width="20" height="20"')+'</span><span style="flex:1"><b>'+E(T('Days off'))+'</b><div style="font-size:12.5px;color:var(--g4)">'+E(T('Turn on the days the company does not work.'))+'</div></span><span style="color:var(--g3)">›</span>';
     b.onclick=()=>P23.offSettings();const g=document.getElementById('moreGrid');if(g)pg.insertBefore(b,g);else pg.appendChild(b);}}catch(e){console.warn(e);}return r;};}
+/* 12/29: opening the Schedule page Sunday–Thursday from 8:00 PM lands on the next work day (eveOpen) */
+if(typeof window.tab==='function'){const _tabE=window.tab;window.tab=function(n){if(n==='sched')eveOpen();return _tabE.apply(this,arguments);};}
 })();
