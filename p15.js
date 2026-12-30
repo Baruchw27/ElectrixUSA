@@ -94,7 +94,7 @@ async function fetchJob(id){if(!window.EX_REAL)return null;try{await EX_catchUp(
 function siteFromText(s){s=String(s||'').toLowerCase();if(!s)return null;let best=null,bl=0;live().forEach(x=>{const n=short(x.name).toLowerCase().trim();if(n.length>=6&&s.includes(n)&&n.length>bl){best=x;bl=n.length;}});
   if(!best)live().forEach(x=>{(Array.isArray(x.names)?x.names:[]).forEach(o=>{const n=short(o&&o.name).toLowerCase().trim();if(n.length>=6&&s.includes(n)&&n.length>bl){best=x;bl=n.length;}});});   // 12/9: the name the job had when the message was written
   return best;}
-async function goLink(l,msg){if(!l||typeof l!=='object')l={};
+async function goLink0(l,msg){if(!l||typeof l!=='object')l={};
   if(l.bell){try{openInbox();}catch(e){}return true;}   // 11/12: the stacked phone card "Electrix · 5 new" opens the bell list
   if(l.job){let j=(D.jobs||[]).find(q=>q.id===l.job);if(!j)j=await fetchJob(l.job);
     if(j){if(allowed('jobs')){try{jobFilter='all';jobView=j.status==='done'?'done':'open';}catch(e){}goTab('jobs');}openJobDetail(j.id);return true;}
@@ -112,6 +112,34 @@ async function goLink(l,msg){if(!l||typeof l!=='object')l={};
   if(l.tab){try{if(l.tab==='exp'&&l.view)moneyView=l.view;if(l.tab==='est'&&l.view)estFilter=l.view;}catch(e){}
     if(allowed(l.tab))goTab(l.tab);else if(allowed('home'))goTab('home');else toast(tt('Not on your screens'));return true;}
   return false;}
+// ── 12/30 (Baruch — Yossi tapped "Material arrived" and stayed where he was): what a tapped notification opens always comes to the FRONT.
+// The request page (and every other target) opened UNDER whatever layer was open with a higher z-index (notes, a photo, share, the job step,
+// the Material pickers, the assistant) — the tap looked like it did nothing. Now the target is lifted just above what is open; what was open
+// stays underneath, untouched, and is there again when the target is closed. A link that only changes the page closes what covers the page.
+const FRONT_SKIP={'m-login':1,'m-ask':1};   // sign-in and a waiting yes/no question stay on top
+const frZ=e=>{const z=parseInt(getComputedStyle(e).zIndex,10);return isFinite(z)?z:0;};
+const frOn=e=>{if(!e||!e.isConnected)return false;const c=getComputedStyle(e);if(c.display==='none'||c.visibility==='hidden')return false;const r=e.getBoundingClientRect();return r.width>40&&r.height>40;};
+const frOpen=()=>[...document.querySelectorAll('.ov:not(.hid),#p17:not(.hid),#pv')].filter(frOn);
+let frCap=null,frUp=[];
+function frLift(t,z){if(t.dataset.p15z==null)t.dataset.p15z=t.style.zIndex||'';t.style.zIndex=String(z);if(frUp.indexOf(t)<0)frUp.push(t);
+  if(!t._p15o){t._p15o=new MutationObserver(()=>{if(frOn(t)&&!t.classList.contains('hid'))return;try{t._p15o.disconnect();}catch(e){}t._p15o=null;
+      if(t.dataset.p15z!=null){t.style.zIndex=t.dataset.p15z;delete t.dataset.p15z;}frUp=frUp.filter(x=>x!==t);});
+    t._p15o.observe(t,{attributes:true,attributeFilter:['class','style','hidden']});}}
+function frFront(t){if(FRONT_SKIP[t.id])return;const top=Math.max(0,...frOpen().filter(o=>o!==t&&!FRONT_SKIP[o.id]).map(frZ));if(top>=frZ(t))frLift(t,top+1);}
+function frClose(e){try{if(e.id==='p17'){P17.close();return;}if(e.id==='pv'){e.remove();return;}hide(e.id);}catch(_){}}
+function frSettle(before,ids,l,ok,last){const now=frOpen(),T=now.filter(e=>!before.has(e)||ids.indexOf(e.id)>=0).sort((a,b)=>frZ(a)-frZ(b));
+  if(T.length){T.forEach(frFront);return;}
+  // nothing was put on top: the link shows a PAGE (a tab; for the office a material request is part of the Material page) — close what covers it
+  if(!last||!ok||!l)return;const want=l.tab?'pg-'+l.tab:(l.mat&&(D.mats||[]).some(x=>x.id===l.mat))?'pg-mat':'';if(!want)return;const pg=document.querySelector('.pg.on');if(!pg||pg.id!==want)return;
+  now.filter(e=>!FRONT_SKIP[e.id]).forEach(frClose);}
+async function goLink(l,msg){let before;try{before=new Set(frOpen());}catch(e){return goLink0(l,msg);}frCap=[];let ok=false;
+  try{ok=await goLink0(l,msg);}finally{const ids=frCap||[];frCap=null;
+    [60,450].forEach((ms,n)=>setTimeout(()=>{try{frSettle(before,ids,l,ok,n===1);}catch(e){}},ms));}
+  return ok;}
+// every layer the app shows: noted while a notification is being opened; and a layer opened FROM a lifted target goes above it
+try{if(typeof show==='function'&&!show.__p15){const s0=show;const f=function(id){const r=s0.apply(this,arguments);
+    try{if(frCap)frCap.push(id);else if(frUp.length&&!FRONT_SKIP[id]){const e=document.getElementById(id);const up=frUp.filter(x=>x!==e&&frOn(x));
+        if(e&&up.length){const m=Math.max(...up.map(frZ));if(frZ(e)<=m)frLift(e,m+1);}}}catch(e){}return r;};f.__p15=1;window.show=f;try{show=f;}catch(e){}}}catch(e){}
 P15.goLink=goLink;
 // 11/12: for people set to "stacked" (Yossi), opening the app clears the app's cards from the phone (everything is in the bell)
 function clearShade(){try{const mm=M();if(!mm||mm.notifStack!==true)return;   // only for people set to "stacked" (Yossi)
