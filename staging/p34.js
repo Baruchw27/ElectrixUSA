@@ -98,8 +98,8 @@ P34.card=function(s){try{if(!s||!s.id||!canSee())return '';const r=rec(s.id);if(
   const w=r.walk||{},k=stats(r),id=J(s.id);
   const tag=w.fin?'<span class="p34tag g">'+E(L('Finished'))+'</span>':'<span class="p34tag a">'+E(w.start?k.done+' '+L('of')+' '+k.rooms+' '+L('rooms'):L('Not started'))+'</span>';
   const row=(fn,ic,b,sm,end)=>'<div class="p34row" onclick="P34.'+fn+'(\''+id+'\')"><span class="p34pic">'+I(ic)+'</span><div class="p34pw"><b>'+E(L(b))+'</b><small>'+E(sm)+'</small></div>'+end+'</div>';
-  return '<div class="j2card p34card"><div class="j2h">'+E(L('Item list'))+' · '+nLines(r)+'<span class="p34tag g">'+E(L('No prices'))+'</span></div>'
-   +row('list','list','What goes in this job',L('Estimate')+(r.num?' #'+r.num:'')+' · '+L('no prices'),I('chev'))
+  return '<div class="j2card p34card"><div class="j2h">'+E(L('Item list'))+' · '+nLines(r)+'</div>'
+   +row('list','list','What goes in this job',L('Estimate')+(r.num?' #'+r.num:''),I('chev'))
    +row('walk','walk','Walk the house',L('After rough'),tag)+'</div>';}catch(e){console.warn('p34 card',e);return '';}};
 
 /* ---------- 2: the list ---------- */
@@ -159,7 +159,7 @@ function addExtra(r){const d=$('p34xd').value.trim(),m=M(),t=Date.now(),b=st.xb;
 
 /* ---------- 5: changes from the estimate ---------- */
 function diff(r){const out=[];let n=0,chg=0;r.blocks.forEach((bl,b)=>{const rows=[];
-    lines(bl).forEach((l,i)=>{if(isChg(r,b,i)){chg++;rows.push({t:clean(l.i||l.d),e:+l.q||0,w:qOf(r,b,i)});}});
+    lines(bl).forEach((l,i)=>{if(isChg(r,b,i)){chg++;rows.push({t:clean(l.d),e:+l.q||0,w:qOf(r,b,i)});}});
     extras(r,b).forEach(k=>rows.push({t:clean(r[k].d),w:+r[k].q||1,note:clean(r[k].note),x:1}));
     if(rows.length){n+=rows.length;out.push({bl,rows});}});
   return {rooms:out,n,same:nLines(r)-chg};}   // an extra counts as a change; "the same" = estimate lines that were not changed
