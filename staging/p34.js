@@ -34,7 +34,7 @@ const S_ES={
 'The app does not change anything in QuickBooks.':'La app no cambia nada en QuickBooks.',
 'Copy the list':'Copiar la lista','Done in QuickBooks':'Hecho en QuickBooks','Copied':'Copiado','Could not copy on this phone.':'No se pudo copiar en este teléfono.',
 'Reopen the walk':'Abrir el recorrido otra vez','Reopen the walk? You can change it again, and "Done in QuickBooks" is cleared.':'¿Abrir el recorrido otra vez? Podrás cambiarlo de nuevo, y "Hecho en QuickBooks" se borra.','Reopen':'Abrir',
-'This is for the office only.':'Esto es solo para la oficina.','Only the office can change the walk.':'Solo la oficina puede cambiar el recorrido.','This job has no item list yet.':'Este trabajo todavía no tiene lista de artículos.'
+'This is for the office only.':'Esto es solo para la oficina.','Only the office can change the walk.':'Solo la oficina puede cambiar el recorrido.','This job has no item list yet.':'Este trabajo todavía no tiene lista de artículos.','This job is not assigned to you.':'Este trabajo no está asignado a ti.'
 };
 const L=k=>ES_ON()&&S_ES[k]?S_ES[k]:k;
 const P34=window.P34={};
@@ -48,6 +48,8 @@ function A(){let v=D.estlists;if(Array.isArray(v))return v;   // the first pull 
 try{if(typeof D==='object'&&D)A();}catch(e){}
 const rec=sid=>A().find(r=>r&&r.site===sid&&!r.deleted&&Array.isArray(r.blocks))||null;
 const canSee=()=>{const m=M();return !!m&&(m.role==='owner'||m.role==='office'||m.role==='manager');};
+/* 12/30 (Baruch): the item LIST is for everyone on the job, the men too; the walk and the changes page stay office / manager / owner only */
+const onJob=sid=>{const m=M();if(!m)return false;if(canSee())return true;try{const s=(D.sites||[]).find(x=>x.id===sid);return !!s&&(typeof siteVisible!=='function'||!!siteVisible(s,m));}catch(e){return false;}};
 const canEdit=()=>{const m=M();return !!m&&(m.role==='owner'||m.role==='office');};
 const street=sid=>{try{const s=(D.sites||[]).find(x=>x.id===sid);return String((s&&s.name)||'').split(',')[0].trim()}catch(e){return ''}};
 const who=id=>{try{return String(nameOf(id)||'').split(' ')[0]}catch(e){return ''}};
@@ -86,7 +88,7 @@ function close(id){const el=$(id);if(el&&!el.classList.contains('hid')){try{hide
 const opened=id=>{const el=$(id);return !!el&&!el.classList.contains('hid');};
 function tell(msg,cls){try{toast(msg,cls);}catch(e){}}
 function sure(msg,yes,label){try{askConfirm(msg,yes,label);const a=$('m-ask');if(a)a.style.zIndex=String(zTop+50);}catch(e){if(confirm(msg))yes();}}
-function gate(sid){if(!canSee()){tell(L('This is for the office only.'),'warn');return null;}
+function gate(sid,listOnly){if(listOnly?!onJob(sid):!canSee()){tell(L(listOnly?'This job is not assigned to you.':'This is for the office only.'),'warn');return null;}
   const r=rec(sid);if(!r){tell(L('This job has no item list yet.'),'warn');return null;}st.site=sid;return r;}
 const head=(big,title,sub,pill,cls)=>'<div class="p34top'+(big?' big':'')+'"><button class="p34bk" data-a="close" aria-label="'+E(L('Back'))+'">'+I('back')+'</button><h1>'+E(title)+'</h1>'
   +(pill?'<span class="p34pill '+(cls||'')+'">'+E(pill)+'</span>':'')+'<div class="p34sub">'+E(sub)+'</div></div>';
@@ -94,16 +96,16 @@ const tabs=(g,cur,big)=>g.length>1?'<div class="p34tabs'+(big?' big':'')+'">'+g.
 const estSub=r=>street(r.site)+(r.num?' · '+L('estimate')+' #'+r.num:'')+(r.date?' · '+day(r.date):'');
 
 /* ---------- 1: the card on the job page ---------- */
-P34.card=function(s){try{if(!s||!s.id||!canSee())return '';const r=rec(s.id);if(!r)return '';
+P34.card=function(s){try{if(!s||!s.id||!onJob(s.id))return '';const r=rec(s.id);if(!r)return '';
   const w=r.walk||{},k=stats(r),id=J(s.id);
   const tag=w.fin?'<span class="p34tag g">'+E(L('Finished'))+'</span>':'<span class="p34tag a">'+E(w.start?k.done+' '+L('of')+' '+k.rooms+' '+L('rooms'):L('Not started'))+'</span>';
   const row=(fn,ic,b,sm,end)=>'<div class="p34row" onclick="P34.'+fn+'(\''+id+'\')"><span class="p34pic">'+I(ic)+'</span><div class="p34pw"><b>'+E(L(b))+'</b><small>'+E(sm)+'</small></div>'+end+'</div>';
   return '<div class="j2card p34card"><div class="j2h">'+E(L('Item list'))+' · '+nLines(r)+'</div>'
    +row('list','list','What goes in this job',L('Estimate')+(r.num?' #'+r.num:''),I('chev'))
-   +row('walk','walk','Walk the house',L('After rough'),tag)+'</div>';}catch(e){console.warn('p34 card',e);return '';}};
+   +(canSee()?row('walk','walk','Walk the house',L('After rough'),tag):'')+'</div>';}catch(e){console.warn('p34 card',e);return '';}};
 
 /* ---------- 2: the list ---------- */
-P34.list=function(sid,keep){const r=gate(sid);if(!r)return;if(!keep)st.lf=0;
+P34.list=function(sid,keep){const r=gate(sid,1);if(!r)return;if(!keep)st.lf=0;
   const g=groups(r);if(st.lf>=g.length)st.lf=0;
   const named=r.blocks.filter(bl=>bl.r).length;
   let h=head(0,L('Item list'),estSub(r),plural(nLines(r),'line','lines')+' · '+plural(named,'room','rooms')+' · '+L('no prices'))+tabs(g,st.lf,0);
@@ -183,7 +185,7 @@ function onTap(e){const pg=e.currentTarget,id=pg.id;
   const ln=id==='m-p34l'&&e.target.closest('.p34ln');if(ln){ln.classList.toggle('open');return;}
   const el=e.target.closest('[data-a]');if(!el||el.disabled)return;
   const a=el.dataset.a,r=rec(st.site);if(a==='close'){close(id);return;}
-  if(!r||!canSee())return;
+  if(!r||!(id==='m-p34l'?onJob(st.site):canSee()))return;
   if(a==='fl'){if(id==='m-p34l'){st.lf=+el.dataset.k;P34.list(st.site,1);}else{st.wf=+el.dataset.k;P34.walk(st.site,1);}return;}
   if(a==='copy'){try{navigator.clipboard.writeText(copyText(r)).then(()=>tell(L('Copied'),'ok'),()=>tell(L('Could not copy on this phone.'),'warn'));}catch(x){tell(L('Could not copy on this phone.'),'warn');}return;}
   if(!canEdit()){tell(L('Only the office can change the walk.'),'warn');return;}
@@ -210,7 +212,7 @@ function onTap(e){const pg=e.currentTarget,id=pg.id;
 /* another phone changed this job's record: draw the open page again (never under the add-extra sheet, never for our own saves) */
 try{if(typeof window.renderAll==='function'&&!window.__p34sync){window.__p34sync=1;const _ra=window.renderAll;window.renderAll=function(){const out=_ra.apply(this,arguments);
   try{A();if(st.site&&!opened('m-p34x')){const r=rec(st.site),u=r?r.upd:0;
-    [['m-p34l',P34.list],['m-p34w',P34.walk],['m-p34c',P34.changes]].forEach(p=>{if(opened(p[0])&&drawn[p[0]]!==u){if(r&&canSee())p[1](st.site,1);else close(p[0]);}});}}catch(e){}
+    [['m-p34l',P34.list],['m-p34w',P34.walk],['m-p34c',P34.changes]].forEach(p=>{if(opened(p[0])&&drawn[p[0]]!==u){if(r&&(p[0]==='m-p34l'?onJob(st.site):canSee()))p[1](st.site,1);else close(p[0]);}});}}catch(e){}
   return out;};}}catch(e){}
 
 /* ---------- styles ---------- */
