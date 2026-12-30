@@ -12,7 +12,7 @@ const full=()=>{const m=M();return !!m&&!m.inactive&&(m.role==='owner'||m.role==
 const isLead=()=>{const m=M();return !!m&&!m.inactive&&!!m.lead&&!full();};   // 11/15: crew leaders — material by voice, their own jobs, notes
 const allowed=()=>full();   // Baruch 11/15 (late): no AI button for any field worker, crew leaders included
 const canDef=()=>{const m=M();try{return !!m&&(m.role==='owner'||canHandleMat(m));}catch(e){return false;}};
-const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','read_item_list','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word']);
+const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','read_item_list','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word','change_material_request']);
 const LG=()=>{try{return lang();}catch(e){return 'en';}};
 let msgs=[],busy=false,log=[];   // msgs: what Claude sees; log: what the screen shows
 let CTR=null;   // 12/25: the counter (Material screen) is open — {site, keep: the person's own assistant conversation, parked until they leave}
@@ -228,6 +228,7 @@ const TOOLS={
   create_task(i){return draftTask(i);},
   set_schedule(i){return draftSched(i);},
   create_material_request(i){return draftMat(i);},
+  change_material_request(i){return draftChg(i);},
   _doTask({to,text,job_id,due,priority}){const m=M();text=String(text||'').trim();if(!text)return {ok:false,error:'no text'};
     let tg=[];try{tg=assignTargets().map(x=>x.id);}catch(e){}tg.push(m.id);
     to=(Array.isArray(to)?to:[to]).filter(Boolean);const bad=to.filter(x=>!tg.includes(x));if(bad.length)return {ok:false,error:'cannot send to: '+bad.join(', ')};if(!to.length)return {ok:false,error:'nobody picked'};
@@ -320,9 +321,7 @@ const TOOLS={
     const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};if(!s&&!address)return {error:'which job?'};
     const W=['Now','Tomorrow morning','This week'].includes(when)?when:'Now',G=['deliver','garage','pickup'].includes(get)?get:'deliver';
     const lines=[];const r={id:nid('m'),from:m.id,addr:s?'':String(address||''),site:s?s.id:'',items:'',when:W,status:'open',st:'requested',ts:Date.now(),photos:[],src:G,note:String(note||'').trim(),v2:1};
-    items.forEach(x=>{const q=String(x.qty==null?1:x.qty);let st=!x.unsure&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!x.unsure)try{st=mcExact(x.name);}catch(e){}
-      const unit=(st&&st.unit)||x.unit||'pc';const name=st?st.name:String(x.name);lines.push(q+' '+mcUnitL(unit)+' '+name+(st?'':' ('+T('custom')+')'));
-      liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true},x.unsure?{ai:'unsure'}:{}));});   // 12/24: ai:'unsure' = the assistant could not match it; Menachem sees "Not sure — check"
+    items.forEach(x=>lines.push(matLine(r,x).txt));
     r.items=(r.addr?'📍 '+r.addr+' ('+T('new address')+')\n':'')+lines.join('\n')+(r.note?'\n'+T('Note')+': '+r.note:'');
     D.mats.unshift(r);const where=s?s.name:r.addr;
     try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==m.id).map(e=>e.id),()=>('📦 '+(MC_SRC[G]?MC_SRC[G][0]+' '+t(MC_SRC[G][1]):t('Material'))+' — '+nameOf(m.id)+' @ '+where+': '+lines.length+' '+t('items')+' — '+lines.slice(0,3).join(', ').slice(0,80)+' ('+t(W)+')'+(r.note?' — '+r.note.slice(0,60):'')),'mat',{mat:r.id});}catch(e){}
@@ -331,10 +330,11 @@ const TOOLS={
   set_material_default({phrase,stock_id}){if(!canDef())return {error:'Only Menachem (Material) or the owner can set company defaults.'};const st=mcGet(stock_id);phrase=String(phrase||'').toLowerCase().trim();
     if(!st||!phrase)return {error:'need phrase and stock_id'};const prev=setDef(phrase,st.id);return {ok:true,phrase,item:st.name,_act:'⭐ '+T('Company default')+': "'+phrase+'" → '+st.name,_undo:'@d:'+phrase+':'+(prev||'')};},
   // 11/15 new actions
+  // 12/30: request_id, can_change and (for the person's own requests) the line ids — what change_material_request needs
   material_status({job_id,mine}){const m=M();let L=(D.mats||[]).filter(r=>r&&!r.deleted&&(!job_id||r.site===job_id)&&(!mine&&!isLead()||r.from===m.id||(isLead()&&job_id)));
     if(job_id){const s=(D.sites||[]).find(x=>x.id===job_id);if(!s||!vis(s))return {error:'no such job'};}
     L=L.slice(0,15);return L.map(r=>{let it=[];try{it=liItems(r).map(i=>i.q+' '+(i.t||''));}catch(e){it=String(r.items||'').split('\n');}
-      return {job:r.site?sname(r.site):r.addr,from:nm(r.from),status:r.status==='open'?(r.st==='requested'?'requested — not ordered yet':r.st||'open'):r.status,when_needed:r.when,get:r.src,items:it.slice(0,8),asked:r.ts?dk(r.ts):'',days_ago:r.ts?Math.floor((Date.now()-r.ts)/864e5):null};});},
+      return {request_id:r.id,can_change:r.from===m.id&&reqOpen(r),...(r.from===m.id?{lines:(()=>{try{return liItems(r).map(i=>({line:i.k,name:i.t||'',qty:i.q,unit:i.u||'pc',...(lineBusy(r,i.k)?{ordered:true}:{})}));}catch(e){return [];}})()}:{}),job:r.site?sname(r.site):r.addr,from:nm(r.from),status:r.status==='open'?(r.st==='requested'?'requested — not ordered yet':r.st||'open'):r.status,when_needed:r.when,get:r.src,items:it.slice(0,8),asked:r.ts?dk(r.ts):'',days_ago:r.ts?Math.floor((Date.now()-r.ts)/864e5):null};});},
   add_job_note({job_id,text}){const m=M();const s=(D.sites||[]).find(x=>x.id===job_id);if(!s||!vis(s))return {error:'no such job'};text=String(text||'').trim();if(!text)return {error:'no text'};
     const n={id:nid('kn'),owner:m.id,type:'text',title:'',body:text,img:'',items:[],color:'0',pinned:false,labels:[],collab:[],site:s.id,created:Date.now(),edited:Date.now()};
     (D.keep=D.keep||[]).push(n);save();try{renderKeep&&renderKeep();}catch(e){}
@@ -534,18 +534,22 @@ P17.dt=(i,k,f,v)=>{const x=log[i];if(!x||!x.d.rows[k])return;const r=x.d.rows[k]
 // ── 11/15: confirm before sending — the AI fills a card, the person checks it and taps Send (or says "send it") ──
 const MATW=[['Now','Now'],['Tomorrow morning','Tomorrow'],['This week','This week']],MATG=['deliver','garage','pickup'],TDUE=['','Today','Tomorrow morning','This week','ASAP'];
 let pend=[];   // what the person did with the cards — told to the AI with the next question
+// one line of a request, made the one way every request line is made (12/24: ai:'unsure' = the assistant could not match it; Menachem sees "Not sure — check")
+function matLine(r,x){const q=String(x.qty==null?1:x.qty);let st=!x.unsure&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!x.unsure)try{st=mcExact(x.name);}catch(e){}
+  const unit=(st&&st.unit)||x.unit||'pc';const name=st?st.name:String(x.name);
+  const k=liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true},x.unsure?{ai:'unsure'}:{}));return {k,txt:q+' '+mcUnitL(unit)+' '+name+(st?'':' ('+T('custom')+')')};}
+function cardItems(items,m){const W=wordsOf(m.id);return items.map(x=>{const un=!!x.unsure;let st=!un&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!un)try{st=mcExact(x.name);}catch(e){}
+    const o={t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};if(un)o.unsure=true;
+    // 12/30: a spoken amount that could be heard two ways ("201 gang" = 200 or 20) — qa = every possible amount, high to low, for the one-tap buttons
+    const al=[...new Set((Array.isArray(x.qty_alt)?x.qty_alt:[]).map(Number).filter(n=>isFinite(n)&&n>0&&n!==+o.q))].slice(0,2);if(al.length&&isFinite(+o.q)&&+o.q>0)o.qa=[+o.q].concat(al).sort((a,b)=>b-a);
+    const sd=MS.phrase(x.said);if(sd){o.said=sd;const w=W[sd];if(w&&(st?w.sid===st.id:!w.sid))o.yours=true;}   // "You said …" shows only where a word this person taught was used
+    return o;})}
 function sendMat(d){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
   return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure})),when:d.when,get:d.get,note:d.note});}
 function draftMat({job_id,address,items,when,get,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
   items=(Array.isArray(items)?items:[]).filter(x=>x&&(x.name||x.stock_id));if(!items.length)return {error:'no items'};
   const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};address=String(address||'').trim();
-  const W=wordsOf(m.id);
-  const its=items.map(x=>{const un=!!x.unsure;let st=!un&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!un)try{st=mcExact(x.name);}catch(e){}
-    const o={t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};if(un)o.unsure=true;
-    // 12/30: a spoken amount that could be heard two ways ("201 gang" = 200 or 20) — qa = every possible amount, high to low, for the one-tap buttons
-    const al=[...new Set((Array.isArray(x.qty_alt)?x.qty_alt:[]).map(Number).filter(n=>isFinite(n)&&n>0&&n!==+o.q))].slice(0,2);if(al.length&&isFinite(+o.q)&&+o.q>0)o.qa=[+o.q].concat(al).sort((a,b)=>b-a);
-    const sd=MS.phrase(x.said);if(sd){o.said=sd;const w=W[sd];if(w&&(st?w.sid===st.id:!w.sid))o.yours=true;}   // "You said …" shows only where a word this person taught was used
-    return o;});
+  const its=cardItems(items,m);
   const d={job_id:s?s.id:'',address:s?'':address,where:s?s.name:address,items:its,when:MATW.some(w=>w[0]===when)?when:'Now',get:MATG.includes(get)?get:'deliver',note:String(note||'').trim()};
   d.ai={when:d.when,get:d.get,note:d.note};   // what the AI sent — so a change the person makes on the card can be told apart
   // 12/27: a corrected card replaces the earlier one. 12/30: the earlier one is taken out of the conversation (with a card after every item the
@@ -561,6 +565,80 @@ function draftMat({job_id,address,items,when,get,note}){const m=M();try{if(!canR
   if(!noJob(d))return R;
   R.job='';R.job_not_chosen_yet=true;R.next='The card is on the screen. It has no job yet and asks the person for the job by itself (they tap it on the card, or say it) — do NOT ask which job. Say one short line with what you put on the card and ask if they need anything else. Do not say it was sent.';return R;}
 const noJob=d=>!d.job_id&&!d.address;
+// ── 12/30: a change after Send changes the request that was sent (no second request for Menachem) ──
+// What may still be changed — the rule Undo already uses for "Menachem already started" (request open and still 'requested'), and per line:
+// a line that is on an order (sent, or made and not sent yet), marked ordered, prepared or received can no longer be taken off or re-amounted.
+const reqOpen=r=>!!r&&!r.deleted&&!r.got&&r.status==='open'&&(!r.st||r.st==='requested');
+const ordsOf=r=>(D.po||[]).filter(o=>o&&o.req===r.id).sort((a,b)=>((b.sentAt||b.ts||0)-(a.sentAt||a.ts||0)));
+const lineBusy=(r,k)=>{const l=r[k];if(!l||typeof l!=='object')return null;const o=ordsOf(r).find(o=>(o.lines||[]).some(x=>x&&x.k===k));
+  return o?o:(+l.od>0||l.done||(parseFloat(l.pk)||0)>0||+l.rcv>0)?{ts:+l.od>1e11?+l.od:0}:null;};
+const supName=id=>{const p=(D.psup||[]).find(x=>x&&x.id===id);return p?String(p.name||''):'';};
+const whenTxt2=ts=>!ts?'':dk(ts)===dk(Date.now())?hm(ts):jobDate(ts)+', '+hm(ts);
+function chgBlock(r,keys){const say=o=>({by:o&&o.sup?supName(o.sup):'',at:whenTxt2(o?(o.sentAt||o.ts||0):0)});
+  if(!reqOpen(r))return say(ordsOf(r).find(o=>o.st!=='new')||{ts:r.stAt||0});
+  for(const k of keys){const o=lineBusy(r,k);if(o)return say(o);}return null;}
+const jobShort=r=>(r.site?String(sname(r.site)||''):String(r.addr||'')).split(',')[0];   // the short job name, as the Material screen shows it
+const itemsTxt=r=>(r.addr?'📍 '+r.addr+' ('+T('new address')+')\n':'')+liItems(r).map(l=>l.q+' '+mcUnitL(l.u||'pc')+' '+l.t+(l.sid?'':' ('+T('custom')+')')).join('\n')+(r.note?'\n'+T('Note')+': '+r.note:'');
+const qut=o=>o.q+' '+mcU(o.u||'pc')+' '+o.t;
+// the change in words: "<new> in place of <old>", "added …", "… came off", "<item>: 15 → 20" — at most 3 things, then "+N more". tr = the translator (T here, t for a message to others)
+function chgSum(e,tr){const A=[],n=Math.min(e.off.length,e.on.length);for(let i=0;i<n;i++)A.push(tr('{new} in place of {old}').replace('{new}',e.on[i].t).replace('{old}',e.off[i]));
+  e.on.slice(n).forEach(o=>A.push(tr('added {item}').replace('{item}',qut(o))));e.off.slice(n).forEach(x=>A.push(tr('{item} came off').replace('{item}',x)));
+  e.qty.forEach(q=>A.push(q.t+': '+q.from+' → '+q.to));if(e.note&&!A.length)A.push(tr('Note')+': '+e.note);
+  return A.slice(0,3).join(', ')+(A.length>3?' '+tr('+{n} more').replace('{n}',A.length-3):'');}
+const linesNote=r=>'Request id '+r.id+'; its lines: '+liItems(r).map(l=>l.k+' = '+l.q+' '+(l.u||'pc')+' '+l.t).join(' | ');
+function draftChg({request_id,remove,add,qty,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
+  const r=(D.mats||[]).find(x=>x&&x.id===request_id&&!x.deleted);
+  if(!r)return {ok:false,error:'no such request — take request_id from the [bracket] message after Send, or from material_status'};
+  if(r.from!==m.id)return {ok:false,error:'that request was sent by someone else — only the person who sent it can change it here; make a new card instead'};
+  const L=liItems(r),has=k=>L.find(l=>l.k===k);remove=[...new Set((Array.isArray(remove)?remove:[]).map(String))];
+  const bad=remove.filter(k=>!has(k)).concat((Array.isArray(qty)?qty:[]).filter(q=>!q||!has(String(q.line))).map(q=>String(q&&q.line)));
+  if(bad.length)return {ok:false,error:'no such line: '+bad.join(', '),lines:L.map(l=>({line:l.k,name:l.t,qty:l.q,unit:l.u||'pc'}))};
+  const off=remove.map(k=>{const l=has(k);return {k,q:l.q,u:l.u||'pc',t:l.t};});
+  const Q=(Array.isArray(qty)?qty:[]).filter(q=>!remove.includes(String(q.line))).map(q=>{const l=has(String(q.line));return {k:l.k,t:l.t,u:l.u||'pc',from:String(l.q),to:String(q.qty==null?'':q.qty).trim()};}).filter(q=>q.to&&q.to!==q.from&&parseFloat(q.to)>0);
+  const on=cardItems((Array.isArray(add)?add:[]).filter(x=>x&&(x.name||x.stock_id)),m);on.forEach(o=>{delete o.qa;});note=String(note||'').trim();
+  if(!off.length&&!on.length&&!Q.length&&!note)return {ok:false,error:'nothing to change'};
+  if(off.length===L.length&&!on.length)return {ok:false,error:'that takes every item off — to cancel the whole request they tap Undo on the sent line, or tell Menachem'};
+  const b=chgBlock(r,off.map(o=>o.k).concat(Q.map(q=>q.k)));const sent=whenTxt2(r.ts);
+  if(b)return {ok:false,reason:'ordered',by:b.by,at:b.at,request_sent_at:sent,next:'Nothing was changed. Say in one line that Menachem already ordered it'+(b.by||b.at?' ('+[b.by,b.at].filter(Boolean).join(', ')+')':'')+', so it cannot be changed — then make a normal NEW card with create_material_request for the same job with the new item(s) and the note "Replaces <old item> on the order from '+sent+'".'};
+  for(let k=log.length-1;k>=0;k--)if(log[k].who==='draft'&&log[k].kind==='chg'&&log[k].state==='open'&&log[k].d.rid===r.id)log.splice(k,1);   // a corrected change card replaces the earlier one
+  log.push({who:'draft',kind:'chg',d:{rid:r.id,off,on,qty:Q,note},state:'open',fresh:true});
+  return {shown_to_person:true,not_changed_yet:true,job:jobShort(r),comes_off:off.map(qut),goes_on:on.map(qut),new_amounts:Q.map(q=>q.t+': '+q.from+' → '+q.to),stays:L.filter(l=>!remove.includes(l.k)).map(l=>l.t),
+    next:'A card "Change the request you sent" is on the screen with Cancel and "Send the change". Say one line: "**Yes.** I will change the request you already sent. Check it and tap **Send the change**." Do not say it was changed.'};}
+// the person tapped "Send the change": the rule is checked again (Menachem may have ordered meanwhile), then the SAME request is edited the way its own page edits it
+function sendChg(x){const d=x.d,m=M(),r=(D.mats||[]).find(z=>z&&z.id===d.rid&&!z.deleted);const b=r?chgBlock(r,d.off.map(o=>o.k).concat(d.qty.map(q=>q.k))):{by:'',at:''};
+  if(b){const w=[b.by,b.at].filter(Boolean).join(', ');x.who='act';x.kind='change_material_request';x.state='late';x.undo=null;
+    x.text=w?T('Menachem already ordered it ({who}) — nothing was changed.').replace('{who}',w):T('Menachem already ordered it — nothing was changed.');
+    pend.push('[The person tapped "Send the change", but Menachem had already ordered it'+(w?' ('+w+')':'')+' — nothing was changed. Make a normal NEW card with create_material_request for the same job with the new item(s) and the note "Replaces <old item> on the order from '+(r?whenTxt2(r.ts):'before')+'".]');
+    try{toast(x.text);}catch(e){}render(true);return;}
+  const u={rid:r.id,ts:Date.now(),off:[],on:[],qty:[],note:r.note},e={by:m.id,ts:u.ts,off:[],on:[],qty:[]};
+  d.off.forEach(o=>{if(r[o.k]&&!r[o.k].gone){liSet(r,o.k,{gone:true});u.off.push(o.k);e.off.push(o.t);}});
+  d.on.forEach(it=>{const k=matLine(r,{stock_id:it.sid,name:it.t,qty:it.q,unit:it.u,unsure:!!it.unsure}).k;u.on.push(k);e.on.push({q:r[k].q,u:r[k].u,t:r[k].t});});
+  d.qty.forEach(q=>{const l=r[q.k];if(l&&!l.gone&&String(l.q)!==q.to){u.qty.push({k:q.k,from:l.q});e.qty.push({t:l.t,from:String(l.q),to:q.to});liSet(r,q.k,{q:q.to});}});
+  if(d.note){r.note=(r.note?r.note+' · ':'')+d.note;e.note=d.note;}
+  r.items=itemsTxt(r);(r.chg=Array.isArray(r.chg)?r.chg:[]).push(e);try{liTouch('mats',r);}catch(_){save();}try{renderMat();}catch(_){}
+  const job=jobShort(r),to=D.emps.filter(p=>matNotify(p)&&p.id!==m.id).map(p=>p.id);
+  try{pushTo(to,()=>'✏️ '+nameOf(m.id)+' '+t('changed a material request')+' — '+job+': '+chgSum(e,t),'mat',{mat:r.id});}catch(_){}
+  const told=to.length&&!(m.id==='o2'||/menachem/i.test(m.name||''));
+  x.who='act';x.kind='change_material_request';x.state='sent';x.text=T('Request changed')+' — '+job+': '+chgSum(e,T)+'.'+(told?' '+T('Menachem was told.'):'');x.undo='@x:'+r.id+':'+u.ts;CHG_UNDO[x.undo]=u;buzzOk();
+  pend.push('[The person sent the change: '+chgSum(e,z=>z)+'. '+linesNote(r)+']');render(true);}
+const CHG_UNDO={};
+function undoChg(id,done){const u=CHG_UNDO[id],r=u&&(D.mats||[]).find(z=>z&&z.id===u.rid&&!z.deleted);if(!u)return;
+  if(!r||chgBlock(r,u.on.concat(u.qty.map(q=>q.k)))){toast(T('Menachem already started on it — tell him directly.'));return;}const m=M();
+  u.on.forEach(k=>{if(r[k])liSet(r,k,{gone:true});});u.off.forEach(k=>{if(r[k])liSet(r,k,{gone:false});});u.qty.forEach(q=>{if(r[q.k])liSet(r,q.k,{q:q.from});});
+  r.note=u.note;r.chg=(r.chg||[]).filter(e=>e.ts!==u.ts);if(!r.chg.length)delete r.chg;r.items=itemsTxt(r);delete CHG_UNDO[id];try{liTouch('mats',r);}catch(_){save();}try{renderMat();}catch(_){}
+  const job=jobShort(r);try{pushTo(D.emps.filter(p=>matNotify(p)&&p.id!==m.id).map(p=>p.id),()=>'↩ '+nameOf(m.id)+' '+t('undid the change')+' — '+job,'mat',{mat:r.id});}catch(_){}
+  done(T('Change undone')+' — '+job);pend[pend.length-1]=pend[pend.length-1].slice(0,-1)+'. The request is as it was sent. '+linesNote(r)+']';}
+function chgHtml(x,i){const d=x.d,r=(D.mats||[]).find(z=>z&&z.id===d.rid)||{},today=r.ts&&dk(r.ts)===dk(Date.now());
+  const sub=jobShort(r)+(r.ts?' · '+(today?T('sent today {time}').replace('{time}',hm(r.ts)):T('sent {date}').replace('{date}',jobDate(r.ts))):'');
+  const row=(c,q,body)=>'<div class="p17zrow'+c+'"><b>'+q+'</b><span>'+body+'</span></div>',tag=(c,l)=>' <i class="p17ztag '+c+'">'+E(T(l))+'</i>',am=o=>E(o.q)+' '+E(mcU(o.u||'pc'));
+  let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+IC.box+'</span><div><b>'+E(T('Change the request you sent'))+'</b><div class="p17dsub">'+E(sub)+'</div></div></div>';
+  d.off.forEach((o,n)=>{h+=row('',am(o),'<span class="p17zold">'+E(o.t)+'</span>'+tag('p17zout','comes off'));if(d.on[n])h+=row('',am(d.on[n]),E(d.on[n].t)+tag('p17znew','new'));});
+  d.on.slice(d.off.length).forEach(o=>{h+=row('',am(o),E(o.t)+tag('p17znew','new'));});
+  d.qty.forEach(q=>{h+=row(' p17zq',E(q.from)+' → '+E(q.to)+' '+E(mcU(q.u)),E(q.t)+tag('p17znew','new amount'));});
+  let L=[];try{L=liItems(r);}catch(e){}const ch=new Set(d.off.map(o=>o.k).concat(d.qty.map(q=>q.k)));
+  L.filter(l=>!ch.has(l.k)).forEach(l=>{h+=row(' p17zsame',am(l),E(l.t)+' · '+E(T('stays')));});
+  if(d.note)h+='<div class="p17zrow p17znote"><span>'+E(T('Note'))+': '+E(d.note)+'</span></div>';
+  return h+'<div class="p17dsub">'+E(T('Menachem has not ordered it yet, so it can still be changed.'))+'</div><div class="p17dact p17zact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo" onclick="P17.dsend('+i+')">'+E(T('Send the change'))+'</button></div></div>';}
 function draftTask({to,text,job_id,due,priority}){const m=M();text=String(text||'').trim();if(!text)return {ok:false,error:'no text'};
   let tg=[];try{tg=assignTargets().map(x=>x.id);}catch(e){}tg.push(m.id);
   to=(Array.isArray(to)?to:[to]).filter(Boolean);const bad=to.filter(x=>!tg.includes(x));if(bad.length)return {ok:false,error:'cannot send to: '+bad.join(', ')};if(!to.length)return {ok:false,error:'nobody picked'};
@@ -632,6 +710,7 @@ function cardChanges(d){const out=[];(d.items||[]).forEach(it=>{if(it.was&&(it.w
 P17.df=(i,f,v)=>{const x=log[i];if(x)x.d[f]=f==='priority'?!!v:v;};
 P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.kind==='mat';
   if(m&&noJob(x.d)){P17.job(i);return;}   // 12/30: nothing is sent without a job — Send asks for it
+  if(x.kind==='chg'){sendChg(x);return;}
   const out=x.kind==='sched'?saveSched(x.d):m?sendMat(x.d):TOOLS._doTask(x.d);
   if(out&&typeof out.then==='function'){x.saving=true;render();const end=o=>{x.saving=false;if(!o||o.error||o.ok===false)render();dsent(x,m,o);};out.then(end,e=>end({error:String(e&&e.message||e).slice(0,200)}));return;}
   dsent(x,m,out);};
@@ -642,8 +721,10 @@ function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.erro
   // Only a real nickname is kept: a word that is not in the item's own name ('slim' for a Wafer Light) — not 'plate' for a plate.
   if(m&&!EV)(x.d.items||[]).forEach(it=>{if(!it.said||!it.sid||it.yours||it.was)return;try{const nm=' '+MS.phrase(it.t)+' ';
       if(MS.phrase(it.said).split(' ').some(w=>w.length>2&&!/^\d/.test(w)&&!STOP.has(w)&&nm.indexOf(' '+w)<0))TOOLS.remember_word({phrase:it.said,stock_id:it.sid});}catch(e){}});
-  pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+(ch.length?' Before sending, on the card they '+ch.join('; ')+'.':'')+']');render(true);}
-P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';if(x.kind==='mat'){pend=pend.filter(p=>p.indexOf(QNOTE)!==0);if(sheet.i===i)P17.jobx();}pend.push('[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
+  pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+(ch.length?' Before sending, on the card they '+ch.join('; ')+'.':'')+(m?sentNote(out):'')+']');render(true);}
+// 12/30: what was sent, with its ids — so a change after Send can change THAT request (change_material_request)
+const sentNote=out=>{try{const r=(D.mats||[]).find(z=>z&&z.id===out.request_id);return r?' '+linesNote(r)+'.':'';}catch(e){return '';}};
+P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';if(x.kind==='mat'){pend=pend.filter(p=>p.indexOf(QNOTE)!==0);if(sheet.i===i)P17.jobx();}pend.push(x.kind==='chg'?'[The person cancelled the change card — the request they sent stays as it is.]':'[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
 const buzzOk=()=>{try{buzz(20);}catch(e){}};
 function draftHtml(x,i){const d=x.d,o=x.state==='open';
   if(x.kind==='sched'&&x.state!=='cancelled')return '<div class="p17draft"><div class="p17dh"><span class="p17ci">'+IC.cal+'</span><div><b>'+E(T('Schedule'))+'</b><div class="p17dsub">'+E(T('Check it, then tap Save'))+'</div></div></div>'
@@ -652,7 +733,8 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
       :'<div class="p17srow"><div><b>'+E(r.crewName)+'</b> → '+E(sname(r.site))+'</div><div class="p17dsel"><input type="date" value="'+E(r.date)+'" onchange="P17.dt('+i+','+k+',\'date\',this.value)"><input type="time" value="'+E(min2hhmm(r.start))+'" onchange="P17.dt('+i+','+k+',\'start\',this.value)"></div>'
       +(r.have&&r.have.length?'<div class="p17dsub">'+E(T('Already that day'))+': '+E(r.have.join(', '))+'</div><div class="p17dsel"><select onchange="P17.dt('+i+','+k+',\'mode\',this.value)"><option value="replace"'+(r.mode==='replace'?' selected':'')+'>'+E(T('Replace it'))+'</option><option value="add"'+(r.mode==='add'?' selected':'')+'>'+E(T('Add as a second job'))+'</option></select></div>':'')+'</div>').join('')
     +'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo"'+(x.saving?' disabled':'')+' onclick="P17.dsend('+i+')">'+E(T(x.saving?'Saving…':'Save'))+'</button></div></div>';
-  if(x.state==='cancelled')return '<div class="p17card p17off"><span class="p17ci">'+(x.kind==='mat'?IC.box:x.kind==='sched'?IC.cal:IC.task)+'</span><span class="p17ct">'+E(T(x.replaced?'Replaced by the new card below':'Cancelled — nothing was sent'))+'</span></div>';
+  if(x.kind==='chg'&&x.state!=='cancelled')return chgHtml(x,i);
+  if(x.state==='cancelled')return '<div class="p17card p17off"><span class="p17ci">'+(x.kind==='mat'||x.kind==='chg'?IC.box:x.kind==='sched'?IC.cal:IC.task)+'</span><span class="p17ct">'+E(T(x.replaced?'Replaced by the new card below':'Cancelled — nothing was sent'))+'</span></div>';
   const sel=(f,opts,v)=>'<select onchange="P17.df('+i+',\''+f+'\',this.value)">'+opts.map(([k,l])=>'<option value="'+E(k)+'"'+(k===v?' selected':'')+'>'+E(T(l))+'</option>').join('')+'</select>';
   const nj=x.kind==='mat'&&noJob(d);
   let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+(x.kind==='mat'?IC.box:IC.task)+'</span><div><b>'+E(x.kind==='mat'?T('Material request'):T('Task for')+' '+d.who)+'</b><div class="p17dsub"'+(nj||!o||x.kind!=='mat'?'':' role="button" onclick="P17.job('+i+')"')+'>'+E(x.kind==='mat'?(nj?T('No job yet'):d.where):(d.job_id?sname(d.job_id):''))+'</div></div></div>';
@@ -680,7 +762,7 @@ function errText(e){const k=e&&e.error;if(e&&e.status===429||k==='limit')return 
 // what it's doing right now, in plain words
 const STEP={find_jobs:i=>T('Looking for')+' '+(i.query||'')+'…',open_job:()=>T('Opening the job…'),job_summary:()=>T('Reading the job…'),find_people:i=>T('Looking for')+' '+(i.query||'')+'…',
   create_task:()=>T('Preparing the task…'),set_schedule:()=>T('Preparing the schedule…'),open_tasks:()=>T('Checking open tasks…'),hours:()=>T('Adding up the hours…'),working_now:()=>T('Checking who is clocked in…'),schedule:()=>T('Checking the schedule…'),
-  orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',read_item_list:()=>T('Reading the item list…'),create_material_request:()=>T('Preparing the material request…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
+  orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',read_item_list:()=>T('Reading the item list…'),create_material_request:()=>T('Preparing the material request…'),change_material_request:()=>T('Preparing the change…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
 let status='';
 // 12/24 practice run (P17.evalRun): what a tool answers when nothing may be saved, sent or opened
 const DRY={remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),forget_word:()=>({ok:true,dry_run:true}),set_material_default:()=>({ok:true,dry_run:true}),add_job_note:()=>({ok:true,dry_run:true}),set_job_step:()=>({ok:true,dry_run:true}),
@@ -761,7 +843,7 @@ const greet=()=>{const h=+new Date().toLocaleString('en-US',{hour:'numeric',hour
 const canCost=()=>{const m=M();return !!m&&(m.role==='owner'||(m.role==='office'&&m.title==='Payroll'));};
 function item(x,i){
   if(x.who==='me')return '<div class="p17u"><div>'+E(x.text).replace(/\n/g,'<br>')+'</div></div>';
-  if(x.who==='act'){const ic=x.kind==='create_task'?IC.task:x.kind==='create_material_request'?IC.box:x.kind==='set_schedule'?IC.cal:IC.job;return '<div class="p17card"><span class="p17ci">'+ic+'</span><span class="p17ct">'+E(String(x.text).replace(/^[^\w¿¡]+/,''))+'</span>'+(x.undo?'<button class="p17lnk" onclick="P17.undo(\''+E(x.undo)+'\')">'+E(T('Undo'))+'</button>':'')+'</div>';}
+  if(x.who==='act'){const ic=x.kind==='create_task'?IC.task:x.kind==='create_material_request'||x.kind==='change_material_request'?IC.box:x.kind==='set_schedule'?IC.cal:IC.job;return '<div class="p17card"><span class="p17ci">'+ic+'</span><span class="p17ct">'+E(String(x.text).replace(/^[^\w¿¡]+/,''))+'</span>'+(x.undo?'<button class="p17lnk" onclick="P17.undo(\''+E(x.undo)+'\')">'+E(T('Undo'))+'</button>':'')+'</div>';}
   if(x.who==='draft')return draftHtml(x,i);
   if(x.who==='err')return '<div class="p17card p17bad"><span class="p17ct">'+E(x.text)+'</span></div>';
   return '<div class="p17a">'+(CTR?'<div class="p17who">'+E(T('Counter'))+'</div>':'')+md(x.text)+qaHtml(x)+'<div class="p17tools"><button onclick="P17.say('+i+')" aria-label="read it">'+IC.spk+'</button><button onclick="P17.copy('+i+')" aria-label="copy">'+IC.copy+'</button></div></div>';}
@@ -779,6 +861,7 @@ P17.undo=id=>{id=String(id||'');const L=log.find(x=>x.undo===id);const done=t=>{
   if(id.startsWith('@m:')){const r=(D.mats||[]).find(x=>x.id===id.slice(3));if(!r)return;if(r.status!=='open'||r.st&&r.st!=='requested'){toast(T('Menachem already started on it — tell him directly.'));return;}
     D.mats=D.mats.filter(x=>x.id!==r.id);try{pushTo(D.emps.filter(e=>matNotify(e)&&e.id!==M().id).map(e=>e.id),()=>'❌ '+t('Material request cancelled')+' — '+nameOf(M().id)+' @ '+(r.site?siteName(r.site):r.addr),'mat',{});}catch(e){}
     save();try{renderMat();}catch(e){}done(T('Material request cancelled'));return;}
+  if(id.startsWith('@x:')){undoChg(id,done);return;}
   if(id.startsWith('@d:')){const [,ph,prev]=id.split(':');setDef(ph,prev||'');done(T('Default put back'));return;}
   if(id.startsWith('@c:')&&SCHED_UNDO[id]&&SCHED_UNDO[id]._rev){const pv=SCHED_UNDO[id].prev;delete SCHED_UNDO[id];putBack(pv);done(T('Schedule put back'));return;}
   if(id.startsWith('@c:')){const pv=SCHED_UNDO[id];if(pv){Object.keys(pv).forEach(k=>{if(pv[k]==null)delete D.sched[k];else D.sched[k]=pv[k];});save();try{renderSched();}catch(e){}}done(T('Schedule put back'));return;}
@@ -857,6 +940,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow>div{overflow-wrap:anywhere}.p17swhen b{font-weight:600}.p17dgo:disabled{opacity:.6}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}.p17tag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:600;line-height:1.5;padding:0 7px;border-radius:7px;background:var(--a-user);color:var(--a-mute);white-space:nowrap}.p17tagw{background:#fdecc8;color:#7a4b00}html[data-theme=dark] .p17tagw{background:#4a3a14;color:#f3d38a}.p17said{display:block;margin-top:2px}.p17dedit{display:flex;flex-direction:column;gap:4px}'
 +'.p17qa{margin:2px 0 6px}.p17qr{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}.p17qn{font-size:13px;font-weight:600;color:var(--a-mute);margin:8px 0 4px;line-height:1.3}.p17qa .p17qb{font:inherit;font-size:16px;font-weight:700;line-height:1.3;min-height:46px;min-width:72px;padding:11px 20px;margin:0;box-sizing:border-box;border-radius:999px;border:1.5px solid var(--a-line);background:var(--a-card);color:var(--a-ink);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}.p17qa .p17qb.on{background:var(--a-acc);border-color:var(--a-acc);color:#fff}.p17qa .p17qo{font-weight:500;color:var(--a-mute)}.p17qa .p17qb:disabled{opacity:.5;cursor:default}.p17qh{font-size:13px;color:var(--a-mute);margin:6px 0 0;line-height:1.4}'
 +'.p17draft .p17job{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin:0;text-align:left;font:inherit;font-size:15.5px;font-weight:700;line-height:1.3;min-height:48px;border:1.5px dashed #d99a00;background:rgba(240,180,0,.13);border-radius:12px;padding:12px;color:var(--a-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.p17job span{flex:1;min-width:0}.p17job b{font-weight:700}.p17job small{display:block;font-weight:400;font-size:13px;color:var(--a-mute);margin-top:2px}.p17job i{font-style:normal;font-size:20px;line-height:1;color:var(--a-mute);flex:none}.p17dact .p17dgo.p17nj{opacity:.4}.p17dsub[role=button]{cursor:pointer}'
++'.p17zrow{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--a-line);padding-top:9px;font-size:14.5px;line-height:1.35}.p17zrow b{flex:none;min-width:54px;font-weight:700;white-space:nowrap}.p17zrow>span{flex:1;min-width:0;overflow-wrap:anywhere}.p17zold{text-decoration:line-through;color:var(--a-mute)}.p17zact button{min-height:44px}.p17ztag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;line-height:1.5;border-radius:6px;padding:2px 7px;margin-left:2px;vertical-align:1px;white-space:nowrap}.p17znew{background:rgba(22,163,74,.15);color:#15803d}.p17zout{background:rgba(220,38,38,.12);color:#b91c1c}html[data-theme=dark] .p17znew{color:#6fdc98}html[data-theme=dark] .p17zout{color:#ff9d94}.p17zsame,.p17zsame b{color:var(--a-mute)}.p17znote{color:var(--a-mute)}'
 +'.p17dim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:5}.p17sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:88%;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;background:var(--a-bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.35);padding:0 16px calc(26px + env(safe-area-inset-bottom))}.p17sheet.p17find{height:88%}.p17dim[hidden],.p17sheet[hidden]{display:none}'
 +'.p17sheet h3{font-size:18px;font-weight:700;line-height:1.3;margin:0 0 4px;color:var(--a-ink)}.p17sheet p{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:var(--a-mute)}.p17sheet p[hidden]{display:none}.p17sheet .p17grab{display:block;width:100%;height:25px;margin:0;padding:10px 0 10px;box-sizing:border-box;border:0;background:transparent;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}.p17grab i{display:block;width:40px;height:5px;border-radius:3px;background:var(--a-line);margin:0 auto}'
 +'.p17sheet .p17jb{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;font:inherit;font-size:16.5px;font-weight:600;line-height:1.3;min-height:54px;padding:15px 14px;margin:8px 0 0;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.p17jb span{flex:1;min-width:0;overflow-wrap:anywhere}.p17jb small{flex:none;font-weight:400;font-size:13px;color:var(--a-mute);white-space:nowrap}.p17sheet .p17jo{color:var(--a-mute);font-weight:500}.p17sheet .p17jq{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16.5px;min-height:50px;padding:12px 14px;margin:6px 0 0;border:1px solid var(--a-line);border-radius:14px;background:var(--a-card);color:var(--a-ink)}.p17jn{color:var(--a-mute);font-size:14.5px;padding:14px 4px}'
@@ -882,7 +966,11 @@ function btn(){const sb=$('searchBtn');if(!sb)return;let b=$('askBtn');const on=
 setInterval(btn,3000);setTimeout(btn,800);
 try{Object.assign(ES,{"Tell the counter what you need":"Diga en el mostrador lo que necesita","Talk or type, like at the supply house":"Hable o escriba, como en la tienda de materiales","Pick the items myself":"Escoger los artículos yo mismo","Counter":"Mostrador","Back to Material":"Volver a Material",
   "Hi {name}. What do you need, and for which job?":"Hola {name}. ¿Qué necesita, y para qué trabajo?","Hi {name}. What do you need?":"Hola {name}. ¿Qué necesita?",
-  "No job yet":"Todavía sin trabajo","Tap to choose, or just say it":"Toque para escoger, o solo dígalo","Your last jobs first":"Sus últimos trabajos primero","Another job…":"Otro trabajo…","Search jobs…":"Buscar trabajos…","No job found":"No se encontró ningún trabajo","Wrong number? One tap fixes it.":"¿Número equivocado? Un toque lo arregla.","What do you need for {job}?":"¿Qué necesita para {job}?","Say or type what you need…":"Diga o escriba lo que necesita…","The assistant is still answering — try again in a moment.":"El asistente todavía está contestando — intente otra vez en un momento."});if(!ES["Which job?"])ES["Which job?"]="¿Para qué trabajo?";if(!ES["Garage stock"])ES["Garage stock"]="Inventario garaje";}catch(e){}
+  "No job yet":"Todavía sin trabajo","Tap to choose, or just say it":"Toque para escoger, o solo dígalo","Your last jobs first":"Sus últimos trabajos primero","Another job…":"Otro trabajo…","Search jobs…":"Buscar trabajos…","No job found":"No se encontró ningún trabajo","Wrong number? One tap fixes it.":"¿Número equivocado? Un toque lo arregla.","What do you need for {job}?":"¿Qué necesita para {job}?","Say or type what you need…":"Diga o escriba lo que necesita…","The assistant is still answering — try again in a moment.":"El asistente todavía está contestando — intente otra vez en un momento."});const Z={"Change the request you sent":"Cambiar el pedido que envió","sent today {time}":"enviado hoy {time}","sent {date}":"enviado el {date}","comes off":"se quita","new":"nuevo","new amount":"cantidad nueva","stays":"se queda",
+    "Menachem has not ordered it yet, so it can still be changed.":"Menachem todavía no lo ha pedido, así que aún se puede cambiar.","Send the change":"Enviar el cambio","Request changed":"Pedido cambiado","Menachem was told.":"Se le avisó a Menachem.",
+    "{new} in place of {old}":"{new} en lugar de {old}","added {item}":"se agregó {item}","{item} came off":"se quitó {item}","+{n} more":"+{n} más","changed a material request":"cambió un pedido de material","undid the change":"deshizo el cambio","Change undone":"Cambio deshecho",
+    "Menachem already ordered it ({who}) — nothing was changed.":"Menachem ya lo pidió ({who}) — no se cambió nada.","Menachem already ordered it — nothing was changed.":"Menachem ya lo pidió — no se cambió nada.","Preparing the change…":"Preparando el cambio…","Note":"Nota","new address":"dirección nueva"};
+  Object.keys(Z).forEach(k=>{if(!ES[k])ES[k]=Z[k];});if(!ES["Which job?"])ES["Which job?"]="¿Para qué trabajo?";if(!ES["Garage stock"])ES["Garage stock"]="Inventario garaje";}catch(e){}
 try{Object.assign(ES,{"You said":"Usted dijo","not sure — Menachem will check":"no estoy seguro — Menachem lo revisa","Not sure — check":"No seguro — revisar","Remembered":"Aprendido","Forgot":"Olvidado","Tap an item to change it":"Toque un artículo para cambiarlo"});if(!ES["New item"])ES["New item"]="Artículo nuevo";}catch(e){}
 try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
   "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
