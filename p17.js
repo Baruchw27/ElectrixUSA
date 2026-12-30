@@ -538,17 +538,29 @@ function sendMat(d){const m=M();try{if(!canRequestMat(m))return {error:'You cann
   return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure})),when:d.when,get:d.get,note:d.note});}
 function draftMat({job_id,address,items,when,get,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
   items=(Array.isArray(items)?items:[]).filter(x=>x&&(x.name||x.stock_id));if(!items.length)return {error:'no items'};
-  const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};if(!s&&!address)return {error:'which job?'};
+  const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};address=String(address||'').trim();
   const W=wordsOf(m.id);
   const its=items.map(x=>{const un=!!x.unsure;let st=!un&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!un)try{st=mcExact(x.name);}catch(e){}
     const o={t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};if(un)o.unsure=true;
+    // 12/30: a spoken amount that could be heard two ways ("201 gang" = 200 or 20) — qa = every possible amount, high to low, for the one-tap buttons
+    const al=[...new Set((Array.isArray(x.qty_alt)?x.qty_alt:[]).map(Number).filter(n=>isFinite(n)&&n>0&&n!==+o.q))].slice(0,2);if(al.length&&isFinite(+o.q)&&+o.q>0)o.qa=[+o.q].concat(al).sort((a,b)=>b-a);
     const sd=MS.phrase(x.said);if(sd){o.said=sd;const w=W[sd];if(w&&(st?w.sid===st.id:!w.sid))o.yours=true;}   // "You said …" shows only where a word this person taught was used
     return o;});
-  const d={job_id:s?s.id:'',address:s?'':String(address||''),where:s?s.name:String(address||''),items:its,when:MATW.some(w=>w[0]===when)?when:'Now',get:MATG.includes(get)?get:'deliver',note:String(note||'').trim()};
-  log.forEach(x=>{if(x.who==='draft'&&x.kind==='mat'&&x.state==='open'){x.state='cancelled';x.replaced=true;}});   // 12/27: a corrected card replaces the earlier one
-  log.push({who:'draft',kind:'mat',d,state:'open'});
-  return {shown_to_person:true,not_sent_yet:true,job:d.where,items:its.map(x=>x.q+' '+x.u+' '+x.t+(x.unsure?' (left in the person\'s words — Menachem will check)':x.sid?'':' (not in catalog)')),when:d.when,get:d.get,
-    next:'A card is on the screen with Send and Cancel. Tell them in one short line to check it and tap Send (or say "send it"). Do not say it was sent.'};}
+  const d={job_id:s?s.id:'',address:s?'':address,where:s?s.name:address,items:its,when:MATW.some(w=>w[0]===when)?when:'Now',get:MATG.includes(get)?get:'deliver',note:String(note||'').trim()};
+  d.ai={when:d.when,get:d.get,note:d.note};   // what the AI sent — so a change the person makes on the card can be told apart
+  // 12/27: a corrected card replaces the earlier one. 12/30: the earlier one is taken out of the conversation (with a card after every item the
+  // "Replaced" lines would pile up), and the new card keeps what the person set on it and the AI did not send again: the job, and when / get / note.
+  for(let k=log.length-1;k>=0;k--){const x=log[k];if(!(x.who==='draft'&&x.kind==='mat'&&x.state==='open'))continue;const p=x.d,a=p.ai||{};
+    if(!d.job_id&&!d.address&&(p.job_id||p.address)){d.job_id=p.job_id;d.address=p.address;d.where=p.where;}
+    const raw={when,get,note};['when','get','note'].forEach(f=>{const none=raw[f]==null||raw[f]==='';if(p[f]!==a[f]&&(none||d[f]===a[f])){d[f]=p[f];if(none)d.ai[f]=a[f];}});
+    log.splice(k,1);}
+  if(sheet.i>=0)P17.jobx();
+  log.push({who:'draft',kind:'mat',d,state:'open',fresh:true});
+  const R={shown_to_person:true,not_sent_yet:true,job:d.where,items:its.map(x=>x.q+' '+x.u+' '+x.t+(x.unsure?' (left in the person\'s words — Menachem will check)':x.sid?'':' (not in catalog)')),when:d.when,get:d.get,
+    next:'A card is on the screen with Send and Cancel. Tell them in one short line to check it and tap Send (or say "send it"). Do not say it was sent.'};
+  if(!noJob(d))return R;
+  R.job='';R.job_not_chosen_yet=true;R.next='The card is on the screen. It has no job yet and asks the person for the job by itself (they tap it on the card, or say it) — do NOT ask which job. Say one short line with what you put on the card and ask if they need anything else. Do not say it was sent.';return R;}
+const noJob=d=>!d.job_id&&!d.address;
 function draftTask({to,text,job_id,due,priority}){const m=M();text=String(text||'').trim();if(!text)return {ok:false,error:'no text'};
   let tg=[];try{tg=assignTargets().map(x=>x.id);}catch(e){}tg.push(m.id);
   to=(Array.isArray(to)?to:[to]).filter(Boolean);const bad=to.filter(x=>!tg.includes(x));if(bad.length)return {ok:false,error:'cannot send to: '+bad.join(', ')};if(!to.length)return {ok:false,error:'nobody picked'};
@@ -557,7 +569,55 @@ function draftTask({to,text,job_id,due,priority}){const m=M();text=String(text||
   log.push({who:'draft',kind:'task',d,state:'open'});
   return {shown_to_person:true,not_sent_yet:true,to:d.who,text,job:job_id?sname(job_id):'',due:d.due,next:'A card is on the screen with Send and Cancel. Tell them in one short line to check it and tap Send (or say "send it"). Do not say it was sent.'};}
 const openDraft=()=>{for(let i=log.length-1;i>=0;i--)if(log[i].who==='draft'&&log[i].state==='open')return i;return -1;};
-P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k]){const it=x.d.items[k];if(it.q0==null)it.q0=it.q;it.q=String(v).trim()||'1';}};
+P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k]){const it=x.d.items[k];if(it.q0==null)it.q0=it.q;const was=it.q;it.q=String(v).trim()||'1';if(x.kind==='mat'&&x.state==='open'&&it.q!==was)qtySet(x,i,it,was);}};
+// 12/30: the amount was changed on an open card (typed in the box, or one tap on an amount button). The AI is told with the next message, so the next
+// card keeps it; when the item has amount buttons the filled one moves, and the bold number of the counter's line changes with it. Only that one
+// message is redrawn — not the whole list — so a tap on Send that follows a typed amount is not lost.
+const QNOTE='[The person changed the amount of ';
+function qtySet(x,i,it,was){pend=pend.filter(p=>p.indexOf(QNOTE+it.t+' to ')!==0);pend.push(QNOTE+it.t+' to '+it.q+']');
+  if(!it.qa)return;const g=x.msg,gi=g?log.indexOf(g):-1;if(gi<0)return;
+  const many=x.d.items.filter(z=>z.qa).length>1,L=String(g.text).split('\n');
+  for(let n=0;n<L.length;n++){const m=/^(\s*(?:[-•*]\s+|\d+[.)]\s+)?\*\*)([\d,]+(?:\.\d+)?)(?=\*\*|[^\d*][^*]*\*\*)/.exec(L[n]);if(!m){if(!many)break;continue;}
+    if(+m[2].replace(/,/g,'')===+was&&(!many||L[n].toLowerCase().indexOf(it.t.toLowerCase())>=0)){L[n]=m[1]+it.q+L[n].slice(m[0].length);g.text=L.join('\n');break;}
+    if(!many)break;}
+  const col=document.querySelector('#p17list .p17col'),el=col&&col.children[gi];if(el&&el.classList.contains('p17a'))el.outerHTML=item(g,gi);}
+// one tap on an amount button under the counter's line
+P17.qa=(k,n)=>{const i=qaCard(),x=log[i];if(!x||x.who!=='draft'||x.state!=='open'||!x.d.items[k])return;P17.dq(i,k,n);
+  const col=document.querySelector('#p17list .p17col'),c=col&&col.children[i],e=c&&c.querySelectorAll('.p17drow>input')[k];if(e)e.value=x.d.items[k].q;};
+P17.qother=k=>{const i=qaCard(),col=document.querySelector('#p17list .p17col'),c=col&&col.children[i],e=c&&c.querySelectorAll('.p17drow>input')[k];if(!e)return;
+  try{c.scrollIntoView({block:'center'});}catch(_){}try{e.focus({preventScroll:true});e.select();}catch(_){}};
+// the newest material card of this conversation — open, sent or cancelled (a replaced one is no longer in the conversation)
+const qaCard=()=>{for(let i=log.length-1;i>=0;i--){const x=log[i];if(x.d&&(x.kind==='mat'||x.kind==='create_material_request'))return i;}return -1;};
+const num=n=>{try{return (+n).toLocaleString('en-US');}catch(e){return String(n);}};
+function qaHtml(g){const i=qaCard(),x=log[i];if(!x||x.msg!==g)return '';const L=x.d.items.map((it,k)=>[it,k]).filter(z=>z[0].qa);if(!L.length)return '';const o=x.who==='draft'&&x.state==='open',dis=o?'':' disabled';
+  return '<div class="p17qa">'+L.map(([it,k])=>(L.length>1?'<div class="p17qn">'+E(it.t)+'</div>':'')+'<div class="p17qr">'+it.qa.map(n=>{const on=+it.q===n;return '<button class="p17qb'+(on?' on':'')+'"'+(on?' aria-pressed="true"':'')+dis+' onclick="P17.qa('+k+','+n+')">'+E(num(n))+(on?' ✓':'')+'</button>';}).join('')
+    +'<button class="p17qb p17qo"'+dis+' onclick="P17.qother('+k+')">'+E(LG()==='es'?'Otro':T('Other'))+'</button></div>').join('')+'<div class="p17qh">'+E(T('Wrong number? One tap fixes it.'))+'</div></div>';}
+// ── 12/30: the job is asked once, on the card. A sheet with the person's last jobs, Garage stock and a search over every job. ──
+const sheet={i:-1,el:null,dim:null};
+const jobDate=ts=>{try{return new Date(ts).toLocaleDateString(LG()==='es'?'es-US':'en-US',{month:'short',day:'numeric',timeZone:'America/New_York'});}catch(e){return '';}};
+function lastJobs(){const m=M(),ok=new Set(jobsAll().map(s=>s.id)),seen=new Set(),out=[];if(!m)return out;
+  (D.mats||[]).filter(r=>r&&r.from===m.id&&r.site&&ok.has(r.site)).sort((a,b)=>(b.ts||0)-(a.ts||0)).some(r=>{if(!seen.has(r.site)){seen.add(r.site);out.push({id:r.site,ts:r.ts});}return out.length>=3;});return out;}
+const jobBtn=(id,name,date)=>'<button class="p17jb" onclick="P17.jobset(\''+E(id)+'\')"><span>'+E(name)+'</span>'+(date?'<small>'+E(date)+'</small>':'')+'</button>';
+function sheetBuild(){if(sheet.el)return;const p=$('p17');if(!p)return;const d=document.createElement('div');d.className='p17dim';d.hidden=true;d.onclick=()=>P17.jobx();
+  const s=document.createElement('div');s.className='p17sheet';s.hidden=true;s.setAttribute('role','dialog');s.innerHTML='<button class="p17grab" aria-label="close" onclick="P17.jobx()"><i></i></button><h3></h3><p></p><div id="p17jl"></div>';
+  let y0=null;const g=s.firstChild;   // pull the handle down to close
+  g.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;},{passive:true});
+  g.addEventListener('touchmove',e=>{if(y0==null)return;const dy=Math.max(0,e.touches[0].clientY-y0);s.style.transform='translateY('+dy+'px)';},{passive:true});
+  g.addEventListener('touchend',e=>{if(y0==null)return;const dy=(e.changedTouches[0]||{}).clientY-y0;y0=null;s.style.transform='';if(dy>50)P17.jobx();},{passive:true});
+  p.appendChild(d);p.appendChild(s);sheet.el=s;sheet.dim=d;}
+P17.job=i=>{const x=log[i];if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;sheetBuild();const s=sheet.el;if(!s)return;sheet.i=i;s.classList.remove('p17find');
+  s.children[1].textContent=T('Which job?');s.children[2].textContent=T('Your last jobs first');s.children[2].hidden=false;
+  $('p17jl').innerHTML=lastJobs().map(j=>jobBtn(j.id,sname(j.id),jobDate(j.ts))).join('')+jobBtn('@stock',T('Garage stock'))+'<button class="p17jb p17jo" onclick="P17.jobfind()"><span>'+E(T('Another job…'))+'</span></button>';
+  try{document.activeElement.blur();}catch(e){}sheet.dim.hidden=s.hidden=false;s.scrollTop=0;};
+P17.jobx=()=>{sheet.i=-1;if(sheet.el){sheet.el.hidden=sheet.dim.hidden=true;sheet.el.style.transform='';}};
+P17.jobfind=()=>{const s=sheet.el;if(!s||sheet.i<0)return;s.classList.add('p17find');s.children[2].hidden=true;
+  $('p17jl').innerHTML='<input class="p17jq" id="p17jq" data-nomic="1" autocomplete="off" placeholder="'+E(T('Search jobs…'))+'" oninput="P17.jobq(this.value)"><div id="p17jr"></div>';try{$('p17jq').focus();}catch(e){}};
+// the same matching as the job search of the Material screen (siteMatch), over the jobs this person may see
+P17.jobq=v=>{const r=$('p17jr');if(!r)return;v=String(v||'').trim();let L=[];if(v){const ok=new Set(jobsAll().map(s=>s.id));try{L=(siteMatch(v)||[]).filter(s=>ok.has(s.id));}catch(e){L=bestOf(jobsAll(),v,s=>s.name,8).map(o=>o.x);}}
+  r.innerHTML=L.slice(0,8).map(s=>jobBtn(s.id,s.name)).join('')||(v?'<div class="p17jn">'+E(T('No job found'))+'</div>':'');};
+P17.jobset=id=>{const x=log[sheet.i];P17.jobx();if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;const d=x.d;
+  if(id==='@stock'){d.job_id='';d.address=d.where='Stock (garage)';}else{const s=jobsAll().find(z=>z.id===id);if(!s)return;d.job_id=s.id;d.address='';d.where=s.name;}
+  const N='[The person chose the job on the card: ';pend=pend.filter(p=>p.indexOf(N)!==0);pend.push(N+d.where+']');render();};
 P17.drm=(i,k)=>{const x=log[i];if(!x)return;const it=x.d.items.splice(k,1)[0];if(it)(x.d.gone=x.d.gone||[]).push(it.t);if(!x.d.items.length)return P17.dno(i);render();};
 // 12/24: tap an item on the card to change it to another item of the list — the assistant is told, and the person's word is learned
 P17.dch=(i,k)=>{const x=log[i];if(!x||x.state!=='open'||!x.d.items[k])return;x.d.items.forEach((it,n)=>{it.ed=n===k?!it.ed:false;});render();const e=$('p17de'+i+'_'+k);if(e)try{e.focus();}catch(_){}};
@@ -571,18 +631,19 @@ function cardChanges(d){const out=[];(d.items||[]).forEach(it=>{if(it.was&&(it.w
   (d.gone||[]).forEach(t=>out.push('removed "'+t+'"'));return out;}
 P17.df=(i,f,v)=>{const x=log[i];if(x)x.d[f]=f==='priority'?!!v:v;};
 P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.kind==='mat';
+  if(m&&noJob(x.d)){P17.job(i);return;}   // 12/30: nothing is sent without a job — Send asks for it
   const out=x.kind==='sched'?saveSched(x.d):m?sendMat(x.d):TOOLS._doTask(x.d);
   if(out&&typeof out.then==='function'){x.saving=true;render();const end=o=>{x.saving=false;if(!o||o.error||o.ok===false)render();dsent(x,m,o);};out.then(end,e=>end({error:String(e&&e.message||e).slice(0,200)}));return;}
   dsent(x,m,out);};
 function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.error)||T('Not sent'));return;}
   x.state='sent';x.who='act';x.kind=x.kind==='sched'?'set_schedule':m?'create_material_request':'create_task';x.text=out._act;x.undo=out._undo||null;buzzOk();
-  const ch=m?cardChanges(x.d):[];
+  const ch=m?cardChanges(x.d):[];if(m)pend=pend.filter(p=>p.indexOf(QNOTE)!==0);   // the Send line below says the changed amounts
   // 12/27: their own words for the items they sent are remembered by the app itself (it used to be left to the AI, which never did it).
   // Only a real nickname is kept: a word that is not in the item's own name ('slim' for a Wafer Light) — not 'plate' for a plate.
   if(m&&!EV)(x.d.items||[]).forEach(it=>{if(!it.said||!it.sid||it.yours||it.was)return;try{const nm=' '+MS.phrase(it.t)+' ';
       if(MS.phrase(it.said).split(' ').some(w=>w.length>2&&!/^\d/.test(w)&&!STOP.has(w)&&nm.indexOf(' '+w)<0))TOOLS.remember_word({phrase:it.said,stock_id:it.sid});}catch(e){}});
   pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+(ch.length?' Before sending, on the card they '+ch.join('; ')+'.':'')+']');render(true);}
-P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';pend.push('[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
+P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';if(x.kind==='mat'){pend=pend.filter(p=>p.indexOf(QNOTE)!==0);if(sheet.i===i)P17.jobx();}pend.push('[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
 const buzzOk=()=>{try{buzz(20);}catch(e){}};
 function draftHtml(x,i){const d=x.d,o=x.state==='open';
   if(x.kind==='sched'&&x.state!=='cancelled')return '<div class="p17draft"><div class="p17dh"><span class="p17ci">'+IC.cal+'</span><div><b>'+E(T('Schedule'))+'</b><div class="p17dsub">'+E(T('Check it, then tap Save'))+'</div></div></div>'
@@ -593,8 +654,10 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
     +'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo"'+(x.saving?' disabled':'')+' onclick="P17.dsend('+i+')">'+E(T(x.saving?'Saving…':'Save'))+'</button></div></div>';
   if(x.state==='cancelled')return '<div class="p17card p17off"><span class="p17ci">'+(x.kind==='mat'?IC.box:x.kind==='sched'?IC.cal:IC.task)+'</span><span class="p17ct">'+E(T(x.replaced?'Replaced by the new card below':'Cancelled — nothing was sent'))+'</span></div>';
   const sel=(f,opts,v)=>'<select onchange="P17.df('+i+',\''+f+'\',this.value)">'+opts.map(([k,l])=>'<option value="'+E(k)+'"'+(k===v?' selected':'')+'>'+E(T(l))+'</option>').join('')+'</select>';
-  let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+(x.kind==='mat'?IC.box:IC.task)+'</span><div><b>'+E(x.kind==='mat'?T('Material request'):T('Task for')+' '+d.who)+'</b><div class="p17dsub">'+E(x.kind==='mat'?d.where:(d.job_id?sname(d.job_id):''))+'</div></div></div>';
-  if(x.kind==='mat'){h+=d.items.map((it,k)=>{const st=it.sid?mcGet(it.sid):null;const nw=!!(st&&st.ai&&Date.now()-(+st.ai.ts||0)<14*864e5&&canDef());   // "New item": for the Material person only
+  const nj=x.kind==='mat'&&noJob(d);
+  let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+(x.kind==='mat'?IC.box:IC.task)+'</span><div><b>'+E(x.kind==='mat'?T('Material request'):T('Task for')+' '+d.who)+'</b><div class="p17dsub"'+(nj||!o||x.kind!=='mat'?'':' role="button" onclick="P17.job('+i+')"')+'>'+E(x.kind==='mat'?(nj?T('No job yet'):d.where):(d.job_id?sname(d.job_id):''))+'</div></div></div>';
+  if(x.kind==='mat'){if(nj&&o)h+='<button class="p17job" onclick="P17.job('+i+')"><span><b>'+E(T('Which job?'))+'</b><small>'+E(T('Tap to choose, or just say it'))+'</small></span><i>›</i></button>';
+    h+=d.items.map((it,k)=>{const st=it.sid?mcGet(it.sid):null;const nw=!!(st&&st.ai&&Date.now()-(+st.ai.ts||0)<14*864e5&&canDef());   // "New item": for the Material person only
       return '<div class="p17drow"><input inputmode="decimal" value="'+E(it.q)+'" onchange="P17.dq('+i+','+k+',this.value)" aria-label="'+E(T('Quantity'))+'"><span class="p17du">'+E(mcU(it.u))+'</span><span class="p17dn"'+(o?' role="button" onclick="P17.dch('+i+','+k+')"':'')+'>'+E(it.t)
         +(it.unsure?' <i class="p17tag p17tagw">'+E(T('not sure — Menachem will check'))+'</i>':it.sid?'':' <i>('+E(T('not in catalog'))+')</i>')+(nw?' <i class="p17tag">'+E(T('New item'))+'</i>':'')
         +(it.yours?'<span class="p17dsub p17said">'+E(T('You said'))+': “'+E(it.said)+'”</span>':'')+'</span><button onclick="P17.drm('+i+','+k+')" aria-label="'+E(T('Remove'))+'">'+IC.x+'</button></div>'
@@ -603,7 +666,7 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
     h+='<div class="p17dsel">'+sel('when',MATW,d.when)+sel('get',MATG.map(g=>[g,(typeof MC_SRC!=='undefined'&&MC_SRC[g])?MC_SRC[g][1]:g]),d.get)+'</div>'
       +'<input class="p17dnote" placeholder="'+E(T('Note (optional)'))+'" value="'+E(d.note)+'" onchange="P17.df('+i+',\'note\',this.value)">';}
   else h+='<textarea class="p17dtxt" rows="2" onchange="P17.df('+i+',\'text\',this.value)">'+E(d.text)+'</textarea><div class="p17dsel">'+sel('due',TDUE.map(v=>[v,v||'No due date']),d.due)+'</div>';
-  return h+'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo" onclick="P17.dsend('+i+')">'+E(T('Send'))+'</button></div></div>';}
+  return h+'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo'+(nj?' p17nj':'')+'" onclick="P17.dsend('+i+')">'+E(T('Send'))+'</button></div></div>';}
 const mcU=u=>{try{return mcUnitL(u);}catch(e){return u;}};
 P17._log=()=>log;
 
@@ -645,7 +708,7 @@ P17.evalRun=async(lines,opts)=>{opts=opts||{};if(busy||EV)return {error:'busy'};
 // 12/25: one conversation = these four; the counter and the practice run park the person's own one and put it back untouched
 const convNow=()=>({msgs,log,pend,t0:call.t0,w:call.w}),convPut=c=>{msgs=c.msgs;log=c.log;pend=c.pend;call.t0=c.t0;call.w=c.w;};
 async function send(text,extra){text=String(text||'').trim();if(!text||busy)return;
-  const od=EV?-1:openDraft();if(od>=0&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
+  const od=EV?-1:openDraft();if(od>=0&&!(log[od].kind==='mat'&&noJob(log[od].d))&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
   busy=true;try{speechSynthesis.cancel();}catch(e){}P17._spoken=log.length;
   const my=msgs,left=()=>msgs!==my;   // left the counter while the AI was answering: that answer goes nowhere
   const ctx=(!my.length&&CTR&&CTR.site?'[Ordering from the Material screen of one job: '+sname(CTR.site)+', job_id '+CTR.site+'. That is the job, do not ask which job.]\n':'')+(pend.length?pend.join('\n')+'\n':'')+text+(extra?'\n'+extra:'');pend=[];
@@ -667,6 +730,9 @@ async function send(text,extra){text=String(text||'').trim();if(!text||busy)retu
       msgs.push({role:'user',content:results});status=T('Thinking…');render(true);
       if(EV&&log.some(x=>x.who==='draft'&&x.kind==='mat'))break;}   // practice run: stop at the card
   }catch(e){if(left())return;if(EV)EV.err=e;log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
+  // 12/30: the material card of this turn goes under the counter's line about it (as on the approved pictures), and remembers that line for the amount buttons
+  if(!EV&&!left()){const c=log.findIndex(x=>x.fresh),x=log[c];if(x){delete x.fresh;let a=-1;for(let k=log.length-1;k>c;k--)if(log[k].who==='ai'){a=k;break;}
+      if(a>=0&&x.state==='open'){x.msg=log[a];log.splice(c,1);log.push(x);}}}
   busy=false;status='';render(true);if(EV)return;
   if(talk||heard){const said=log.slice(P17._spoken).filter(x=>x.who==='ai').map(x=>x.text).join('. ');if(said)speak(said);}heard=false;P17._spoken=log.length;}
 // small, safe Markdown: **bold**, - bullets, 1. lists, line breaks
@@ -698,7 +764,7 @@ function item(x,i){
   if(x.who==='act'){const ic=x.kind==='create_task'?IC.task:x.kind==='create_material_request'?IC.box:x.kind==='set_schedule'?IC.cal:IC.job;return '<div class="p17card"><span class="p17ci">'+ic+'</span><span class="p17ct">'+E(String(x.text).replace(/^[^\w¿¡]+/,''))+'</span>'+(x.undo?'<button class="p17lnk" onclick="P17.undo(\''+E(x.undo)+'\')">'+E(T('Undo'))+'</button>':'')+'</div>';}
   if(x.who==='draft')return draftHtml(x,i);
   if(x.who==='err')return '<div class="p17card p17bad"><span class="p17ct">'+E(x.text)+'</span></div>';
-  return '<div class="p17a">'+(CTR?'<div class="p17who">'+E(T('Counter'))+'</div>':'')+md(x.text)+'<div class="p17tools"><button onclick="P17.say('+i+')" aria-label="read it">'+IC.spk+'</button><button onclick="P17.copy('+i+')" aria-label="copy">'+IC.copy+'</button></div></div>';}
+  return '<div class="p17a">'+(CTR?'<div class="p17who">'+E(T('Counter'))+'</div>':'')+md(x.text)+qaHtml(x)+'<div class="p17tools"><button onclick="P17.say('+i+')" aria-label="read it">'+IC.spk+'</button><button onclick="P17.copy('+i+')" aria-label="copy">'+IC.copy+'</button></div></div>';}
 function render(scroll){const b=$('p17list');if(!b)return;
   if(!log.length){const sug=isLead()?[[IC.box,T('Order material'),T('I need  for ')],[IC.box,T('Where is my material?'),T('Did my material come for ')],[IC.job,T('Pull up a job'),T('Pull up ')],[IC.task,T('Add a note to a job'),T('Add a note to : ')]]
     :[[IC.job,T('Pull up a job'),T('Pull up ')],[IC.box,T('Order material'),T('I need  for ')],[IC.task,T('Make a task'),T('Make a task for ')],[IC.clock,T('How was today?'),T('Give me a summary of today')]].concat(canCost()?[[IC.cost,T('What did a job cost?'),T('What did  cost?')]]:[[IC.clock,T('Who is working now?'),T('Who is working now?')]]);
@@ -722,7 +788,7 @@ P17.undo=id=>{id=String(id||'');const L=log.find(x=>x.undo===id);const done=t=>{
 const grow=()=>{const i=$('p17in');if(!i)return;i.style.height='auto';i.style.height=Math.min(160,i.scrollHeight)+'px';const s=$('p17send');if(s)s.classList.toggle('on',!!i.value.trim()||rec.on);};
 P17.go=()=>{if(rec.on){P17.mic();return;}const i=$('p17in');const v=i.value;i.value='';grow();send(v);};
 P17._run=async t=>{await send(t);};   // used by the practice set
-P17.clear=()=>{if(busy)return;msgs=[];log=CTR?[hello()]:[];pend=[];render();};
+P17.clear=()=>{if(busy)return;P17.jobx();msgs=[];log=CTR?[hello()]:[];pend=[];render();};
 // ── 12/25: the counter — a second door to this same assistant, on the Material screen (Baruch, ideas 21 + 22). Owner, managers and office who may ask for
 //    material; not the crews. It is a conversation of its own: the person's normal chat is parked in CTR.keep and comes back when they leave. ──
 P17.canCounter=()=>{const m=M();try{return allowed()&&!!window.EX_REAL&&!!(window.EX_CFG||{}).ai&&!aiOff&&canRequestMat(m);}catch(e){return false;}};
@@ -734,11 +800,11 @@ P17.doorCss='.ctrd{position:relative;display:flex;flex-direction:column;gap:10px
   +'.ctrd .ctrtx{flex:1;min-width:0}.ctrd b{display:block;font-size:17px;font-weight:700;line-height:1.25}.ctrd small{display:block;font-size:13.5px;font-weight:400;line-height:1.3;margin-top:3px;opacity:.75}'
   +'.ctrd .ctrpick{background:var(--p11card);color:var(--p11ink);border:1px solid var(--p11line);border-radius:16px;padding:14px 16px;font-size:15px;font-weight:600;line-height:1.3}.ctrd .ctrpick svg{flex:none;color:var(--p11mut)}'
   +'.ctrd .ctrn{flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:var(--p11red);color:#fff;font-size:12.5px}';
-const hello=()=>({who:'ai',text:CTR.site?T('What do you need for {job}?').replace('{job}',sname(CTR.site)):T('Hi {name}. What do you need, and for which job?').replace('{name}',((M()||{}).name||'').split(' ')[0])});
+const hello=()=>({who:'ai',text:CTR.site?T('What do you need for {job}?').replace('{job}',sname(CTR.site)):T('Hi {name}. What do you need?').replace('{name}',((M()||{}).name||'').split(' ')[0])});
 const ctrSent=()=>log.some(x=>x.kind==='create_material_request'&&x.state==='sent');
 P17.counter=site=>{if(!P17.canCounter()||CTR)return;if(busy||EV){toast(T('The assistant is still answering — try again in a moment.'));return;}
   build();const i=$('p17in');CTR={site:site&&jobsAll().some(s=>s.id===site)?site:'',keep:convNow(),typed:i.value};i.value='';convPut({msgs:[],log:[hello()],pend:[],t0:0});P17._spoken=log.length;screen();};
-function leaveCounter(){if(!CTR)return;if(rec.on)stopRec(false);const c=CTR;CTR=null;convPut(c.keep);busy=heard=false;status='';P17._spoken=log.length;const i=$('p17in');if(i)i.value=c.typed;}
+function leaveCounter(){P17.jobx();if(!CTR)return;if(rec.on)stopRec(false);const c=CTR;CTR=null;convPut(c.keep);busy=heard=false;status='';P17._spoken=log.length;const i=$('p17in');if(i)i.value=c.typed;}
 P17.open=()=>{if(!allowed())return;leaveCounter();screen();};
 function screen(){build();paintSpk();try{$('p17ttl').textContent=CTR?T('Order material'):LG()==='es'?'Asistente Electrix':'Electrix Assistant';$('p17lis').lastChild.textContent=T('Listening… talk as long as you want, then tap ■');}catch(e){}try{$('p17in').placeholder=T(CTR?'Say or type what you need…':'Ask anything, or tell me what to do…');grow();}catch(e){}$('p17').classList.remove('hid');render(true);setTimeout(()=>{try{$('p17in').focus();}catch(e){}},150);}
 P17.close=()=>{try{speechSynthesis.cancel();}catch(e){}if(rec.on)stopRec(false);const c=!!CTR,sent=c&&ctrSent();closeAsk();if(!c)return;
@@ -789,6 +855,11 @@ const css=document.createElement('style');css.textContent=
 +'.p17a{font-size:16.5px;line-height:1.62}.p17a p{margin:0 0 10px}.p17a ul,.p17a ol{margin:0 0 10px;padding-left:22px}.p17a li{margin:3px 0}.p17a b{font-weight:650}'
 +'.p17tools{display:flex;gap:2px;margin-top:-2px;opacity:.75}.p17tools button{border:0;background:transparent;color:var(--a-mute);width:34px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center}.p17tools button:active{background:var(--a-user)}'
 +'.p17draft{background:var(--a-card);border:1px solid var(--a-line);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:14.5px}.p17dh{display:flex;gap:10px;align-items:center}.p17dsub{color:var(--a-mute);font-size:13px;font-weight:400}.p17drow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--a-line);padding-top:8px}.p17drow input{width:64px;font:inherit;font-weight:600;text-align:center;padding:7px 4px;border:1px solid var(--a-line);border-radius:9px;background:var(--a-bg);color:var(--a-ink)}.p17du{color:var(--a-mute);font-size:13px;min-width:28px}.p17dn{flex:1;min-width:0}.p17drow button{background:none;border:0;color:var(--a-mute);padding:4px;display:inline-flex}.p17dsel{display:flex;gap:8px;flex-wrap:wrap}.p17dsel select,.p17dnote,.p17dtxt{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);box-sizing:border-box}.p17dsel select{flex:1}.p17dnote,.p17dtxt{width:100%}.p17dtxt{resize:vertical}.p17dact{display:flex;gap:8px;justify-content:flex-end;margin-top:2px}.p17dact button{font:inherit;font-weight:600;border-radius:11px;padding:10px 18px;border:1px solid var(--a-line);background:var(--a-bg);color:var(--a-ink)}.p17dact .p17dgo{background:var(--a-acc);border-color:var(--a-acc);color:#fff;min-width:96px}.p17srow{border-top:1px solid var(--a-line);padding-top:8px;display:flex;flex-direction:column;gap:6px}.p17srow>div{overflow-wrap:anywhere}.p17swhen b{font-weight:600}.p17dgo:disabled{opacity:.6}.p17srow input{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--a-line);border-radius:10px;background:var(--a-bg);color:var(--a-ink);flex:1}.p17off{opacity:.6}.p17defh{display:flex;align-items:center;gap:10px}.p17sec{font-size:13px;color:var(--a-mute);font-weight:600;margin-top:6px}.p17deflnk{display:block;margin:18px auto 0}.p17dpick{display:block;width:100%;text-align:left;font:inherit;font-size:14px;padding:9px 10px;border:0;border-top:1px solid var(--a-line);background:none;color:var(--a-ink)}.p17tag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:600;line-height:1.5;padding:0 7px;border-radius:7px;background:var(--a-user);color:var(--a-mute);white-space:nowrap}.p17tagw{background:#fdecc8;color:#7a4b00}html[data-theme=dark] .p17tagw{background:#4a3a14;color:#f3d38a}.p17said{display:block;margin-top:2px}.p17dedit{display:flex;flex-direction:column;gap:4px}'
++'.p17qa{margin:2px 0 6px}.p17qr{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}.p17qn{font-size:13px;font-weight:600;color:var(--a-mute);margin:8px 0 4px;line-height:1.3}.p17qa .p17qb{font:inherit;font-size:16px;font-weight:700;line-height:1.3;min-height:46px;min-width:72px;padding:11px 20px;margin:0;box-sizing:border-box;border-radius:999px;border:1.5px solid var(--a-line);background:var(--a-card);color:var(--a-ink);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}.p17qa .p17qb.on{background:var(--a-acc);border-color:var(--a-acc);color:#fff}.p17qa .p17qo{font-weight:500;color:var(--a-mute)}.p17qa .p17qb:disabled{opacity:.5;cursor:default}.p17qh{font-size:13px;color:var(--a-mute);margin:6px 0 0;line-height:1.4}'
++'.p17draft .p17job{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin:0;text-align:left;font:inherit;font-size:15.5px;font-weight:700;line-height:1.3;min-height:48px;border:1.5px dashed #d99a00;background:rgba(240,180,0,.13);border-radius:12px;padding:12px;color:var(--a-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.p17job span{flex:1;min-width:0}.p17job b{font-weight:700}.p17job small{display:block;font-weight:400;font-size:13px;color:var(--a-mute);margin-top:2px}.p17job i{font-style:normal;font-size:20px;line-height:1;color:var(--a-mute);flex:none}.p17dact .p17dgo.p17nj{opacity:.4}.p17dsub[role=button]{cursor:pointer}'
++'.p17dim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:5}.p17sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:88%;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;background:var(--a-bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.35);padding:0 16px calc(26px + env(safe-area-inset-bottom))}.p17sheet.p17find{height:88%}.p17dim[hidden],.p17sheet[hidden]{display:none}'
++'.p17sheet h3{font-size:18px;font-weight:700;line-height:1.3;margin:0 0 4px;color:var(--a-ink)}.p17sheet p{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:var(--a-mute)}.p17sheet p[hidden]{display:none}.p17sheet .p17grab{display:block;width:100%;height:25px;margin:0;padding:10px 0 10px;box-sizing:border-box;border:0;background:transparent;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}.p17grab i{display:block;width:40px;height:5px;border-radius:3px;background:var(--a-line);margin:0 auto}'
++'.p17sheet .p17jb{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;font:inherit;font-size:16.5px;font-weight:600;line-height:1.3;min-height:54px;padding:15px 14px;margin:8px 0 0;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.p17jb span{flex:1;min-width:0;overflow-wrap:anywhere}.p17jb small{flex:none;font-weight:400;font-size:13px;color:var(--a-mute);white-space:nowrap}.p17sheet .p17jo{color:var(--a-mute);font-weight:500}.p17sheet .p17jq{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16.5px;min-height:50px;padding:12px 14px;margin:6px 0 0;border:1px solid var(--a-line);border-radius:14px;background:var(--a-card);color:var(--a-ink)}.p17jn{color:var(--a-mute);font-size:14.5px;padding:14px 4px}'
 +'.p17card{display:flex;align-items:center;gap:10px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:10px 12px;font-size:14.5px}.p17ci{width:32px;height:32px;border-radius:9px;background:var(--a-user);display:inline-flex;align-items:center;justify-content:center;color:var(--a-acc);flex:none}.p17ct{flex:1;min-width:0}.p17bad{color:var(--red,#b42318)}'
 +'.p17who{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--a-mute);line-height:1.4;margin-bottom:2px}.p17back{font:inherit;font-size:15.5px;font-weight:600;width:100%;padding:13px;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);cursor:pointer}'
 +'.p17lnk{border:0;background:transparent;color:var(--a-acc);font-weight:600;font-size:14px;padding:6px}'
@@ -810,7 +881,8 @@ function btn(){const sb=$('searchBtn');if(!sb)return;let b=$('askBtn');const on=
   b.hidden=!on;}
 setInterval(btn,3000);setTimeout(btn,800);
 try{Object.assign(ES,{"Tell the counter what you need":"Diga en el mostrador lo que necesita","Talk or type, like at the supply house":"Hable o escriba, como en la tienda de materiales","Pick the items myself":"Escoger los artículos yo mismo","Counter":"Mostrador","Back to Material":"Volver a Material",
-  "Hi {name}. What do you need, and for which job?":"Hola {name}. ¿Qué necesita, y para qué trabajo?","What do you need for {job}?":"¿Qué necesita para {job}?","Say or type what you need…":"Diga o escriba lo que necesita…","The assistant is still answering — try again in a moment.":"El asistente todavía está contestando — intente otra vez en un momento."});}catch(e){}
+  "Hi {name}. What do you need, and for which job?":"Hola {name}. ¿Qué necesita, y para qué trabajo?","Hi {name}. What do you need?":"Hola {name}. ¿Qué necesita?",
+  "No job yet":"Todavía sin trabajo","Tap to choose, or just say it":"Toque para escoger, o solo dígalo","Your last jobs first":"Sus últimos trabajos primero","Another job…":"Otro trabajo…","Search jobs…":"Buscar trabajos…","No job found":"No se encontró ningún trabajo","Wrong number? One tap fixes it.":"¿Número equivocado? Un toque lo arregla.","What do you need for {job}?":"¿Qué necesita para {job}?","Say or type what you need…":"Diga o escriba lo que necesita…","The assistant is still answering — try again in a moment.":"El asistente todavía está contestando — intente otra vez en un momento."});if(!ES["Which job?"])ES["Which job?"]="¿Para qué trabajo?";if(!ES["Garage stock"])ES["Garage stock"]="Inventario garaje";}catch(e){}
 try{Object.assign(ES,{"You said":"Usted dijo","not sure — Menachem will check":"no estoy seguro — Menachem lo revisa","Not sure — check":"No seguro — revisar","Remembered":"Aprendido","Forgot":"Olvidado","Tap an item to change it":"Toque un artículo para cambiarlo"});if(!ES["New item"])ES["New item"]="Artículo nuevo";}catch(e){}
 try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
   "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
