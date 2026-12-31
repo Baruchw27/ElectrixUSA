@@ -49,7 +49,20 @@ const css=document.createElement('style');css.textContent=
 +'.p19dim{position:fixed;inset:0;z-index:240}.p19menu{position:fixed;z-index:241;min-width:170px;background:#fff;border:1px solid var(--g2);border-radius:12px;box-shadow:0 10px 28px rgba(20,24,40,.18);padding:4px 0}'
 +'html[data-theme=dark] .p19menu{background:#1c1c1e}.p19menu button{display:flex;justify-content:space-between;align-items:center;width:100%;font:inherit;font-size:14.5px;background:none;border:0;padding:11px 14px;color:var(--g5);text-align:left;cursor:pointer}.p19menu button.on{font-weight:600}';
 css.textContent+='#pg-hours.payro [onclick^="tvSendOpen"],#pg-hours.payro [onclick^="fcSendOpen"],#pg-hours.payro [onclick^="openBulkFix"],#pg-hours.payro [onclick^="tcSelMode"],#pg-hours.payro [onclick^="tcFixCrew"],#pg-hours.payro [onclick^="openPunchEdit"]{pointer-events:none}#pg-hours.payro .ln[onclick^="tvSendOpen"],#pg-hours.payro .ln[onclick^="fcSendOpen"],#pg-hours.payro button[onclick^="openBulkFix"],#pg-hours.payro button[onclick^="tcSelMode"],#pg-hours.payro button[onclick^="tcFixCrew"],#pg-hours.payro [onclick^="tcFixCrew"],#pg-hours.payro [onclick^="tcSelMode"],#pg-hours.payro .p19send{display:none!important}';
+css.textContent+='.p19bar i.wt{background:repeating-linear-gradient(135deg,rgba(224,163,58,.38) 0 6px,rgba(224,163,58,.18) 6px 12px);color:#8a5a00;box-shadow:inset 0 0 0 1.5px #e0a33a}html[data-theme=dark] .p19bar i.wt{background:repeating-linear-gradient(135deg,rgba(224,163,58,.38) 0 6px,rgba(224,163,58,.18) 6px 12px);color:#ffd48a}'
++'.p19wt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px;cursor:default}.p19wt>div{flex:999 1 150px;min-width:0;font-size:13px;line-height:1.35;color:var(--g4)}.p19wt>div b{display:block;color:#9a6200;font-size:13.5px}html[data-theme=dark] .p19wt>div b{color:#ffc65c}'
++'.p19wb{display:flex;gap:8px;flex:1 0 auto}.p19wb button{flex:1}.p19wt button{font:inherit;font-size:14px;font-weight:700;border:0;border-radius:10px;padding:0 13px;min-height:42px;white-space:nowrap;cursor:pointer}.p19wt .y{background:#1f8a4c;color:#fff}.p19wt .n{background:var(--g1);color:var(--g5)}html[data-theme=dark] .p19wt .n{background:#2c2c2e}'
++'.p19wp{display:block;font-size:10.5px;font-weight:700;color:#9a6200;line-height:1.15;margin-top:1px}html[data-theme=dark] .p19wp{color:#ffc65c}.p19dt .p19wp{display:inline;font-size:12px}';
 document.head.appendChild(css);
+// Baruch 12/31 ("it says 11.1 below and only 3 up there"): a late clock entry does not count until Payroll approves it. Its hours are left out of EVERY
+// number on this page and shown next to it as an orange +8.1; the piece on his line is striped, and Approve / Reject are right under it.
+const WT=p=>!!p&&!!p.pending;const wtH=L=>L.filter(p=>WT(p)&&(p.out||p.away)).reduce((q,p)=>q+punchDur(p),0);
+const wtP=h=>h>=0.05?'<span class="p19wp">+'+h.toFixed(1)+'</span>':'';
+const lateTx=p=>{const n=lateMin(p);const h=Math.round(n/60);return n<60?n+' '+T('min')+' '+T('late'):h+' '+T(h===1?'hour':'hours')+' '+T('late');};
+function wtLines(dp){const m=me(),can=canEditHours(m)&&!RO();return dp.filter(WT).map(p=>{const end=p.out||p.away;
+  const own=p.who===m.id&&m.role!=='owner';const btn=can&&p.lateEntry&&!own;
+  return '<div class="p19wt" onclick="event.stopPropagation()"><div><b>'+(end?punchDur(p).toFixed(1)+' h '+E(T('waiting for approval')):E(T('Waiting for approval')))+'</b>'+(p.lateEntry?E(T('Sent'))+' '+E(lateTx(p)):E(T('Punched in outside the job')))+(can&&own?'<br>'+E(T('Someone else must approve your own entry')):'')+'</div>'
+    +(btn?'<span class="p19wb"><button class="n" onclick="event.stopPropagation();rejectLate(\''+J(p.id)+'\')">'+E(T('Reject'))+'</button><button class="y" onclick="event.stopPropagation();approveLate(\''+J(p.id)+'\')">'+E(T('Approve'))+'</button></span>':'')+'</div>';}).join('');}
 
 // ── tabs ──
 const SECS=[['cards','Time cards'],['today','Today'],['fix','To fix'],['setup','Setup']];
@@ -107,12 +120,12 @@ window.tcTable=function(people,ws,sel){const DL=lang()==='es'?['D','L','M','M','
   const rows=people.map((e,ri)=>{const P=tcPunches(e.id,ws);const s=weekStats(e.id,new Date(ws+12*36e5));const bt=ri?'border-top:1px solid var(--g1);':'';
     const cells=[0,1,2,3,4,5,6].map(i=>{const dp=P.filter(p=>dayIndex(p.in,ws)===i);const miss=dp.some(tcMissing),ed=dp.some(p=>p.edits&&p.edits.length);const h=s.days[i];
       const v=miss?'<span style="display:inline-block;width:20px;height:20px;line-height:20px;border-radius:50%;background:#fde8e6;color:#c0392b;font-weight:800">!</span>':h?h.toFixed(1):'·';
-      return '<td class="'+(sel?'':'p19cell')+'" '+(sel?'':'onclick="event.stopPropagation();P19.day('+i+',\''+J(e.id)+'\')"')+' style="'+bt+'text-align:center;padding:9px 0;font-size:12.5px;'+(miss?'':h?'':'color:var(--g3)')+'">'+v+(ed?'<span style="color:var(--blue-mid)">•</span>':'')+'</td>';}).join('');
+      return '<td class="'+(sel?'':'p19cell')+'" '+(sel?'':'onclick="event.stopPropagation();P19.day('+i+',\''+J(e.id)+'\')"')+' style="'+bt+'text-align:center;padding:9px 0;font-size:12.5px;'+(miss?'':h?'':'color:var(--g3)')+'">'+v+(ed?'<span style="color:var(--blue-mid)">•</span>':'')+wtP(wtH(dp))+'</td>';}).join('');
     const nm=e.name.split(' ')[0];
     return '<tr style="cursor:pointer" onclick="'+(sel?'tcToggle(\''+J(e.id)+'\')':'openTimeCard(\''+J(e.id)+'\')')+'">'
       +(sel?'<td style="'+bt+'width:26px"><div style="width:20px;height:20px;border-radius:6px;border:2px solid var(--blue-mid);display:flex;align-items:center;justify-content:center;font-size:12px;'+(tcSel.has(e.id)?'background:var(--blue-mid);color:#fff':'')+'">'+(tcSel.has(e.id)?'✓':'')+'</div></td>':'')
       +'<td style="'+bt+'text-align:left;font-weight:600;font-size:13px;white-space:nowrap;max-width:92px;overflow:hidden;text-overflow:ellipsis;padding:9px 4px 9px 0">'+E(nm)+(e.lead?' <span style="color:var(--amber)">★</span>':'')+'</td>'+cells
-      +'<td style="'+bt+'text-align:right;white-space:nowrap;padding-left:4px"><b style="font-size:13.5px">'+s.total.toFixed(1)+'</b>'+(s.ot?'<div style="font-size:10.5px;font-weight:600;color:var(--amber)">+'+s.ot.toFixed(1)+' '+E(T('OT'))+'</div>':'')+(()=>{const tp=RO()?0:tcTravel(e.id,ws);return tp?'<div style="font-size:10.5px;color:var(--green)">'+money(tp)+'</div>':'';})()+'</td></tr>';}).join('');
+      +'<td style="'+bt+'text-align:right;white-space:nowrap;padding-left:4px"><b style="font-size:13.5px">'+s.total.toFixed(1)+'</b>'+wtP(wtH(P))+(s.ot?'<div style="font-size:10.5px;font-weight:600;color:var(--amber)">+'+s.ot.toFixed(1)+' '+E(T('OT'))+'</div>':'')+(()=>{const tp=RO()?0:tcTravel(e.id,ws);return tp?'<div style="font-size:10.5px;color:var(--green)">'+money(tp)+'</div>':'';})()+'</td></tr>';}).join('');
   return '<table style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup>'+(sel?'<col style="width:28px">':'')+'<col style="width:84px">'+'<col>'.repeat(7)+'<col style="width:58px"></colgroup>'+th+rows+'</table>';};
 try{tcTable=window.tcTable;}catch(e){}
 
@@ -139,7 +152,7 @@ function bar(dp){const t0=dp[0].in;const NOW=Date.now();const lv=p=>!p.out&&!p.a
   const txt=q=>{if(q.now&&q.t.length===1)return E(T('now'));const v=q.t.filter(Boolean).sort((a,b)=>a-b);if(!v.length)return '<b style="color:#c25b5b">?</b>';const lo=v[0],hi=v[v.length-1];
     return Math.abs(hi-lo)<60000?tm(lo):tm(lo)+'–'+tm(hi)+(q.t.some(x=>!x)?' ?':'');};
   const bot='<div class="p19lab p19tim" data-p19lay="1">'+M.map((q,i)=>'<span data-p19x="'+(q.x*100).toFixed(2)+'" data-p19al="'+(i===0?'l':i===M.length-1?'r':'c')+'" style="left:'+(q.x*100).toFixed(2)+'%">'+txt(q)+'</span>').join('')+'</div>';
-  return top+'<div class="p19bar">'+seg.map(x=>'<i title="'+E((siteName(x.p.site)||'')+' · '+fmtT(x.p.in)+' – '+(x.end?fmtT(x.end):'?'))+'" style="left:'+(x.a*100).toFixed(2)+'%;width:'+x.w.toFixed(2)+'%"'+(x.mi?' class="mi"':'')+'>'+(x.w>=5&&!x.mi?hrs(x.p):'')+'</i>').join('')+'</div>'+bot;}
+  return top+'<div class="p19bar">'+seg.map(x=>'<i title="'+E((siteName(x.p.site)||'')+' · '+fmtT(x.p.in)+' – '+(x.end?fmtT(x.end):'?'))+'" style="left:'+(x.a*100).toFixed(2)+'%;width:'+x.w.toFixed(2)+'%"'+(x.mi?' class="mi"':WT(x.p)?' class="wt"':'')+'>'+(x.w>=5&&!x.mi?hrs(x.p):'')+'</i>').join('')+'</div>'+bot;}
 // labels that would overlap go to the next row; times sit centered on their point (first one left, last one right)
 P19.lay=()=>{document.querySelectorAll('[data-p19lay]').forEach(box=>{const W=box.clientWidth;if(!W)return;const rows=[];const tim=box.classList.contains('p19tim');
   [...box.children].forEach(sp=>{sp.style.top='';const w=sp.offsetWidth;let x=parseFloat(sp.getAttribute('data-p19x'))/100*W;const al=sp.getAttribute('data-p19al');
@@ -150,7 +163,7 @@ window.addEventListener('resize',()=>{clearTimeout(P19._rt);P19._rt=setTimeout(P
 // Baruch 11/15 (2): no stacked list of jobs and hours — the day is one line with each job's hours and address written on it.
 window.tcDayRow=function(e,ws,di){const dp=tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===di).sort((a,b)=>a.in-b.in);
   const miss=dp.some(tcMissing);const first=dp[0],last=dp[dp.length-1];const live=!!last&&!last.out&&!last.away&&!miss;   // Baruch 11/22: today — still on the clock
-  const h=dp.reduce((q,p)=>q+((p.out||p.away||(live&&p===last))?punchDur(p):0),0);
+  const h=dp.reduce((q,p)=>q+(!WT(p)&&(p.out||p.away||(live&&p===last))?punchDur(p):0),0);
   const short=k=>(siteName(k)||T('No site')).replace(/, NY \d{5}/g,'').split(',')[0];
   const sites=[...new Set(dp.map(p=>p.site||''))];const open=tcOpenRow===e.id+'|'+di;
   const night=dp.some(p=>{const e2=p.out||p.away;return e2&&new Date(e2).getDate()!==new Date(p.in).getDate();});
@@ -158,9 +171,9 @@ window.tcDayRow=function(e,ws,di){const dp=tcPunches(e.id,ws).filter(p=>dayIndex
   let x='<div data-p19row="'+E(e.id)+'" style="border-top:1px solid var(--g1)"><div style="cursor:pointer;padding:10px 0 '+(dp.length?'6px':'10px')+'" onclick="tcRowTap(\''+J(e.id)+'\','+di+')">'
     +'<div style="display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+E(e.name)+(e.lead?' <span style="color:var(--amber)">★</span>':'')+'</div>'
     +(jobs?'<div style="font-size:12.5px;color:var(--g4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+jobs+'</div>':'')+'</div>'
-    +(dp.length?'<div style="font-size:12.5px;color:var(--g4);white-space:nowrap">'+fmtT(first.in)+' – '+(miss?'<b style="color:#c0392b">?</b>':live?E(T('now')):fmtT(last.out||last.away))+'</div><div style="width:46px;text-align:right;font-weight:800;font-size:17px">'+(miss?'':h.toFixed(1))+'</div>':'<div style="color:var(--g3);font-size:13px">—</div>')
+    +(dp.length?'<div style="font-size:12.5px;color:var(--g4);white-space:nowrap">'+fmtT(first.in)+' – '+(miss?'<b style="color:#c0392b">?</b>':live?E(T('now')):fmtT(last.out||last.away))+'</div><div style="width:46px;text-align:right;font-weight:800;font-size:17px">'+(miss?'':h.toFixed(1)+wtP(wtH(dp)))+'</div>':'<div style="color:var(--g3);font-size:13px">—</div>')
     +'<div style="color:var(--g4);font-size:16px;width:14px;text-align:center">'+(open?'⌃':'›')+'</div></div>'
-    +(dp.length?bar(dp):'')+'</div>';
+    +(dp.length?bar(dp)+wtLines(dp):'')+'</div>';
   if(open){let ed=tcDayEdit(e,ws,di,dp);const ch=[];dp.forEach(p=>(p.edits||[]).forEach(c=>ch.push(c)));
     if(ch.length){const L=ch.sort((a,b)=>(b.at||b.ts||0)-(a.at||a.ts||0)).slice(0,6).map(c=>'<div class="p19chg">'+E(nm(c.by))+' · '+E(c.at||c.ts?new Date(c.at||c.ts).toLocaleString(LOCX(),{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'')+(c.why?' — '+E(c.why):'')+'</div>').join('');
       const k=ed.lastIndexOf('</div>');ed=ed.slice(0,k)+'<div class="p19sec" style="margin:8px 2px 2px">'+E(T('Changes'))+'</div>'+L+ed.slice(k);}
@@ -194,7 +207,7 @@ window.renderTimeCards=function(){const box=$('tcBox');if(!box)return;if(tcEditi
   // Baruch 11/22: ONE card — the week's dates, and under them the 7 days, always there. No day picked = the week.
   // Tap a day → it turns dark and everyone's day shows. Tap it again → it turns white and the week is back.
   {const DL=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];const isDay=tcMode==='day';
-    let dh=0,dw=0,dm=0;if(isDay)all.forEach(e=>{const dp=tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===tcDay);if(dp.length)dw++;if(dp.some(tcMissing))dm++;dh+=dp.reduce((a,p)=>a+((p.out||p.away||!tcMissing(p))?punchDur(p):0),0);});
+    let dh=0,dw=0,dm=0;if(isDay)all.forEach(e=>{const dp=tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===tcDay);if(dp.length)dw++;if(dp.some(tcMissing))dm++;dh+=dp.reduce((a,p)=>a+(!WT(p)&&(p.out||p.away||!tcMissing(p))?punchDur(p):0),0);});
     // Baruch 11/22: the dates and the days stay locked on top while you scroll down to crew 5
     top='<div class="p19stick"><div class="card" style="padding:12px 14px">'+nav('tcMove',lbl,ws===weekStart().getTime()?T('This week'):ws===weekStart().getTime()-7*864e5?T('Last week'):'')
       +'<div class="p19strip">'+DL.map((d,i)=>'<button class="'+(isDay&&i===tcDay?'on':'')+'" onclick="P19.dday('+i+')">'+E(T(d).slice(0,2))+'<b>'+new Date(ws+i*864e5+12*36e5).getDate()+'</b></button>').join('')+'</div></div></div>'
@@ -207,15 +220,15 @@ window.renderTimeCards=function(){const box=$('tcBox');if(!box)return;if(tcEditi
   // Baruch 11/17: tap a crew's name to close it (and again to open) — only the crews you want stay open; remembered on this phone
   const CL=p19Closed();
   const body=G.map(g=>{const ids=g.people.map(e=>e.id);const allOn=sel&&ids.every(id=>tcSel.has(id));const shut=CL.has(g.id);
-      const gh=tcMode==='week'?g.people.reduce((q,e)=>q+weekStats(e.id,new Date(ws+12*36e5)).total,0):g.people.reduce((q,e)=>q+tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===tcDay&&(p.out||p.away)).reduce((a,p)=>a+punchDur(p),0),0);
+      const gh=tcMode==='week'?g.people.reduce((q,e)=>q+weekStats(e.id,new Date(ws+12*36e5)).total,0):g.people.reduce((q,e)=>q+tcPunches(e.id,ws).filter(p=>!WT(p)&&dayIndex(p.in,ws)===tcDay&&(p.out||p.away)).reduce((a,p)=>a+punchDur(p),0),0);
       const right=shut?'<span style="font-size:12px;color:var(--g4)">'+g.people.length+' · '+gh.toFixed(1)+' h</span>':tcMode==='day'?'<span style="font-size:12px;color:var(--blue-mid);font-weight:700;cursor:pointer;letter-spacing:.3px" onclick="tcFixCrew(\''+J(g.id)+'\')">'+T('FIX CREW')+'</span>':'<span style="font-size:12px;color:var(--g4)">'+gh.toFixed(1)+' h</span>';
       const chev='<span onclick="event.stopPropagation();P19.shut(\''+J(g.id)+'\')" style="display:inline-block;width:16px;color:var(--g4);font-size:12px;cursor:pointer;transition:transform .15s;transform:rotate('+(shut?'-90deg':'0deg')+')">▾</span>';
       return '<div class="row" style="align-items:center;margin:14px 2px 6px">'+(sel?'<span style="display:flex;gap:8px;align-items:center;cursor:pointer" onclick="tcToggleCrew(\''+J(g.id)+'\')"><span style="width:20px;height:20px;border-radius:6px;border:2px solid var(--blue-mid);display:inline-flex;align-items:center;justify-content:center;'+(allOn?'background:var(--blue-mid);color:#fff':'')+'">'+(allOn?'✓':'')+'</span>':'<span style="display:flex;align-items:center;gap:4px;cursor:pointer" onclick="P19.shut(\''+J(g.id)+'\')">')+(sel?'':chev)+'<b style="font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--g4)">'+E(g.name)+'</b></span>'+(sel?chev:'')+right+'</div>'+(shut?'':
         (tcMode==='day'?'<div class="card" style="padding:0 14px">'+g.people.map(e=>tcDayRow(e,ws,tcDay)).join('').replace('<div data-p19row','<div data-p19first data-p19row').replace(/(<div data-p19first data-p19row="[^"]*") style="border-top:1px solid var\(--g1\)"/,'$1')+'</div>'
           :'<div class="card" style="padding:4px 12px">'+tcTable(g.people,ws,sel)+(dayOpen&&!sel?dayBlock(g):'')+'</div>'));}).join('');
   // Baruch 11/22 (idea 5): the tapped day, exactly like the Day view — each man's line, tap him to open and fix
-  function dayBlock(g){const dd=new Date(ws+tcDay*864e5+12*36e5);const dh=g.people.reduce((q,e)=>q+tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===tcDay&&(p.out||p.away||!tcMissing(p))).reduce((a,p)=>a+punchDur(p),0),0);
-    return '<div class="p19dt"><span>'+E(dd.toLocaleDateString(LOCX(),{weekday:'long',month:'short',day:'numeric'}))+' · '+dh.toFixed(1)+' h</span><span style="font-size:12px;color:var(--blue-mid);font-weight:700;cursor:pointer;letter-spacing:.3px" onclick="tcFixCrew(\''+J(g.id)+'\')">'+T('FIX CREW')+'</span></div>'
+  function dayBlock(g){const dd=new Date(ws+tcDay*864e5+12*36e5);const dh=g.people.reduce((q,e)=>q+tcPunches(e.id,ws).filter(p=>!WT(p)&&dayIndex(p.in,ws)===tcDay&&(p.out||p.away||!tcMissing(p))).reduce((a,p)=>a+punchDur(p),0),0);
+    return '<div class="p19dt"><span>'+E(dd.toLocaleDateString(LOCX(),{weekday:'long',month:'short',day:'numeric'}))+' · '+dh.toFixed(1)+' h '+wtP(g.people.reduce((q,e)=>q+wtH(tcPunches(e.id,ws).filter(p=>dayIndex(p.in,ws)===tcDay)),0))+'</span><span style="font-size:12px;color:var(--blue-mid);font-weight:700;cursor:pointer;letter-spacing:.3px" onclick="tcFixCrew(\''+J(g.id)+'\')">'+T('FIX CREW')+'</span></div>'
       +g.people.map(e=>tcDayRow(e,ws,tcDay)).join('').replace('<div data-p19row','<div data-p19first data-p19row').replace(/(<div data-p19first data-p19row="[^"]*") style="border-top:1px solid var\(--g1\)"/,'$1');}
   const foot=tcMode==='week'?(sel?'<div style="position:sticky;bottom:8px;margin-top:10px"><button class="btn" '+(tcSel.size?'':'disabled ')+'onclick="openBulkFix()">'+T('Fix together')+' · '+tcSel.size+' '+T('selected')+'</button></div><button class="btn sec2" style="margin-top:8px" onclick="tcSelMode()">'+T('Cancel')+'</button>':'<button class="btn sec2" style="margin-top:12px" onclick="tcSelMode()">'+T('Select to fix together')+'</button>')
     :'<div style="font-size:12px;color:var(--g4);margin:10px 2px 0">'+E(T('Tap a man to open his day and fix it.'))+'</div>';
@@ -276,6 +289,7 @@ function foldSetup(){const pt=$('payTravel');if(!pt)return;pt.querySelectorAll('
 const _rh=renderHours;window.renderHours=function(){const r=_rh.apply(this,arguments);try{foldSetup();head();}catch(e){}return r;};
 try{renderHours=window.renderHours;}catch(e){}
 
+try{Object.assign(ES,{"waiting for approval":"esperando aprobación","Waiting for approval":"Esperando aprobación","Punched in outside the job":"Marcó entrada fuera del trabajo","hour":"hora"});}catch(e){}
 try{Object.assign(ES,{"Only Payroll can change hours.":"Solo Nómina puede cambiar las horas.","Week":"Semana","Day":"Día","Open this day":"Abrir este día","Back to the week":"Volver a la semana","worked":"trabajaron","Everyone":"Todos","Only problems":"Solo problemas","Send to Fingercheck":"Enviar a Fingercheck","Hours":"Horas","Travel":"Viaje","Changes":"Cambios","Tap a man to open his day and fix it.":"Toque a un hombre para abrir su día y arreglarlo.",
  "working now":"trabajando","done today":"terminaron hoy","not in yet":"aún no entran","Search a person or job…":"Buscar persona o trabajo…","Working now":"Trabajando ahora","Done today":"Terminaron hoy","Not in yet":"Aún no entran","Not on the time clock":"Sin reloj de tiempo","Nobody is clocked in right now.":"Nadie está marcado ahora.","since":"desde","jobs":"trabajos",
  "Missing punches":"Marcas faltantes","no punch-out":"sin salida","punched out away from the job":"marcó salida fuera del trabajo","out when he left the job":"salida cuando dejó el trabajo","in":"entrada","Fix":"Arreglar","Phone hasn’t checked in since":"El teléfono no reporta desde","Check phone":"Revisar teléfono","How travel pay works":"Cómo funciona el pago de viaje","OT":"HE","min":"min","past midnight":"pasó la medianoche","Someone":"Alguien","Everyone by day":"Todos por día","now":"ahora"});}catch(e){}
