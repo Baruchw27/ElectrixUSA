@@ -7,3 +7,4 @@
 - Automatic time clock / OwnTracks: read docs/TRACKER_SETUP.md first — every phone step (iPhone AND Android remote
   configuration ON, external configuration, Always + Precise, battery) and every rule learned on crew 5. Keep it up to date
   whenever a tracker setting or rule changes.
+- Notifications: every kind of notification must have a row in sql/nf_kinds.json (name EN+ES, group, who gets it, lock) so people can switch it on/off in Settings > Notifications (Baruch 12/30). When you add or reword a notification, add or fix its row and load the JSON to the server; `select * from private.nf_unmatched(14)` must come back empty.
