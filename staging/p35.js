@@ -77,6 +77,13 @@ const S_ES={
 'The ones marked "Always on" are set by the office and cannot be switched off.':'Las que dicen "Siempre activa" las decide la oficina y no se pueden apagar.',
 'Not saved — check your connection and try again.':'No se guardó — revise su conexión e intente otra vez.',
 'Nothing has been sent to you in the last 60 days.':'No se le ha mandado nada en los últimos 60 días.',
+'This phone':'Este teléfono','Pop-ups on this phone':'Avisos en este teléfono','On':'Activados','Off — you only see new things when you open the app.':'Apagados — solo ve lo nuevo cuando abre la app.',
+'Turn on':'Activar','Notifications are on for this phone':'Notificaciones activadas en este teléfono','Could not turn on notifications':'No se pudieron activar las notificaciones',
+'Blocked. Open the phone Settings → Notifications → Electrix → Allow Notifications.':'Bloqueados. Abra Ajustes del teléfono → Notificaciones → Electrix → Permitir notificaciones.',
+'Blocked. Tap the lock next to the address (or the app\'s settings) → Notifications → Allow.':'Bloqueados. Toque el candado junto a la dirección (o los ajustes de la app) → Notificaciones → Permitir.',
+'On iPhone: open this app in Safari, tap Share → Add to Home Screen, then open it from the new icon and turn them on here.':'En iPhone: abra esta app en Safari, toque Compartir → Agregar a inicio, ábrala desde el nuevo icono y actívelos aquí.',
+'This phone or browser cannot show them.':'Este teléfono o navegador no puede mostrarlos.',
+'The company':'La empresa','Who doesn\'t get notifications':'Quién no recibe notificaciones','people':'personas','Selfie at punch in':'Selfie al marcar entrada','For everyone. The office sees the photo next to the punch.':'Para todos. La oficina ve la foto junto a la marca.',
 'Back':'Atrás','Material':'Material','My day':'Mi día','The crews':'Las cuadrillas','My work day':'Mi día de trabajo','My clock':'Mi reloj','Other':'Otros'};
 const T=s=>ES_ON()&&S_ES[s]?S_ES[s]:s;
 const GROUPS=['Material','My day','The crews','My work day','My clock','Other'];     // order on the page; a field man sees My work day · My clock · Other
@@ -128,12 +135,38 @@ function rowHtml(r,m){const k=r.k,lk=locked(k,m),off=!lk&&isOff(k.key,m),ex=samp
     +(ex?'<small class="p35x">“'+E(ex)+'”</small>':'')+'</div>'
     +(lk?'<span class="p35l">🔒 '+E(T('Always on'))+'</span>'
         :'<button type="button" class="p35b" role="switch" aria-checked="'+(off?'false':'true')+'" aria-label="'+E(nm)+'" onclick="P35.flip(\''+E(k.key)+'\')"><span class="p35s'+(off?' p35o':'')+'"></span></button>')+'</div>';}
-function bodyHtml(m){const R=rows(m);let h='';
+/* 12/30 Baruch: ONE Notifications button. What the old "Phone notifications" button did (pop-ups on this phone) is the first card here; the owner's
+   "Who doesn't get notifications" row and his "Selfie at punch in" switch, which sat on Settings under an old "Notifications" title, are the last card.
+   The other three switches of that old section were never connected to anything, so they are not shown any more. */
+let phSt=null;     // this phone's own answer (async): 'nosub' when it is allowed but this phone is not signed up
+const isIos=()=>/iPhone|iPad|iPod/.test(navigator.userAgent);
+function phState(){let st='unsupported';try{st=window.P15&&P15.pushState?P15.pushState():'unsupported';}catch(e){}return (st==='on'||st==='nosub')&&phSt?phSt:st;}
+async function phCheck(){phSt=null;try{if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)||Notification.permission!=='granted')return;
+    const reg=await navigator.serviceWorker.getRegistration();const sub=reg&&reg.pushManager?await reg.pushManager.getSubscription():null;const v=sub?'on':'nosub';if(v!==phSt){phSt=v;paint();}}catch(e){}}
+function phoneHtml(){if(!window.EX_REAL)return '';const st=phState();
+  const tx=st==='on'?'On':st==='default'||st==='nosub'?'Off — you only see new things when you open the app.':st==='denied'?(isIos()?'Blocked. Open the phone Settings → Notifications → Electrix → Allow Notifications.':'Blocked. Tap the lock next to the address (or the app\'s settings) → Notifications → Allow.')
+    :st==='install'?'On iPhone: open this app in Safari, tap Share → Add to Home Screen, then open it from the new icon and turn them on here.':'This phone or browser cannot show them.';
+  const go=st==='default'||st==='nosub';
+  return '<div class="p35g">'+E(T('This phone'))+'</div><div class="p35c"><div class="p35r p35ph" data-st="'+E(st)+'"'+(st==='on'?' onclick="P35.phoneOn()"':'')+'><span class="p35i" aria-hidden="true">🔔</span><div class="p35t"><b>'+E(T('Pop-ups on this phone'))+'</b><small class="p35w">'+(st==='on'?'✓ ':'')+E(T(tx))+'</small></div>'
+    +(go?'<button type="button" class="p35go" onclick="P35.phoneOn()">'+E(T('Turn on'))+'</button>':'')+'</div></div>';}
+async function phoneOn(){let r='error';try{r=await EX_pushOn(true);}catch(e){}
+  if(r==='granted'){phSt='on';toast('🔔 '+T('Notifications are on for this phone'),'green');}else if(r!=='denied'&&r!=='unsupported'&&r!=='default')toast(T('Could not turn on notifications'));paint();}
+function companyHtml(m){const own=roleOf(m)==='owner';if(!own&&!m.all)return '';let n=0;
+  if(own){const has=new Set((D.push||[]).filter(x=>x&&x.who).map(x=>x.who));n=(D.emps||[]).filter(e=>e&&!e.inactive&&!has.has(e.id)).length;}
+  return '<div class="p35g">'+E(T('The company'))+'</div><div class="p35c">'
+    +(own?'<button type="button" class="p35r p35n" onclick="P35.who()"><span class="p35i" aria-hidden="true">🔕</span><div class="p35t"><b>'+E(T('Who doesn\'t get notifications'))+'</b><small>'+n+' '+E(T('people'))+'</small></div><span class="p35ch">›</span></button>':'')
+    +'<div class="p35r" data-k="_selfie"><span class="p35i" aria-hidden="true">📷</span><div class="p35t"><b>'+E(T('Selfie at punch in'))+'</b><small class="p35w">'+E(T('For everyone. The office sees the photo next to the punch.'))+'</small></div>'
+    +'<button type="button" class="p35b" role="switch" aria-checked="'+(D.selfie?'true':'false')+'" aria-label="'+E(T('Selfie at punch in'))+'" onclick="P35.selfie()"><span class="p35s'+(D.selfie?'':' p35o')+'"></span></button></div></div>';}
+function selfie(){const m=M();if(!m||(roleOf(m)!=='owner'&&!m.all))return;D.selfie=!D.selfie;try{save();}catch(e){}const w=$('selfieSw');if(w)w.className='sw'+(D.selfie?' on':'');paint();}
+// the list opens over this page; its own height is put back when it closes
+function who(){try{P15.whoNoPush();const e=$('m-p15l');if(!e)return;const z=e.style.zIndex;e.style.zIndex='950';const mo=new MutationObserver(()=>{if(e.classList.contains('hid')){mo.disconnect();e.style.zIndex=z;}});mo.observe(e,{attributes:true,attributeFilter:['class']});}catch(e){}}
+function bodyHtml(m){const R=rows(m);let h=phoneHtml();
   GROUPS.forEach(g=>{const L=R.filter(r=>groupOf(r.k,m)===g);if(!L.length)return;h+='<div class="p35g">'+E(T(g))+'</div><div class="p35c">'+L.map(r=>rowHtml(r,m)).join('')+'</div>';});
   if(!R.length)h+='<div class="p35e">'+E(T('Nothing has been sent to you in the last 60 days.'))+'</div>';
   const anyLock=R.some(r=>locked(r.k,m));
   h+='<div class="p35f">'+(R.length?'<p>'+E(T('Switched off = no pop-up on your phone and nothing in the bell for that kind. You can switch it back on any time.'))+'</p>':'')
     +(anyLock?'<p>'+E(T('The ones marked "Always on" are set by the office and cannot be switched off.'))+'</p>':'')+'</div>';
+  const co=companyHtml(m);if(co)h=h.replace('<div class="p35f">',()=>co+'<div class="p35f">');
   return h;}
 function paint(){const el=$('p35pg'),m=M();if(!el||!m)return;const b=el.querySelector('.p35body');if(b){const y=el.scrollTop;b.innerHTML=bodyHtml(m);el.scrollTop=y;}}
 let seq=0;
@@ -152,7 +185,7 @@ function open(){const m=M();if(!m)return;close(true);
   // Back (the arrow, the phone's back button, Esc) goes through the app's own back list; it hides the page, and a hidden page is removed
   try{navPush({m:'p35pg'});}catch(e){}
   try{const mo=new MutationObserver(()=>{if(el.classList.contains('hid')){mo.disconnect();el.remove();tile();}});mo.observe(el,{attributes:true,attributeFilter:['class']});}catch(e){}
-  refresh();}
+  refresh();phCheck();}
 function close(quiet){const el=$('p35pg');if(!el)return;el.remove();try{for(let i=navStack.length-1;i>=0;i--){if(navStack[i].m==='p35pg'){navStack.splice(i,1);break;}}}catch(e){}if(!quiet)tile();}
 function back(){const el=$('p35pg');if(!el)return;let top=null;try{top=navStack[navStack.length-1];}catch(e){}
   if(top&&top.m==='p35pg'&&typeof navBack==='function'){try{navBack();}catch(e){close();}setTimeout(()=>{if($('p35pg')&&$('p35pg').classList.contains('hid'))close();},0);}else close();}
@@ -175,7 +208,9 @@ function tile(){const g=$('moreGrid'),m=M();const old=$('p35tile');if(old)old.re
   d.innerHTML='<b style="display:flex;justify-content:center;color:var(--blue-mid)"><svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg></b>'+E(T('Notifications'))+sub;
   const lg=[...g.children].find(x=>(x.getAttribute('onclick')||'')==='toggleLang()');
   if(lg)g.insertBefore(d,lg.nextSibling);else g.appendChild(d);}
-if(typeof window.renderMore==='function'){const _rm=window.renderMore;window.renderMore=function(){const r=_rm.apply(this,arguments);try{tile();}catch(e){}return r;};try{renderMore=window.renderMore;}catch(e){}}
+// the old pieces leave Settings: the "Phone notifications" button, the old "Notifications" section, the "Who doesn't get notifications" row
+function tidy(){const g=$('moreGrid');if(g)[...g.children].forEach(x=>{if((x.getAttribute('onclick')||'')==='exNotif()')x.remove();});}   // the other two are hidden by the style below: other files put them back when the page is drawn again
+if(typeof window.renderMore==='function'){const _rm=window.renderMore;window.renderMore=function(){const r=_rm.apply(this,arguments);try{tidy();tile();}catch(e){}return r;};try{renderMore=window.renderMore;}catch(e){}}
 // a tapped notification, or a jump to another page, shows its target: this page gets out of the way
 ['nGo','goTab'].forEach(n=>{try{const f=window[n];if(typeof f!=='function')return;const w=function(){try{if($('p35pg'))close(true);}catch(e){}return f.apply(this,arguments);};window[n]=w;
   try{if(n==='nGo')nGo=w;else goTab=w;}catch(e){}}catch(e){}});
@@ -211,6 +246,12 @@ const st=document.createElement('style');st.id='p35css';st.textContent=`
 #p35pg .p35s.p35o{background:#d1d5db}#p35pg .p35s.p35o:after{left:2px}
 #p35pg .p35b:focus-visible .p35s{outline:2px solid #007aff;outline-offset:2px}
 #p35pg .p35l{flex:none;margin-right:6px;font-size:12px;font-weight:700;color:#6b7280;background:rgba(0,0,0,.06);border-radius:8px;padding:6px 9px;white-space:nowrap;display:inline-flex;align-items:center;gap:1px}
+#p7notif,#p15np{display:none!important}
+#p35pg .p35t small.p35w{white-space:normal}
+#p35pg button.p35r{width:100%;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer;margin:0}
+#p35pg button.p35r+.p35r{border-top:1px solid rgba(0,0,0,.07)}html[data-theme=dark] #p35pg button.p35r+.p35r{border-color:rgba(255,255,255,.1)}
+#p35pg .p35ch{flex:none;width:32px;text-align:center;color:#b5b8be;font-size:20px}
+#p35pg .p35go{flex:none;min-height:44px;padding:0 18px;margin:0 6px 0 0;border:0;border-radius:12px;background:#007aff;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
 #p35pg .p35f{padding:14px 20px 40px;font-size:13px;color:#6b7280;line-height:1.45}
 #p35pg .p35f p{margin:0 0 8px}
 #p35pg .p35e{margin:20px 12px 0;padding:22px 16px;background:#fff;border-radius:14px;text-align:center;font-size:14px;color:#6b7280}
@@ -227,6 +268,6 @@ html[data-theme=dark] #p35pg .p35s{background:#30d158}html[data-theme=dark] #p35
 `;
 document.head.appendChild(st);
 
-window.P35={open,close,back,flip,tile,stamp,muted,isOff:key=>isOff(key,M()),kindOf,rows:()=>{const m=M();return m?rows(m).map(r=>({key:r.k.key,n28:r.c.n28,msg:r.c.msg,off:isOff(r.k.key,m),locked:locked(r.k,m)})):[];},KINDS,refresh,_rpc:null};
-try{if($('moreGrid')&&M())tile();}catch(e){}
+window.P35={phoneOn,who,selfie,open,close,back,flip,tile,stamp,muted,isOff:key=>isOff(key,M()),kindOf,rows:()=>{const m=M();return m?rows(m).map(r=>({key:r.k.key,n28:r.c.n28,msg:r.c.msg,off:isOff(r.k.key,m),locked:locked(r.k,m)})):[];},KINDS,refresh,_rpc:null};
+try{if($('moreGrid')&&M()){tidy();tile();}}catch(e){}
 })();
