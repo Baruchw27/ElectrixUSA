@@ -4,6 +4,8 @@
 create table if not exists private.setup_links(
   code_hash text primary key, who text not null, made_by text, made_at timestamptz not null default now(),
   expires_at timestamptz not null, used_at timestamptz);
+-- Baruch 12/31 (locked out, approved in chat): owner_ok lets one link work for a non-worker. Set only directly on the server.
+alter table private.setup_links add column if not exists owner_ok boolean not null default false;
 revoke all on private.setup_links from public, anon, authenticated;
 
 create or replace function private.setup_link_new(p_who text, p_by text) returns text
@@ -51,7 +53,7 @@ begin
   select * into l from private.setup_links where code_hash = encode(digest(coalesce(p_code,''),'sha256'),'hex') for update;
   if l is null or l.used_at is not null or l.expires_at < now() then raise exception 'link not valid'; end if;
   select data into e from public.records where coll='emps' and id=l.who and not deleted;
-  if e is null or coalesce(e->>'role','') <> 'worker' or coalesce((e->>'inactive')::boolean,false) then raise exception 'link not valid'; end if;
+  if e is null or (coalesce(e->>'role','') <> 'worker' and not l.owner_ok) or coalesce((e->>'inactive')::boolean,false) then raise exception 'link not valid'; end if;
   perform public._pw_check(p_pass);
   update auth.users set encrypted_password = crypt(p_pass, gen_salt('bf')), updated_at = now()
    where (e->>'authUid' is not null and id = (e->>'authUid')::uuid) or (e->>'authUid' is null and lower(email) = lower(l.who || '@electrixusa.app'))
