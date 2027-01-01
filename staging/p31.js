@@ -196,6 +196,7 @@ const CSS=`#p31{--card:#fff;--ink:#212229;--mut:#6e6f7b;--soft:#f1f1f4;--soft2:#
 #p31 .g6t{text-align:right;flex:0 0 auto}#p31 .g6t b{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 #p31 .li4{display:flex;align-items:center;gap:9px;padding:7px 0;min-height:52px;border-top:1px solid var(--soft);font-size:14px;line-height:1.25}
 #p31 .q4{width:38px;flex:0 0 auto;font-weight:800;font-size:14px}#p31 .q4 small{font-weight:600;font-size:10.5px;color:var(--mut)}#p31 .n4{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}#p31 .n4[onclick]{cursor:pointer}#p31 .n4 small{display:block;font-size:12px;font-weight:500;color:var(--mut);margin-top:2px}
+#p31 .sd4{display:block;max-width:100%;margin-top:1px;font-style:normal;font-size:11.5px;font-weight:400;line-height:1.25;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #p31 .r4{display:flex;align-items:center;gap:9px;flex:0 0 auto}@media(max-width:359px){#p31 .r4{flex-direction:column;align-items:flex-end;gap:0}#p31 .r4 .p4{margin-bottom:-8px;padding-top:4px}}
 #p31 .p4{text-align:right;flex:0 0 auto;white-space:nowrap}#p31 .p4 b{font-weight:700;font-variant-numeric:tabular-nums}#p31 .p4 b.old{color:var(--a)}#p31 .p4 small{font-size:12px;color:var(--mut)}
 #p31 .mv{font:inherit;font-size:13.5px;font-weight:700;color:#e92c2b;background:none;border:0;min-height:44px;padding:0 0 0 4px;white-space:nowrap;cursor:pointer;flex:0 0 auto}#p31.dk .mv{color:#ff6b61}
@@ -532,7 +533,7 @@ function listSec(m,C,P){const meU=ME();let its=null;try{its=liItems(m);}catch(e)
       +'<div class="bts" style="margin-top:8px"><button class="bt p" onclick="P31.act(\'edit\','+A+','+K+')">Save</button><button class="bt" onclick="P31.act(\'editx\','+A+')">Close</button>'+(prep?'<button class="bt" onclick="P31.act(\'tick\','+A+','+K+','+(i.done?'false':'true')+')">'+(i.done?'Not ready':'Mark ready')+'</button>':'')+(prep&&!od&&!isQ(m)?'<button class="bt" onclick="P31.ordered('+A+','+K+')">Mark ordered</button>':'')+(prep&&od&&!here?'<button class="bt" onclick="P31.eta('+A+','+K+')">Expected date</button>':'')+'<button class="bt" style="margin-left:auto" onclick="P31.act(\'rm\','+A+','+K+')">Remove</button></div></div></div>';
     const l=C&&C.L.find(x=>x.k===i.k),sp=l&&P&&P.map[l.k],c=sp&&C.cell(Qs(sp),l),dq=l?QN(l):[i.q==null?'':i.q,i.u&&i.u!=='pc'?i.u:'',i.t||''];
     return '<div class="li3">'+''
-     +'<b class="q3">'+esc(dq[0])+(dq[1]?'<small> '+esc(UL(dq[1]))+'</small>':'')+'</b><div class="n3"'+(ed?' onclick="P31.act(\'editk\','+A+','+K+')"':'')+'>'+esc(dq[2])+(i.cu?' <span class="tg">custom</span>':'')+(state?' '+state:'')+(i.desc?'<small>'+esc(i.desc)+'</small>':'')+odH+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'')+'</div>'
+     +'<b class="q3">'+esc(dq[0])+(dq[1]?'<small> '+esc(UL(dq[1]))+'</small>':'')+'</b><div class="n3"'+(ed?' onclick="P31.act(\'editk\','+A+','+K+')"':'')+'>'+esc(dq[2])+said4(i)+(i.cu?' <span class="tg">custom</span>':'')+(state?' '+state:'')+(i.desc?'<small>'+esc(i.desc)+'</small>':'')+odH+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'')+'</div>'
      +(c?'<div class="p3"><b>'+$m(c.tot)+'</b><small>'+short(sp)+'</small></div>':'')+'</div>';};
   const sl=SEL&&SEL.rid===m.id?SEL:null,np=sl?selKeys(m).length:0,selB=sl?'<button class="sl4" onclick="P31.sel(\'all\')">Select all</button><button class="sl4" onclick="P31.sel(\'off\')">Done</button>':selOk(m)?'<button class="sl4" onclick="P31.sel(\'on\')">Select</button>':'';   /* 12/27 idea 4 */
   const hd=sec('The list'+selB,sl?np+' picked':arrT(m)||((pr&&nd?pr.d+' of '+pr.n+' ready':its.length+' item'+(its.length===1?'':'s'))+(ed?' · tap an item to change it':'')));const tail=mt=>''
@@ -826,7 +827,7 @@ function split6(m,C,P){const EM=estMap(m),pd=pkDoc(m.id),pk=(pd&&pd.pick)||{},Qs
 /* the rows of the list. X = what listSec already worked out. A row opened for editing is listSec's own edit row (Save, Mark ready, Mark ordered, Remove…), in its place. */
 function list6(m,C,P,X){const rid=Jq(m.id),S6=split6(m,C,P),by={};X.its.forEach(i=>by[i.k]=i);const hid=i=>MISS&&X.tk&&i.done;
   const row=x=>{const i=by[x.k];if(!i||hid(i))return '';if(EDITK===i.k&&X.ed&&!X.sel)return X.rowH(i);const K=Jq(i.k),l=S6.LM[i.k],dq=l?QN(l):[i.q==null?'':i.q,i.u&&i.u!=='pc'?i.u:'',i.t||''],q=X.N(i.q),pq=X.N(i.pq)||0;
-    return selRow(m,X,i.k)+'<b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed&&!X.sel?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+'<div class="st4">'+chip(lnSt(m,i.k))+'</div>'+more3(i,X,null)+'</div>'
+    return selRow(m,X,i.k)+'<b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed&&!X.sel?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+said4(i)+'<div class="st4">'+chip(lnSt(m,i.k))+'</div>'+more3(i,X,null)+'</div>'
       +'<div class="r4"><div class="p4">'+(x.pr?'<b'+(x.pr.fr?'':' class="old"')+'>'+$m(x.pr.tot)+'</b>':'<small>no price</small>')+'</div>'+(x.dr||!X.prep||X.sel?'':'<button class="mv" aria-label="Move to another supplier" onclick="P31.mv('+rid+','+K+')">Move ›</button>')+'</div></div>';};
   let h='',sum=0,ng=0;S6.todo.forEach(g=>{const rows=g.items.map(row).join('');if(!rows)return;sum+=g.tot;if(g.sup)ng++;const n=g.items.length,nm=g.sup?SUP(g.sup).name:'No price yet',askT=n===1?'Ask for a price for this item':'Ask for prices for these '+n;
     h+='<div class="c g6"><div class="g6h"><div><b>'+esc(nm)+'</b><small>'+pl(n,'item')+(g.draft?' · order made, not sent yet':g.sup?'':' · move them to a supplier, or ask')+'</small></div>'+(g.tot>0?'<div class="g6t"><small>'+(g.est?'about':'quoted')+'</small><b>'+$m(g.tot)+'</b></div>':'')+'</div>'+rows
@@ -890,13 +891,15 @@ const chip=s=>'<span class="tg '+(s.cl||'')+'">'+esc(s.t)+'</span>';
 function reqArr(m){let n=0,a=0,w=0,arr=0;lines(m).forEach(l=>{if(!itOf(m,l.k))return;n++;const c=lnSt(m,l.k).c;if(c==='arrived'){a++;arr++;}else if(c==='garage')a++;else if(c!=='asked')w++;});return {n,a,w,arr};}
 const on3=m=>!!m&&!isQ(m);   /* a request that only asks for a price keeps the plain list */
 const arrT=m=>{if(!on3(m)||srcOf(m)==='garage')return '';const r=reqArr(m);return r.arr?r.a+' of '+r.n+' arrived':'';};
+/* 1/1: the person's own words for the item, when the counter AI matched them to it (said on the line) — one tiny grey line under the name. Only on this page: never in anything that goes to a supplier. */
+const said4=i=>{const w=i&&typeof i.said==='string'?i.said.trim():'';return w?'<i class="sd4">“'+esc(w)+'”</i>':'';};
 /* the small grey lines under a name (what the plain list said with its marks) */
 function more3(i,X,s){const q=X.N(i.q),pk=X.N(i.pk)||0,pq=X.N(i.pq)||0;
   return (i.desc?'<small>'+esc(i.desc)+'</small>':'')+(pk>0?'<small>Picked up'+(q!==null&&pk<q?' '+pk+' of '+q:'')+'</small>':i.done?(s&&s.c==='arrived'&&!s.all?'<small>Marked ready</small>':''):pq>0?'<small>'+pq+' of '+q+' ready</small>':'')
     +(i.cu?'<small>custom item</small>':'')+(i.rck?'<small style="color:var(--r);font-weight:700">Changed after it was prepared. Please recheck.</small>':'');}
 /* one line that is not in a to-order group: count, name, the word on the right. Tap the name = today's edit row; tap the word of an item on the way = its expected day. */
 function row3(m,X,i,s){if(EDITK===i.k&&X.ed&&!X.sel)return X.rowH(i);const rid=Jq(m.id),K=Jq(i.k),l=lines(m).find(x=>x.k===i.k),dq=l?QN(l):[i.q==null?'':i.q,i.u&&i.u!=='pc'?i.u:'',i.t||''],way=s.c==='ordered'||s.c==='eta'||s.c==='bo';
-  return selRow(m,X,i.k,' o3')+'<b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed&&!X.sel?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+more3(i,X,s)+'</div>'
+  return selRow(m,X,i.k,' o3')+'<b class="q4">'+esc(dq[0])+(dq[1]?'<small> '+esc(X.UL(dq[1]))+'</small>':'')+'</b><div class="n4"'+(X.ed&&!X.sel?' onclick="P31.act(\'editk\','+rid+','+K+')"':'')+'>'+esc(dq[2])+said4(i)+more3(i,X,s)+'</div>'
     +(way&&X.prep&&!X.sel?'<button class="cw3" aria-label="Expected day" onclick="P31.eta('+rid+','+K+')">'+chip(s)+'</button>':chip(s))+'</div>';}
 /* the lines that are not in a to-order group (ks, in the order of the list): not ordered yet (only on a request the split is off for), then one card per order —
    what is still on the way first — then the lines that are here without an order. */
