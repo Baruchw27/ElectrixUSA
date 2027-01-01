@@ -1,4 +1,5 @@
 -- ctrhold_see_0101.sql — applied on LIVE 1/1/2027 (Baruch approved). Made from live's own can_see2 read the same minute.
+-- Fixed the same night (migration ctrhold_see_removed_0101): first version hid removed rows from their maker, so Cancel / Send could not remove the order (found in the live test).
 -- Only change: collection 'ctrhold' (unsent counter orders, p17.js) is seen only by d.who.
 CREATE OR REPLACE FUNCTION public.can_see2(c text, d jsonb, me jsonb)
  RETURNS boolean
@@ -36,6 +37,6 @@ AS $function$
     when c in ('psup','pq','po') then me->>'role' = 'owner' or me->>'id' in ('o1','o2')
     when c = 'estlists' then true   -- 12/30: the item list is for everyone; the app hides the walk and the changes page from field workers
     when c = 'nfset' then d->>'id' = me->>'id' or me->>'role' = 'owner'   -- 12/30: notification switches
-    when c = 'ctrhold' then d->>'who' = me->>'id'   -- 1/1/2027: an unsent counter order is seen only by the person who made it
+    when c = 'ctrhold' then d->>'who' = me->>'id' or not (d ? 'who')   -- 1/1/2027: an unsent counter order is seen only by the person who made it; a removed row is empty (no who) and must pass, or the server refuses the removal
     else true end;
 $function$;
