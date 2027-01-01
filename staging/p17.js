@@ -12,7 +12,7 @@ const full=()=>{const m=M();return !!m&&!m.inactive&&(m.role==='owner'||m.role==
 const isLead=()=>{const m=M();return !!m&&!m.inactive&&!!m.lead&&!full();};   // 11/15: crew leaders — material by voice, their own jobs, notes
 const allowed=()=>full();   // Baruch 11/15 (late): no AI button for any field worker, crew leaders included
 const canDef=()=>{const m=M();try{return !!m&&(m.role==='owner'||canHandleMat(m));}catch(e){return false;}};
-const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','read_item_list','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word','change_material_request','hold_order']);
+const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','read_item_list','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word','change_material_request','hold_order','find_orders','show_orders','read_back_order','copy_order']);
 const LG=()=>{try{return lang();}catch(e){return 'en';}};
 let msgs=[],busy=false,log=[];   // msgs: what Claude sees; log: what the screen shows
 let CTR=null;   // 12/25: the counter (Material screen) is open — {site, keep: the person's own assistant conversation, parked until they leave}
@@ -230,6 +230,10 @@ const TOOLS={
   create_material_request(i){return draftMat(i);},
   change_material_request(i){return draftChg(i);},
   hold_order(){return holdMark();},
+  find_orders(i){return ordFind(i||{});},
+  show_orders(i){return ordShow(i||{});},
+  read_back_order(i){return ordBack(i||{});},
+  copy_order(i){return ordCopy(i||{});},
   _doTask({to,text,job_id,due,priority}){const m=M();text=String(text||'').trim();if(!text)return {ok:false,error:'no text'};
     let tg=[];try{tg=assignTargets().map(x=>x.id);}catch(e){}tg.push(m.id);
     to=(Array.isArray(to)?to:[to]).filter(Boolean);const bad=to.filter(x=>!tg.includes(x));if(bad.length)return {ok:false,error:'cannot send to: '+bad.join(', ')};if(!to.length)return {ok:false,error:'nobody picked'};
@@ -672,7 +676,7 @@ function qaHtml(g){const i=qaCard(),x=log[i];if(!x||x.msg!==g)return '';const L=
   return '<div class="p17qa">'+L.map(([it,k])=>(L.length>1?'<div class="p17qn">'+E(it.t)+'</div>':'')+'<div class="p17qr">'+it.qa.map(n=>{const on=+it.q===n;return '<button class="p17qb'+(on?' on':'')+'"'+(on?' aria-pressed="true"':'')+dis+' onclick="P17.qa('+k+','+n+')">'+E(num(n))+(on?' ✓':'')+'</button>';}).join('')
     +'<button class="p17qb p17qo"'+dis+' onclick="P17.qother('+k+')">'+E(LG()==='es'?'Otro':T('Other'))+'</button></div>').join('')+'<div class="p17qh">'+E(T('Wrong number? One tap fixes it.'))+'</div></div>';}
 // ── 12/30: the job is asked once, on the card. A sheet with the person's last jobs, Garage stock and a search over every job. ──
-const sheet={i:-1,el:null,dim:null};
+const sheet={i:-1,el:null,dim:null,ord:false};   // ord: the sheet was opened from the order buttons ("Another job…"), not from a card
 const jobDate=ts=>{try{return new Date(ts).toLocaleDateString(LG()==='es'?'es-US':'en-US',{month:'short',day:'numeric',timeZone:'America/New_York'});}catch(e){return '';}};
 function lastJobs(){const m=M(),ok=new Set(jobsAll().map(s=>s.id)),seen=new Set(),out=[];if(!m)return out;
   (D.mats||[]).filter(r=>r&&r.from===m.id&&r.site&&ok.has(r.site)).sort((a,b)=>(b.ts||0)-(a.ts||0)).some(r=>{if(!seen.has(r.site)){seen.add(r.site);out.push({id:r.site,ts:r.ts});}return out.length>=3;});return out;}
@@ -684,17 +688,17 @@ function sheetBuild(){if(sheet.el)return;const p=$('p17');if(!p)return;const d=d
   g.addEventListener('touchmove',e=>{if(y0==null)return;const dy=Math.max(0,e.touches[0].clientY-y0);s.style.transform='translateY('+dy+'px)';},{passive:true});
   g.addEventListener('touchend',e=>{if(y0==null)return;const dy=(e.changedTouches[0]||{}).clientY-y0;y0=null;s.style.transform='';if(dy>50)P17.jobx();},{passive:true});
   p.appendChild(d);p.appendChild(s);sheet.el=s;sheet.dim=d;}
-P17.job=i=>{const x=log[i];if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;sheetBuild();const s=sheet.el;if(!s)return;sheet.i=i;s.classList.remove('p17find');
+P17.job=i=>{const x=log[i];if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;sheetBuild();const s=sheet.el;if(!s)return;sheet.i=i;sheet.ord=false;s.classList.remove('p17find');
   s.children[1].textContent=T('Which job?');s.children[2].textContent=T('Your last jobs first');s.children[2].hidden=false;
   $('p17jl').innerHTML=lastJobs().map(j=>jobBtn(j.id,sname(j.id),jobDate(j.ts))).join('')+jobBtn('@stock',T('Garage stock'))+'<button class="p17jb p17jo" onclick="P17.jobfind()"><span>'+E(T('Another job…'))+'</span></button>';
   try{document.activeElement.blur();}catch(e){}sheet.dim.hidden=s.hidden=false;s.scrollTop=0;};
-P17.jobx=()=>{sheet.i=-1;if(sheet.el){sheet.el.hidden=sheet.dim.hidden=true;sheet.el.style.transform='';}};
+P17.jobx=()=>{sheet.i=-1;sheet.ord=false;if(sheet.el){sheet.el.hidden=sheet.dim.hidden=true;sheet.el.style.transform='';}};
 P17.jobfind=()=>{const s=sheet.el;if(!s||sheet.i<0)return;s.classList.add('p17find');s.children[2].hidden=true;
   $('p17jl').innerHTML='<input class="p17jq" id="p17jq" data-nomic="1" autocomplete="off" placeholder="'+E(T('Search jobs…'))+'" oninput="P17.jobq(this.value)"><div id="p17jr"></div>';try{$('p17jq').focus();}catch(e){}};
 // the same matching as the job search of the Material screen (siteMatch), over the jobs this person may see
 P17.jobq=v=>{const r=$('p17jr');if(!r)return;v=String(v||'').trim();let L=[];if(v){const ok=new Set(jobsAll().map(s=>s.id));try{L=(siteMatch(v)||[]).filter(s=>ok.has(s.id));}catch(e){L=bestOf(jobsAll(),v,s=>s.name,8).map(o=>o.x);}}
   r.innerHTML=L.slice(0,8).map(s=>jobBtn(s.id,s.name)).join('')||(v?'<div class="p17jn">'+E(T('No job found'))+'</div>':'');};
-P17.jobset=id=>{const x=log[sheet.i];P17.jobx();if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;const d=x.d;
+P17.jobset=id=>{if(sheet.ord){const q=log[sheet.i];P17.jobx();ordJob(q,id);return;}const x=log[sheet.i];P17.jobx();if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;const d=x.d;
   if(id==='@stock'){d.job_id='';d.address=d.where='Stock (garage)';}else{const s=jobsAll().find(z=>z.id===id);if(!s)return;d.job_id=s.id;d.address='';d.where=s.name;}
   const N='[The person chose the job on the card: ';pend=pend.filter(p=>p.indexOf(N)!==0);pend.push(N+d.where+']');holdTouch(x,1);render();};
 P17.drm=(i,k)=>{const x=log[i];if(!x)return;const it=x.d.items.splice(k,1)[0];if(it)(x.d.gone=x.d.gone||[]).push(it.t);if(!x.d.items.length)return P17.dno(i);holdTouch(x,1);render();};
@@ -750,6 +754,136 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
       +'<input class="p17dnote" placeholder="'+E(T('Note (optional)'))+'" value="'+E(d.note)+'" onchange="P17.df('+i+',\'note\',this.value)">';}
   else h+='<textarea class="p17dtxt" rows="2" onchange="P17.df('+i+',\'text\',this.value)">'+E(d.text)+'</textarea><div class="p17dsel">'+sel('due',TDUE.map(v=>[v,v||'No due date']),d.due)+'</div>';
   return h+'<div class="p17dact"><button class="p17dno" onclick="P17.dno('+i+')">'+E(T('Cancel'))+'</button><button class="p17dgo'+(nj?' p17nj':'')+'" onclick="P17.dsend('+i+')">'+E(T('Send'))+'</button></div></div>';}
+// ── 1/1 (Baruch: "it should have remembered what the order was for that job, and it should ask back 'the order had this, that and this', and he should
+//    confirm yes or no"): "give me the same order we made for <job>". 12/30 Shauly asked for "the service for 50 Greene, the same thing we make on all the
+//    other jobs"; the counter could copy nothing, asked questions, and Menachem typed 23 lines by hand. Now it finds the earlier request on this phone, READS IT
+//    BACK on a card that cannot send anything, and "Yes, same" (or what he says should be different) makes ONE normal material card — which goes to Menachem
+//    only when he taps Send, as always. Finding, listing and reading back change no data and tell nobody; no price, supplier or status is ever in it.
+//    An order = a request in D.mats that is not deleted or cancelled (a cancelled request is taken out of D.mats), on a job this person may see, as its lines
+//    FINALLY stand (liItems): removed lines are out; Menachem's amounts, his renamed lines and the lines he added are in.
+//    On the screen: {who:'rb'} = the read-back card, {who:'ops'} = a list of order buttons. state 'open' = its buttons work; anything else = grey.
+//    Both keep what they showed (lines / labels) so an old one still reads right later, also in a saved "on hold" conversation; `text` = the same in plain
+//    words, which is what a phone on the older app version shows for it.
+const ordOk=r=>!!r&&!!r.id&&!r.deleted&&!/^(cancell?ed|rejected)$/.test(String(r.status||''))&&!/^cancell?ed$/.test(String(r.st||''));
+const ordLines=r=>{let L=[];try{L=liItems(r);}catch(e){}return L.filter(l=>l&&String(l.t||'').trim()).map(l=>({k:l.k,q:String(l.q==null||String(l.q).trim()===''?1:l.q).trim(),u:l.u||'pc',t:String(l.t).trim(),sid:l.sid||''}));};
+function ordAll(){const m=M();if(!m)return [];const ok=new Set(jobsAll().map(s=>s.id)),lead=isLead();
+  return (D.mats||[]).filter(r=>ordOk(r)&&(r.site?ok.has(r.site):!!r.addr&&(!lead||r.from===m.id))).map(r=>({r,L:ordLines(r)})).filter(o=>o.L.length).sort((a,b)=>(b.r.ts||0)-(a.r.ts||0));}
+// the short job name as the Material screen shows it (the part before the first comma); a job typed with no commas ("50 Greene Rd Spring Valley NY 10977") is cut after the street
+const ordShortN=n=>{n=String(n||'').trim();const c=n.split(',')[0].trim();if(c!==n)return c;const m=/^(\d+\S*\s+.*\b(?:Rd|Road|St|Street|Ave|Avenue|Dr|Drive|Ln|Lane|Ct|Court|Pl|Place|Blvd|Boulevard|Ter|Terrace|Way|Pkwy|Hwy|Cir|Circle|Tpke|Trl|Trail))\.?\s+\S.*\b[A-Z]{2}\s+\d{5}(?:-\d{4})?$/.exec(c);return m?m[1]:c;};
+const ordShort=r=>ordShortN(r.site?sname(r.site):r.addr);
+const ordGet=id=>ordAll().find(o=>o.r.id===id)||null;
+const ordMay=()=>{try{return canRequestMat(M());}catch(e){return true;}};
+const ordN=n=>n===1?T('1 item'):T('{n} items').replace('{n}',n);
+const ordFirst=(L,n)=>L.slice(0,n).map(l=>l.q+' '+l.t).join(', ')+(L.length>n?'…':'');
+const ordBy=r=>{const n=nm(r.from);return n&&n!==r.from?first(n):'';};
+const ordBtn=o=>({id:o.r.id,job:ordShort(o.r),ts:o.r.ts||0,by:ordBy(o.r),n:o.L.length,first:ordFirst(o.L,6)});
+const ordInfo=o=>({request_id:o.r.id,job_id:o.r.site||'',job:ordShort(o.r),date:o.r.ts?jobDate(o.r.ts):'',by:ordBy(o.r),n:o.L.length,first:ordFirst(o.L,4)});
+const ordItem=l=>Object.assign({name:l.t,qty:l.q,unit:l.u},l.sid?{stock_id:l.sid}:{});   // a copied line goes on the card the way every item does (cardItems)
+const ordKeys=L=>L.map(l=>l.k+' = '+l.q+' '+l.u+' '+l.t).join(' | ');
+const ordJobOk=id=>!!id&&jobsAll().some(s=>s.id===id);
+const ordOpen=()=>{for(let i=log.length-1;i>=0;i--){const x=log[i];if((x.who==='rb'||x.who==='ops')&&x.state==='open')return i;}return -1;};
+const ordClose=()=>{log.forEach(x=>{if((x.who==='rb'||x.who==='ops')&&x.state==='open')x.state='old';});};   // a newer step, or an answer in words: the earlier buttons go grey
+// the read-back card / the buttons of this turn go under the counter's line about them (as on the approved pictures)
+function ordLate(){log.filter(x=>x.late).forEach(x=>{delete x.late;const c=log.indexOf(x);if(x.state==='open'&&log.slice(c+1).some(z=>z.who==='ai')){log.splice(c,1);log.push(x);}});}
+const ORD_YES=/^\s*(yes|yeah|yep|yup|ok|okay|sure|go ahead|confirm|do it|same|the same|yes,? (the )?same|s[ií]|s[ií],? (igual|lo mismo)|igual|lo mismo|dale|listo|claro)[\s.!,]*(please|por favor)?[\s.!]*$/i;
+const ORD_BUSY=()=>{if(busy||EV){toast(T('The assistant is still answering — try again in a moment.'));return true;}return false;};
+const rbEntry=(o,fj)=>({who:'rb',state:'open',rid:o.r.id,job:ordShort(o.r),by:ordBy(o.r),ts:o.r.ts||0,L:o.L.map(l=>Object.assign({},l)),for:fj||'',text:T('The order for {job}').replace('{job}',ordShort(o.r))+': '+o.L.map(qut).join('; ')});
+const opsEntry=(kind,B,said,fj)=>({who:'ops',state:'open',kind,B,said:String(said||'').slice(0,120),for:fj||'',text:B.map(b=>[b.job,b.ts?jobDate(b.ts):'',b.by,ordN(b.n)].filter(Boolean).join(' · ')).join('\n')});
+// find_orders — by job, or by words on any job. Reads only.
+function ordFind({job_id,has}){if(!ordMay())return {error:'You cannot request material.'};
+  if(job_id&&!ordJobOk(job_id))return {error:'no such job — take job_id from find_jobs'};
+  const W=(Array.isArray(has)?has:has?[has]:[]).map(w=>String(w||'').trim()).filter(Boolean).slice(0,8).map(w=>({n:MS.norm(w),W:MS.parse(w).W}));
+  const fit=o=>{if(!W.length)return 0;const P=o.L.map(l=>({n:' '+MS.norm(l.t)+' ',W:new Set(MS.parse(l.t).W)}));return W.filter(w=>P.some(p=>(w.W.length&&w.W.every(z=>p.W.has(z)))||(!!w.n&&p.n.includes(' '+w.n+' ')))).length;};
+  let A=ordAll().filter(o=>!job_id||o.r.site===job_id).map(o=>({o,f:fit(o)}));
+  if(!job_id&&W.length)A=A.filter(x=>x.f).sort((a,b)=>(b.f-a.f)||((b.o.r.ts||0)-(a.o.r.ts||0)));   // the order that has more of the words first, then the newest
+  const tot=A.length;A=A.slice(0,8);const one=W.length&&job_id?A.filter(x=>x.f):[];
+  return Object.assign({orders:A.map(x=>Object.assign(ordInfo(x.o),W.length&&job_id?{fits:x.f>0}:{}))},tot>8?{more_not_listed:tot-8}:{},
+    {next:!tot?(job_id?'This job has no order in the app. Call find_orders again with no job_id and has = the item words of what they asked for (a service = ["meter socket"]), then show_orders kind "offer" — M21 (none).':'No order in the app has that. Say the first sentence of M21 (none), then "Tell me the items and I\'ll put them on a card."')
+      :!job_id?'These are orders of OTHER jobs that have it: show_orders kind "offer" with them (at most 3) and say the lines of M21 (none).'
+      :tot===1||one.length===1?'One order fits: call read_back_order with it (and for_job_id when they said which job the NEW order is for) and say the one line of M21 (one order).'
+      :'Several orders: call show_orders kind "which" with them and say the one line of M21 (several).'});}
+// show_orders — the buttons "which one?" (kind 'which') or "this job has one, want me to use it?" (kind 'offer'). Shows only.
+function ordShow({request_ids,kind,said,for_job_id},dry){if(!ordMay())return {error:'You cannot request material.'};
+  const of=kind==='offer',ids=[...new Set((Array.isArray(request_ids)?request_ids:request_ids?[request_ids]:[]).map(String))];
+  if(for_job_id&&!ordJobOk(for_job_id))return {ok:false,error:'no such job — for_job_id must be a job_id from find_jobs'};
+  let A=ids.map(ordGet).filter(Boolean);if(!of)A.sort((a,b)=>(b.r.ts||0)-(a.r.ts||0));A=A.slice(0,of?3:4);
+  if(!A.length)return of?{shown:0,next:'There is no order to offer. Say the first sentence of M21 (none), then "Tell me the items and I\'ll put them on a card."'}:{ok:false,error:'no such order — take request_ids from find_orders'};
+  const B=A.map(ordBtn);if(!dry){ordClose();log.push(Object.assign(opsEntry(of?'offer':'which',B,said,for_job_id),{late:true}));}
+  return Object.assign({shown:B.length,buttons:B.map(b=>[b.job,b.ts?jobDate(b.ts):'',b.by,ordN(b.n)].filter(Boolean).join(' · '))},dry?{dry_run:true}:{},
+    {next:'The buttons are on the screen'+(of?', with "Another job…" and "No, I\'ll say the items"':', with "Neither"')+'. Say ONLY the line(s) of M21 for this case and stop: the person taps one (a [bracket] message tells you) or answers in words. Nothing is on a card and nothing was sent.'});}
+// read_back_order — the read-back card: the order as it finally stood, with "Change it" and "Yes, same". Not a material card: nothing can be sent from it.
+function ordBack({request_id,for_job_id},dry){if(!ordMay())return {error:'You cannot request material.'};
+  const o=ordGet(String(request_id||''));if(!o)return {ok:false,error:'no such order — take request_id from find_orders'};
+  if(for_job_id&&!ordJobOk(for_job_id))return {ok:false,error:'no such job — for_job_id must be a job_id from find_jobs'};
+  if(!dry){ordClose();log.push(Object.assign(rbEntry(o,for_job_id),{late:true}));}
+  return Object.assign({shown_to_person:!dry,nothing_on_a_card_yet:true,nothing_sent:true},ordInfo(o),{lines:o.L.map(l=>({line:l.k,qty:l.q,unit:l.u,name:l.t})),for_job:for_job_id?sname(for_job_id):''},dry?{dry_run:true}:{},
+    {next:'The read-back card is on the screen with every line and the buttons "Change it" and "Yes, same". Say ONLY the one line of M21 (one order) — do not list the items — and stop. When they say yes: copy_order with no changes. When they say what should be different: copy_order with remove / qty / add.'});}
+// copy_order — ONE normal material card with the copied lines (in their order, then the added ones), made the way create_material_request makes it.
+function ordCopy({request_id,job_id,address,remove,qty,add,when,get,note}){if(!ordMay())return {error:'You cannot request material.'};
+  const o=ordGet(String(request_id||''));if(!o)return {ok:false,error:'no such order — take request_id from find_orders'};
+  const has=k=>o.L.find(l=>l.k===k),rm=[...new Set((Array.isArray(remove)?remove:[]).map(String))],Q=(Array.isArray(qty)?qty:[]).filter(q=>q&&q.line!=null&&!rm.includes(String(q.line)));
+  const bad=rm.filter(k=>!has(k)).concat(Q.filter(q=>!has(String(q.line))||!(+q.qty>0)).map(q=>String(q.line)));
+  if(bad.length)return {ok:false,error:'no such line (or an amount that is not a number above 0): '+bad.join(', '),lines:o.L.map(l=>({line:l.k,qty:l.q,unit:l.u,name:l.t}))};
+  const nq={};Q.forEach(q=>{nq[String(q.line)]=String(q.qty);});const keep=o.L.filter(l=>!rm.includes(l.k)),more=(Array.isArray(add)?add:[]).filter(x=>x&&(x.name||x.stock_id));
+  if(!keep.length&&!more.length)return {ok:false,error:'that takes every item off — there is nothing to put on a card'};
+  const was=EV?null:holdCard(),had=was&&was.cp!==o.r.id?was.d.items.map(qut):[];
+  const R=draftMat({job_id,address,items:keep.map(l=>ordItem(Object.assign({},l,{q:nq[l.k]||l.q}))).concat(more),when,get,note});if(!R||R.error)return R;
+  ordClose();log[log.length-1].cp=o.r.id;
+  R.copied={from_request:o.r.id,from_job:ordShort(o.r),lines_copied:keep.length,taken_off:o.L.filter(l=>rm.includes(l.k)).map(qut),new_amounts:keep.filter(l=>nq[l.k]&&nq[l.k]!==l.q).map(l=>({name:l.t,unit:l.u,from:l.q,to:nq[l.k]})),added:more.length};
+  if(had.length)R.replaced_an_open_card_that_held=had;
+  R.next='ONE normal material card is on the screen with '+R.items.length+' item'+(R.items.length===1?'':'s')+' — nothing is sent. Say the "Done." line of M21 (with one bullet per change when there are changes); do not list the other items.'
+    +(R.job_not_chosen_yet?' The card has no job yet and asks the person for it by itself — do NOT ask which job; say they can tap the job on the card.':'')
+    +' Never call create_material_request for this order: to change this card again, call copy_order again with the same request_id and EVERY change so far.'
+    +(had.length?' An open card that was not sent was replaced (replaced_an_open_card_that_held): if the person still wants those items, call copy_order again with them in add.':'');return R;}
+// "Yes, same" — the button, or a plain "yes" (said = 1): ONE normal material card with the lines he was shown. No AI round trip; nothing is sent.
+P17.rbYes=(i,said)=>{const x=log[i];if(!x||x.who!=='rb'||x.state!=='open'||ORD_BUSY()){if(said)render(true);return;}
+  const L=Array.isArray(x.L)?x.L:[],want=x.for||(CTR&&CTR.site)||'',was=holdCard(),had=was&&was.cp!==x.rid?was.d.items.map(qut):[];
+  const R=L.length?draftMat({job_id:ordJobOk(want)?want:'',items:L.map(ordItem)}):{error:'no items'};if(!R||R.error){toast((R&&R.error)||'no items');render(true);return;}
+  ordClose();x.state='yes';const c=log[log.length-1],d=c.d,n=d.items.length,nj=noJob(d);delete c.fresh;c.cp=x.rid;
+  const line={who:'ai',text:(nj?(n===1?T('**Done.** The same item is on the card. Choose the job on the card, then tap **Send**.'):T('**Done.** The same {n} items are on the card. Choose the job on the card, then tap **Send**.'))
+    :(n===1?T('**Done.** The same item is on the card for **{job}**. Check it and tap **Send**.'):T('**Done.** The same {n} items are on the card for **{job}**. Check it and tap **Send**.')).replace('{job}',ordShortN(d.where))).replace('{n}',n)};
+  log.splice(log.length-1,0,line);
+  pend.push('[The person '+(said?'said yes to the read-back':'tapped Yes, same')+': the card now holds the '+n+' line'+(n===1?'':'s')+' of request '+x.rid+' ('+x.job+') for job '+(nj?'none (the card asks for it)':d.where+(d.job_id?', job_id '+d.job_id:''))
+    +'. Nothing was sent. To change this card call copy_order again with request_id '+x.rid+' and every change. Its lines: '+ordKeys(L)+'.'+(had.length?' An open card that was not sent was replaced; it held: '+had.join('; ')+'.':'')+']');
+  render(true);holdSave();if(said&&(talk||heard))speak(line.text);};
+// "Change it": he says what should be different, and the AI makes the card with copy_order
+P17.rbChg=i=>{const x=log[i];if(!x||x.who!=='rb'||x.state!=='open'||ORD_BUSY())return;x.state='chg';
+  log.push({who:'ai',text:T('**What should be different?** Say it or type it.')});
+  pend.push('[The person tapped Change it on the read-back of request '+x.rid+' ('+x.job+')'+(x.for?', for the new job '+sname(x.for)+' (job_id '+x.for+')':'')+': they will now say what should be different — then call copy_order with request_id '+x.rid+' and those changes (remove / qty / add). Its lines: '+ordKeys(x.L||[])+'.]');
+  render(true);holdSoon();try{$('p17in').focus();}catch(e){}};
+// one of the order buttons: its read-back card, at once
+P17.op=(i,k)=>{const x=log[i],b=x&&x.who==='ops'&&x.state==='open'&&Array.isArray(x.B)?x.B[k]:null;if(!b||ORD_BUSY())return;
+  const o=ordGet(b.id);if(!o){toast(T('That order is no longer in the app.'));return;}
+  x.state='done';x.pick=k;const e=rbEntry(o,ordJobOk(x.for)?x.for:'');log.push(e);
+  pend.push('[The person tapped the order of '+e.job+' ('+[e.ts?jobDate(e.ts):'',e.by,e.L.length+' item'+(e.L.length===1?'':'s')].filter(Boolean).join(', ')+'), request '+e.rid+': its read-back card is on the screen with "Change it" and "Yes, same"; nothing is on a material card yet.'
+    +(e.for?' The new order is for '+sname(e.for)+' (job_id '+e.for+').':'')+' Its lines: '+ordKeys(e.L)+'. If they say yes: copy_order with no changes; if they say what should be different: copy_order with remove / qty / add.]');
+  render(true);holdSoon();};
+// "Neither" / "No, I'll say the items"
+P17.opNo=i=>{const x=log[i];if(!x||x.who!=='ops'||x.state!=='open'||ORD_BUSY())return;x.state='done';x.pick=-1;
+  log.push({who:'ai',text:T('OK. Tell me what you need.')});
+  pend.push(x.kind==='offer'?'[The person tapped "No, I\'ll say the items": no earlier order is copied. Take the order item by item as usual.]':'[The person tapped Neither: none of those orders is the one. Nothing is copied — take the order item by item as usual, or look for another order if they name one.]');
+  render(true);holdSoon();try{$('p17in').focus();}catch(e){}};
+// "Another job…": the job sheet's search; the job he picks shows ITS orders, or says it has none (the buttons then stay for another try)
+P17.opJob=i=>{const x=log[i];if(!x||x.who!=='ops'||x.state!=='open'||x.kind!=='offer'||ORD_BUSY())return;sheetBuild();const s=sheet.el;if(!s)return;
+  sheet.i=i;sheet.ord=true;s.children[1].textContent=T('Which job?');try{document.activeElement.blur();}catch(e){}sheet.dim.hidden=s.hidden=false;s.scrollTop=0;P17.jobfind();};
+const ORD_NJ='[The person tapped Another job… and chose ';
+function ordJob(q,id){if(!q||q.who!=='ops'||q.state!=='open')return;const s=jobsAll().find(z=>z.id===id);if(!s)return;
+  const jn=ordShortN(s.name),A=ordAll().filter(o=>o.r.site===s.id),n=A.length;
+  for(let k=log.length-1;k>=0;k--)if(log[k].nojob)log.splice(k,1);pend=pend.filter(p=>p.indexOf(ORD_NJ)!==0);   // he tried a job with no order before: one such line, not a pile
+  if(!n){log.splice(log.indexOf(q),1);log.push({who:'ai',nojob:true,text:T('I don’t see an order for **{job}** in the app. Pick another job, or tell me the items.').replace('{job}',jn)},q);
+    pend.push(ORD_NJ+s.name+': that job has no order in the app. The buttons are still on the screen for another try.]');render(true);holdSoon();return;}
+  q.state='done';q.pick='job';
+  log.push({who:'ai',text:(n===1?T('**{job} has 1 order.** Is this the one?'):T('**{job} has {n} orders.** Which one do you mean?').replace('{n}',n)).replace('{job}',jn)},opsEntry('which',A.slice(0,4).map(ordBtn),q.said,q.for));
+  pend.push(ORD_NJ+s.name+' (job_id '+s.id+'): the app is showing its '+(n===1?'order':Math.min(n,4)+' newest orders')+' as buttons with "Neither". Wait for their tap.]');render(true);holdSoon();}
+function rbHtml(x,i){const o=x.state==='open',dis=o?'':' disabled',L=Array.isArray(x.L)?x.L:[];
+  return '<div class="p17draft p17rb"><div class="p17dh"><span class="p17ci">'+IC.box+'</span><div><b>'+E(T('The order for {job}').replace('{job}',x.job||''))+'</b><div class="p17dsub">'+E([x.by,x.ts?jobDate(x.ts):'',ordN(L.length)].filter(Boolean).join(' · '))+'</div></div></div>'
+    +L.map(l=>'<div class="p17grow"><b>'+E(l.q)+' '+E(mcU(l.u))+'</b><span>'+E(l.t)+'</span></div>').join('')
+    +'<div class="p17dsub">'+E(T('Nothing is sent yet. This is only to check.'))+'</div>'
+    +'<div class="p17dact"><button class="p17dno'+(x.state==='chg'?' p17gon':'')+'"'+dis+' onclick="P17.rbChg('+i+')">'+E(T('Change it'))+(x.state==='chg'?' ✓':'')+'</button><button class="p17dgo'+(x.state==='yes'?' p17gon':'')+'"'+dis+' onclick="P17.rbYes('+i+')">'+E(T('Yes, same'))+(x.state==='yes'?' ✓':'')+'</button></div></div>';}
+function opsHtml(x,i){const o=x.state==='open',dis=o?'':' disabled',B=Array.isArray(x.B)?x.B:[],of=x.kind==='offer',cl=(k,c)=>{const v=((c||'')+(!o&&x.pick===k?' p17gon':'')).trim();return v?' class="'+v+'"':'';},ck=k=>!o&&x.pick===k?' ✓':'';
+  return '<div class="p17gop">'+B.map((b,k)=>{const dt=b.ts?jobDate(b.ts):'';return '<button'+cl(k)+dis+' onclick="P17.op('+i+','+k+')">'+E((of?[b.job,dt]:[dt,b.by,ordN(b.n)]).filter(Boolean).join(' · '))+ck(k)+'<small>'+E((of?ordN(b.n)+': ':'')+(b.first||''))+'</small></button>';}).join('')
+    +(of?'<button'+cl('job')+dis+' onclick="P17.opJob('+i+')">'+E(T('Another job…'))+ck('job')+'</button>':'')
+    +'<button'+cl(-1,'p17got')+dis+' onclick="P17.opNo('+i+')">'+E(T(of?'No, I’ll say the items':'Neither'))+ck(-1)+'</button></div>';}
 const mcU=u=>{try{return mcUnitL(u);}catch(e){return u;}};
 P17._log=()=>log;
 
@@ -763,10 +897,10 @@ function errText(e){const k=e&&e.error;if(e&&e.status===429||k==='limit')return 
 // what it's doing right now, in plain words
 const STEP={find_jobs:i=>T('Looking for')+' '+(i.query||'')+'…',open_job:()=>T('Opening the job…'),job_summary:()=>T('Reading the job…'),find_people:i=>T('Looking for')+' '+(i.query||'')+'…',
   create_task:()=>T('Preparing the task…'),set_schedule:()=>T('Preparing the schedule…'),open_tasks:()=>T('Checking open tasks…'),hours:()=>T('Adding up the hours…'),working_now:()=>T('Checking who is clocked in…'),schedule:()=>T('Checking the schedule…'),
-  orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',read_item_list:()=>T('Reading the item list…'),create_material_request:()=>T('Preparing the material request…'),change_material_request:()=>T('Preparing the change…'),hold_order:()=>T('Saving…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
+  orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',read_item_list:()=>T('Reading the item list…'),create_material_request:()=>T('Preparing the material request…'),change_material_request:()=>T('Preparing the change…'),hold_order:()=>T('Saving…'),find_orders:()=>T('Looking for the order…'),show_orders:()=>T('Reading the order…'),read_back_order:()=>T('Reading the order…'),copy_order:()=>T('Preparing the material request…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
 let status='';
 // 12/24 practice run (P17.evalRun): what a tool answers when nothing may be saved, sent or opened
-const DRY={hold_order:()=>({ok:true,dry_run:true}),remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),forget_word:()=>({ok:true,dry_run:true}),set_material_default:()=>({ok:true,dry_run:true}),add_job_note:()=>({ok:true,dry_run:true}),set_job_step:()=>({ok:true,dry_run:true}),
+const DRY={hold_order:()=>({ok:true,dry_run:true}),show_orders:i=>ordShow(i||{},1),read_back_order:i=>ordBack(i||{},1),remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),forget_word:()=>({ok:true,dry_run:true}),set_material_default:()=>({ok:true,dry_run:true}),add_job_note:()=>({ok:true,dry_run:true}),set_job_step:()=>({ok:true,dry_run:true}),
   open_job:()=>({ok:true,dry_run:true}),open_screen:()=>({ok:true,dry_run:true}),
   add_catalog_item:i=>{if(isLead()||!full())return TOOLS.add_catalog_item(i);const id='evalnew_'+(EV.news.length+1);EV.news.push({stock_id:id,name:String(i.name||''),cat:i.cat||'',unit:i.unit||''});return {ok:true,dry_run:true,stock_id:id,name:String(i.name||'')};}};
 /* P17.evalRun(lines, opts) — the manager's real-AI test. For each text: a FRESH conversation as the person signed in, the text is the first message,
@@ -791,8 +925,11 @@ P17.evalRun=async(lines,opts)=>{opts=opts||{};if(busy||EV)return {error:'busy'};
 // 12/25: one conversation = these four; the counter and the practice run park the person's own one and put it back untouched
 const convNow=()=>({msgs,log,pend,t0:call.t0,w:call.w}),convPut=c=>{msgs=c.msgs;log=c.log;pend=c.pend;call.t0=c.t0;call.w=c.w;};
 async function send(text,extra){text=String(text||'').trim();if(!text||busy)return;
-  const od=EV?-1:openDraft();if(od>=0&&!(log[od].kind==='mat'&&noJob(log[od].d))&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
-  busy=true;try{speechSynthesis.cancel();}catch(e){}P17._spoken=log.length;
+  // 1/1: a read-back card or a list of orders is waiting: a plain "yes" is its own Yes (one tap, no AI) — never the Send of an older card
+  const qi=EV?-1:ordOpen();if(qi>=0&&ORD_YES.test(text)){const q=log[qi];if(q.who==='rb'){log.push({who:'me',text});P17.rbYes(qi,1);heard=false;return;}
+    if(q.kind==='offer'&&q.B.length===1){log.push({who:'me',text});P17.op(qi,0);heard=false;return;}}
+  const od=EV||qi>=0?-1:openDraft();if(od>=0&&!(log[od].kind==='mat'&&noJob(log[od].d))&&/^\s*(yes|yeah|yep|send|send it|save|save it|ok|okay|go ahead|confirm|do it|guarda(lo)?|s[ií]|env[ií]a(lo)?|m[aá]ndalo|dale|listo)[\s.!,]*(please|por favor)?[\s.!]*$/i.test(text)){log.push({who:'me',text});P17.dsend(od);if(talk||heard)speak(T('Sent.'));heard=false;return;}
+  if(!EV)ordClose();busy=true;try{speechSynthesis.cancel();}catch(e){}P17._spoken=log.length;
   const my=msgs,left=()=>msgs!==my;   // left the counter while the AI was answering: that answer goes nowhere
   const ctx=(!my.length&&CTR&&CTR.site?'[Ordering from the Material screen of one job: '+sname(CTR.site)+', job_id '+CTR.site+'. That is the job, do not ask which job.]\n':'')+(pend.length?pend.join('\n')+'\n':'')+text+(extra?'\n'+extra:'');pend=[];
   msgs.push({role:'user',content:ctx});log.push({who:'me',text});status=T('Thinking…');render(true);
@@ -816,7 +953,7 @@ async function send(text,extra){text=String(text||'').trim();if(!text||busy)retu
   // 12/30: the material card of this turn goes under the counter's line about it (as on the approved pictures), and remembers that line for the amount buttons
   if(!EV&&!left()){const c=log.findIndex(x=>x.fresh),x=log[c];if(x){delete x.fresh;let a=-1;for(let k=log.length-1;k>c;k--)if(log[k].who==='ai'){a=k;break;}
       if(a>=0&&x.state==='open'){x.msg=log[a];log.splice(c,1);log.push(x);}}
-    holdLast(1);}
+    ordLate();holdLast(1);}
   busy=false;status='';render(true);if(EV)return;holdSave();
   if(talk||heard){const said=log.slice(P17._spoken).filter(x=>x.who==='ai').map(x=>x.text).join('. ');if(said)speak(said);}heard=false;P17._spoken=log.length;}
 // small, safe Markdown: **bold**, - bullets, 1. lists, line breaks
@@ -847,6 +984,8 @@ function item(x,i){
   if(x.who==='me')return '<div class="p17u"><div>'+E(x.text).replace(/\n/g,'<br>')+'</div></div>';
   if(x.who==='act'){const ic=x.kind==='create_task'?IC.task:x.kind==='create_material_request'||x.kind==='change_material_request'?IC.box:x.kind==='set_schedule'?IC.cal:IC.job;return '<div class="p17card"><span class="p17ci">'+ic+'</span><span class="p17ct">'+E(String(x.text).replace(/^[^\w¿¡]+/,''))+'</span>'+(x.undo?'<button class="p17lnk" onclick="P17.undo(\''+E(x.undo)+'\')">'+E(T('Undo'))+'</button>':'')+'</div>';}
   if(x.who==='draft')return draftHtml(x,i);
+  if(x.who==='rb')return rbHtml(x,i);
+  if(x.who==='ops')return opsHtml(x,i);
   if(x.who==='err')return '<div class="p17card p17bad"><span class="p17ct">'+E(x.text)+'</span></div>';
   return '<div class="p17a">'+(CTR?'<div class="p17who">'+E(T('Counter'))+'</div>':'')+md(x.text)+qaHtml(x)+'<div class="p17tools"><button onclick="P17.say('+i+')" aria-label="read it">'+IC.spk+'</button><button onclick="P17.copy('+i+')" aria-label="copy">'+IC.copy+'</button></div></div>';}
 function render(scroll){const b=$('p17list');if(!b)return;
@@ -1026,6 +1165,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17qa{margin:2px 0 6px}.p17qr{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 4px}.p17qn{font-size:13px;font-weight:600;color:var(--a-mute);margin:8px 0 4px;line-height:1.3}.p17qa .p17qb{font:inherit;font-size:16px;font-weight:700;line-height:1.3;min-height:46px;min-width:72px;padding:11px 20px;margin:0;box-sizing:border-box;border-radius:999px;border:1.5px solid var(--a-line);background:var(--a-card);color:var(--a-ink);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}.p17qa .p17qb.on{background:var(--a-acc);border-color:var(--a-acc);color:#fff}.p17qa .p17qo{font-weight:500;color:var(--a-mute)}.p17qa .p17qb:disabled{opacity:.5;cursor:default}.p17qh{font-size:13px;color:var(--a-mute);margin:6px 0 0;line-height:1.4}'
 +'.p17draft .p17job{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;margin:0;text-align:left;font:inherit;font-size:15.5px;font-weight:700;line-height:1.3;min-height:48px;border:1.5px dashed #d99a00;background:rgba(240,180,0,.13);border-radius:12px;padding:12px;color:var(--a-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.p17job span{flex:1;min-width:0}.p17job b{font-weight:700}.p17job small{display:block;font-weight:400;font-size:13px;color:var(--a-mute);margin-top:2px}.p17job i{font-style:normal;font-size:20px;line-height:1;color:var(--a-mute);flex:none}.p17dact .p17dgo.p17nj{opacity:.4}.p17dsub[role=button]{cursor:pointer}'
 +'.p17zrow{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--a-line);padding-top:9px;font-size:14.5px;line-height:1.35}.p17zrow b{flex:none;min-width:54px;font-weight:700;white-space:nowrap}.p17zrow>span{flex:1;min-width:0;overflow-wrap:anywhere}.p17zold{text-decoration:line-through;color:var(--a-mute)}.p17zact button{min-height:44px}.p17ztag{display:inline-block;font-style:normal;font-size:11.5px;font-weight:700;line-height:1.5;border-radius:6px;padding:2px 7px;margin-left:2px;vertical-align:1px;white-space:nowrap}.p17znew{background:rgba(22,163,74,.15);color:#15803d}.p17zout{background:rgba(220,38,38,.12);color:#b91c1c}html[data-theme=dark] .p17znew{color:#6fdc98}html[data-theme=dark] .p17zout{color:#ff9d94}.p17zsame,.p17zsame b{color:var(--a-mute)}.p17znote{color:var(--a-mute)}'
++'.p17grow{display:flex;gap:10px;align-items:flex-start;border-top:1px solid var(--a-line);padding-top:8px;font-size:14.5px;line-height:1.35;color:var(--a-ink)}.p17grow b{flex:none;min-width:50px;font-weight:700;white-space:nowrap}.p17grow span{flex:1;min-width:0;overflow-wrap:anywhere}.p17rb .p17dh>div{min-width:0;overflow-wrap:anywhere}.p17rb .p17dact button{min-height:44px;white-space:nowrap}.p17rb .p17dact button:disabled{opacity:.4}.p17rb .p17dact button.p17gon:disabled{opacity:.7}.p17gop{display:flex;flex-direction:column;gap:8px;margin:2px 0 6px}.p17gop button{display:block;width:100%;box-sizing:border-box;text-align:left;font:inherit;font-size:16px;font-weight:700;padding:13px 14px;border-radius:14px;border:1.5px solid var(--a-line);background:var(--a-card);color:var(--a-ink);overflow-wrap:anywhere;cursor:pointer;-webkit-tap-highlight-color:transparent}.p17gop button small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:400;font-size:13.5px;color:var(--a-mute);margin-top:3px;line-height:1.35}.p17gop button.p17got{font-weight:500;color:var(--a-mute)}.p17gop button:disabled{opacity:.45;cursor:default}.p17gop button.p17gon:disabled{opacity:.85}'
 +'.p17dim{position:absolute;inset:0;background:rgba(0,0,0,.45);z-index:5}.p17sheet{position:absolute;left:0;right:0;bottom:0;z-index:6;max-height:88%;overflow-y:auto;-webkit-overflow-scrolling:touch;box-sizing:border-box;background:var(--a-bg);border-radius:22px 22px 0 0;box-shadow:0 -8px 40px rgba(0,0,0,.35);padding:0 16px calc(26px + env(safe-area-inset-bottom))}.p17sheet.p17find{height:88%}.p17dim[hidden],.p17sheet[hidden]{display:none}'
 +'.p17sheet h3{font-size:18px;font-weight:700;line-height:1.3;margin:0 0 4px;color:var(--a-ink)}.p17sheet p{margin:0 0 10px;font-size:13.5px;line-height:1.4;color:var(--a-mute)}.p17sheet p[hidden]{display:none}.p17sheet .p17grab{display:block;width:100%;height:25px;margin:0;padding:10px 0 10px;box-sizing:border-box;border:0;background:transparent;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}.p17grab i{display:block;width:40px;height:5px;border-radius:3px;background:var(--a-line);margin:0 auto}'
 +'.p17sheet .p17jb{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;font:inherit;font-size:16.5px;font-weight:600;line-height:1.3;min-height:54px;padding:15px 14px;margin:8px 0 0;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);cursor:pointer;-webkit-tap-highlight-color:transparent}.p17jb span{flex:1;min-width:0;overflow-wrap:anywhere}.p17jb small{flex:none;font-weight:400;font-size:13px;color:var(--a-mute);white-space:nowrap}.p17sheet .p17jo{color:var(--a-mute);font-weight:500}.p17sheet .p17jq{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:16.5px;min-height:50px;padding:12px 14px;margin:6px 0 0;border:1px solid var(--a-line);border-radius:14px;background:var(--a-card);color:var(--a-ink)}.p17jn{color:var(--a-mute);font-size:14.5px;padding:14px 4px}'
@@ -1061,6 +1201,13 @@ try{const H={"Not sent yet":"Todavía sin enviar","Continue":"Continuar","Cancel
   "Saved. It is on the Material page, not sent yet.":"Guardado. Está en la página de Material, todavía sin enviar.","Saved, not sent yet.":"Guardado, todavía sin enviar.","It stays here until you tap Send or Cancel.":"Se queda aquí hasta que toque Enviar o Cancelar.",
   "**Welcome back.** Your order for {job} from {time} is still here, not sent. What else do you need?":"**Hola de nuevo.** Su pedido para {job} de {time} sigue aquí, sin enviar. ¿Qué más necesita?","**Welcome back.** Your order from {time} is still here, not sent. What else do you need?":"**Hola de nuevo.** Su pedido de {time} sigue aquí, sin enviar. ¿Qué más necesita?"};
   Object.keys(H).forEach(k=>{if(!ES[k])ES[k]=H[k];});}catch(e){}
+// 1/1: "the same order we made for that job"
+try{const S={"The order for {job}":"El pedido de {job}","{n} items":"{n} artículos","1 item":"1 artículo","Nothing is sent yet. This is only to check.":"Todavía no se envía nada. Esto es solo para revisar.","Change it":"Cambiarlo","Yes, same":"Sí, igual","Neither":"Ninguno","No, I’ll say the items":"No, yo digo los artículos",
+  "**Done.** The same {n} items are on the card for **{job}**. Check it and tap **Send**.":"**Listo.** Los mismos {n} artículos están en la tarjeta para **{job}**. Revísela y toque **Enviar**.","**Done.** The same item is on the card for **{job}**. Check it and tap **Send**.":"**Listo.** El mismo artículo está en la tarjeta para **{job}**. Revísela y toque **Enviar**.",
+  "**Done.** The same {n} items are on the card. Choose the job on the card, then tap **Send**.":"**Listo.** Los mismos {n} artículos están en la tarjeta. Escoja el trabajo en la tarjeta y luego toque **Enviar**.","**Done.** The same item is on the card. Choose the job on the card, then tap **Send**.":"**Listo.** El mismo artículo está en la tarjeta. Escoja el trabajo en la tarjeta y luego toque **Enviar**.",
+  "**What should be different?** Say it or type it.":"**¿Qué debe ser diferente?** Dígalo o escríbalo.","OK. Tell me what you need.":"Está bien. Dígame qué necesita.","**{job} has {n} orders.** Which one do you mean?":"**{job} tiene {n} pedidos.** ¿Cuál quiere decir?","**{job} has 1 order.** Is this the one?":"**{job} tiene 1 pedido.** ¿Es este?",
+  "I don’t see an order for **{job}** in the app. Pick another job, or tell me the items.":"No veo ningún pedido para **{job}** en la app. Escoja otro trabajo, o dígame los artículos.","That order is no longer in the app.":"Ese pedido ya no está en la app.","Looking for the order…":"Buscando el pedido…","Reading the order…":"Leyendo el pedido…"};
+  Object.keys(S).forEach(k=>{if(!ES[k])ES[k]=S[k];});}catch(e){}
 try{Object.assign(ES,{"You said":"Usted dijo","not sure — Menachem will check":"no estoy seguro — Menachem lo revisa","Not sure — check":"No seguro — revisar","Remembered":"Aprendido","Forgot":"Olvidado","Tap an item to change it":"Toque un artículo para cambiarlo"});if(!ES["New item"])ES["New item"]="Artículo nuevo";}catch(e){}
 try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
   "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
