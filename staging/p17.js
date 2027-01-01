@@ -541,16 +541,17 @@ const MATW=[['Now','Now'],['Tomorrow morning','Tomorrow'],['This week','This wee
 let pend=[];   // what the person did with the cards — told to the AI with the next question
 // one line of a request, made the one way every request line is made (12/24: ai:'unsure' = the assistant could not match it; Menachem sees "Not sure — check")
 function matLine(r,x){const q=String(x.qty==null?1:x.qty);let st=!x.unsure&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!x.unsure)try{st=mcExact(x.name);}catch(e){}
-  const unit=(st&&st.unit)||x.unit||'pc';const name=st?st.name:String(x.name);
+  const unit=(x.keep&&x.unit)||(st&&st.unit)||x.unit||'pc';const name=st&&!x.keep?st.name:String(x.name);   // keep (1/1): a line copied from an earlier order stays as it was there — "200 ft" of an item the list sells by the stick is not "200 stick"
   const k=liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true},x.unsure?{ai:'unsure'}:{}));return {k,txt:q+' '+mcUnitL(unit)+' '+name+(st?'':' ('+T('custom')+')')};}
 function cardItems(items,m){const W=wordsOf(m.id);return items.map(x=>{const un=!!x.unsure;let st=!un&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!un)try{st=mcExact(x.name);}catch(e){}
     const o={t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};if(un)o.unsure=true;
+    if(x.keep&&st&&(o.t!==String(x.name)||(x.unit&&o.u!==x.unit))){o.t=String(x.name);o.u=x.unit||o.u;o.keep=true;}   // copied line: see matLine
     // 12/30: a spoken amount that could be heard two ways ("201 gang" = 200 or 20) — qa = every possible amount, high to low, for the one-tap buttons
     const al=[...new Set((Array.isArray(x.qty_alt)?x.qty_alt:[]).map(Number).filter(n=>isFinite(n)&&n>0&&n!==+o.q))].slice(0,2);if(al.length&&isFinite(+o.q)&&+o.q>0)o.qa=[+o.q].concat(al).sort((a,b)=>b-a);
     const sd=MS.phrase(x.said);if(sd){o.said=sd;const w=W[sd];if(w&&(st?w.sid===st.id:!w.sid))o.yours=true;}   // "You said …" shows only where a word this person taught was used
     return o;})}
 function sendMat(d){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
-  return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure})),when:d.when,get:d.get,note:d.note});}
+  return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure,...(x.keep?{keep:true}:{})})),when:d.when,get:d.get,note:d.note});}
 function draftMat({job_id,address,items,when,get,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
   items=(Array.isArray(items)?items:[]).filter(x=>x&&(x.name||x.stock_id));if(!items.length)return {error:'no items'};
   const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};address=String(address||'').trim();
@@ -705,7 +706,7 @@ P17.drm=(i,k)=>{const x=log[i];if(!x)return;const it=x.d.items.splice(k,1)[0];if
 // 12/24: tap an item on the card to change it to another item of the list — the assistant is told, and the person's word is learned
 P17.dch=(i,k)=>{const x=log[i];if(!x||x.state!=='open'||!x.d.items[k])return;x.d.items.forEach((it,n)=>{it.ed=n===k?!it.ed:false;});render();const e=$('p17de'+i+'_'+k);if(e)try{e.focus();}catch(_){}};
 P17.dfind=(i,k,v)=>{const r=$('p17dr'+i+'_'+k);if(!r)return;const L=String(v||'').trim().length>1?matFlat(v).slice(0,6):[];r.innerHTML=L.map(z=>'<button class="p17dpick" onclick="P17.dpick('+i+','+k+',\''+E(z.stock_id)+'\')">'+E(z.name)+'</button>').join('');};
-P17.dpick=(i,k,sid)=>{const x=log[i],st=mcGet(sid);if(!x||!st||!x.d.items[k])return;const it=x.d.items[k];if(!it.was)it.was={t:it.t,sid:it.sid};it.t=st.name;it.sid=st.id;it.u=st.unit||'pc';it.ed=false;delete it.unsure;delete it.yours;holdTouch(x,1);render();};
+P17.dpick=(i,k,sid)=>{const x=log[i],st=mcGet(sid);if(!x||!st||!x.d.items[k])return;const it=x.d.items[k];if(!it.was)it.was={t:it.t,sid:it.sid};it.t=st.name;it.sid=st.id;it.u=st.unit||'pc';it.ed=false;delete it.unsure;delete it.yours;delete it.keep;holdTouch(x,1);render();};
 // what the person changed on the card before sending, in words for the assistant (and their own word for a changed item is learned right here)
 function cardChanges(d){const out=[];(d.items||[]).forEach(it=>{if(it.was&&(it.was.sid!==it.sid||it.was.t!==it.t)){let learned=false;
       if(it.said&&it.sid&&!EV){try{const r=TOOLS.remember_word({phrase:it.said,stock_id:it.sid});learned=!!(r&&r.ok);}catch(e){}}
@@ -774,11 +775,12 @@ const ordShort=r=>ordShortN(r.site?sname(r.site):r.addr);
 const ordGet=id=>ordAll().find(o=>o.r.id===id)||null;
 const ordMay=()=>{try{return canRequestMat(M());}catch(e){return true;}};
 const ordN=n=>n===1?T('1 item'):T('{n} items').replace('{n}',n);
-const ordFirst=(L,n)=>L.slice(0,n).map(l=>l.q+' '+l.t).join(', ')+(L.length>n?'…':'');
+const ordFirst=(L,n)=>L.slice(0,n).map(l=>(l.q==='1'&&/^\d/.test(l.t)?'':l.q+' ')+l.t).join(', ')   /* '18" trough', not '1 18" trough' */
+  +(L.length>n?'…':'');
 const ordBy=r=>{const n=nm(r.from);return n&&n!==r.from?first(n):'';};
 const ordBtn=o=>({id:o.r.id,job:ordShort(o.r),ts:o.r.ts||0,by:ordBy(o.r),n:o.L.length,first:ordFirst(o.L,6)});
 const ordInfo=o=>({request_id:o.r.id,job_id:o.r.site||'',job:ordShort(o.r),date:o.r.ts?jobDate(o.r.ts):'',by:ordBy(o.r),n:o.L.length,first:ordFirst(o.L,4)});
-const ordItem=l=>Object.assign({name:l.t,qty:l.q,unit:l.u},l.sid?{stock_id:l.sid}:{});   // a copied line goes on the card the way every item does (cardItems)
+const ordItem=l=>Object.assign({name:l.t,qty:l.q,unit:l.u,keep:true},l.sid?{stock_id:l.sid}:{});   // a copied line goes on the card the way every item does (cardItems)
 const ordKeys=L=>L.map(l=>l.k+' = '+l.q+' '+l.u+' '+l.t).join(' | ');
 const ordJobOk=id=>!!id&&jobsAll().some(s=>s.id===id);
 const ordOpen=()=>{for(let i=log.length-1;i>=0;i--){const x=log[i];if((x.who==='rb'||x.who==='ops')&&x.state==='open')return i;}return -1;};
@@ -875,9 +877,9 @@ function ordJob(q,id){if(!q||q.who!=='ops'||q.state!=='open')return;const s=jobs
   q.state='done';q.pick='job';
   log.push({who:'ai',text:(n===1?T('**{job} has 1 order.** Is this the one?'):T('**{job} has {n} orders.** Which one do you mean?').replace('{n}',n)).replace('{job}',jn)},opsEntry('which',A.slice(0,4).map(ordBtn),q.said,q.for));
   pend.push(ORD_NJ+s.name+' (job_id '+s.id+'): the app is showing its '+(n===1?'order':Math.min(n,4)+' newest orders')+' as buttons with "Neither". Wait for their tap.]');render(true);holdSoon();}
-function rbHtml(x,i){const o=x.state==='open',dis=o?'':' disabled',L=Array.isArray(x.L)?x.L:[];
+function rbHtml(x,i){const o=x.state==='open',dis=o?'':' disabled',L=Array.isArray(x.L)?x.L:[],am=l=>l.q+' '+mcU(l.u),n=Math.max(0,...L.map(l=>am(l).length)),w=n>7?Math.min(n*8,120):n>6&&LG()==='es'?56:0;   // w: the names stay in one straight column when an amount is wide ("100 spool", "2 tramo")
   return '<div class="p17draft p17rb"><div class="p17dh"><span class="p17ci">'+IC.box+'</span><div><b>'+E(T('The order for {job}').replace('{job}',x.job||''))+'</b><div class="p17dsub">'+E([x.by,x.ts?jobDate(x.ts):'',ordN(L.length)].filter(Boolean).join(' · '))+'</div></div></div>'
-    +L.map(l=>'<div class="p17grow"><b>'+E(l.q)+' '+E(mcU(l.u))+'</b><span>'+E(l.t)+'</span></div>').join('')
+    +L.map(l=>'<div class="p17grow"><b'+(w?' style="min-width:'+w+'px"':'')+'>'+E(am(l))+'</b><span>'+E(l.t)+'</span></div>').join('')
     +'<div class="p17dsub">'+E(T('Nothing is sent yet. This is only to check.'))+'</div>'
     +'<div class="p17dact"><button class="p17dno'+(x.state==='chg'?' p17gon':'')+'"'+dis+' onclick="P17.rbChg('+i+')">'+E(T('Change it'))+(x.state==='chg'?' ✓':'')+'</button><button class="p17dgo'+(x.state==='yes'?' p17gon':'')+'"'+dis+' onclick="P17.rbYes('+i+')">'+E(T('Yes, same'))+(x.state==='yes'?' ✓':'')+'</button></div></div>';}
 function opsHtml(x,i){const o=x.state==='open',dis=o?'':' disabled',B=Array.isArray(x.B)?x.B:[],of=x.kind==='offer',cl=(k,c)=>{const v=((c||'')+(!o&&x.pick===k?' p17gon':'')).trim();return v?' class="'+v+'"':'';},ck=k=>!o&&x.pick===k?' ✓':'';
@@ -946,7 +948,7 @@ async function send(text,extra){text=String(text||'').trim();if(!text||busy)retu
           out=await (!ok?(u.name==='add_catalog_item'&&TOOLS[u.name]?TOOLS[u.name](inp):{error:'not allowed for this person'}):EV&&DRY[u.name]?DRY[u.name](inp):TOOLS[u.name](inp));}catch(e){out={error:String(e&&e.message||e).slice(0,200)};}
         if(left())return;
         if(out&&out._act){log.push({who:'act',text:out._act,undo:out._undo||null,kind:u.name});}const clean=Array.isArray(out)?out:Object.assign({},out);if(!Array.isArray(clean)){delete clean._act;delete clean._undo;}
-        results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(clean).slice(0,u.name==='read_item_list'?400000:12000)});}
+        results.push({type:'tool_result',tool_use_id:u.id,content:JSON.stringify(clean).slice(0,u.name==='read_item_list'?400000:u.name==='read_back_order'?40000:12000)});}
       msgs.push({role:'user',content:results});status=T('Thinking…');render(true);
       if(EV&&log.some(x=>x.who==='draft'&&x.kind==='mat'))break;}   // practice run: stop at the card
   }catch(e){if(left())return;if(EV)EV.err=e;log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
