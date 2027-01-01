@@ -540,9 +540,13 @@ P17.dt=(i,k,f,v)=>{const x=log[i];if(!x||!x.d.rows[k])return;const r=x.d.rows[k]
 const MATW=[['Now','Now'],['Tomorrow morning','Tomorrow'],['This week','This week']],MATG=['deliver','garage','pickup'],TDUE=['','Today','Tomorrow morning','This week','ASAP'];
 let pend=[];   // what the person did with the cards — told to the AI with the next question
 // one line of a request, made the one way every request line is made (12/24: ai:'unsure' = the assistant could not match it; Menachem sees "Not sure — check")
+// 1/1: the person's own words for a list item stay on the request line (said, at most 80 letters), so the office sees what he asked for under the item name in
+// Purchasing ("heavy duty center light box" under Fan Brace Box New Work). Only on a list item, and only when the words say something its name does not.
+const saidKeep=(s,name)=>{s=String(s||'').trim().slice(0,80).trim();const a=s.toLowerCase().replace(/[^a-z0-9]+/g,''),b=String(name||'').toLowerCase().replace(/[^a-z0-9]+/g,'');return a&&a!==b&&b.indexOf(a)<0?s:'';};
 function matLine(r,x){const q=String(x.qty==null?1:x.qty);let st=!x.unsure&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!x.unsure)try{st=mcExact(x.name);}catch(e){}
   const unit=(x.keep&&x.unit)||(st&&st.unit)||x.unit||'pc';const name=st&&!x.keep?st.name:String(x.name);   // keep (1/1): a line copied from an earlier order stays as it was there — "200 ft" of an item the list sells by the stick is not "200 stick"
-  const k=liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true},x.unsure?{ai:'unsure'}:{}));return {k,txt:q+' '+mcUnitL(unit)+' '+name+(st?'':' ('+T('custom')+')')};}
+  const sd=st?saidKeep(x.said,name):'';
+  const k=liNew(r,Object.assign({t:name,q,u:unit},st?{sid:st.id}:{cu:true},x.unsure?{ai:'unsure'}:{},sd?{said:sd}:{}));return {k,txt:q+' '+mcUnitL(unit)+' '+name+(st?'':' ('+T('custom')+')')};}
 function cardItems(items,m){const W=wordsOf(m.id);return items.map(x=>{const un=!!x.unsure;let st=!un&&x.stock_id?mcGet(x.stock_id):null;if(!st&&!un)try{st=mcExact(x.name);}catch(e){}
     const o={t:st?st.name:String(x.name),q:String(x.qty==null?1:x.qty),u:(st&&st.unit)||x.unit||'pc',sid:st?st.id:''};if(un)o.unsure=true;
     if(x.keep&&st&&(o.t!==String(x.name)||(x.unit&&o.u!==x.unit))){o.t=String(x.name);o.u=x.unit||o.u;o.keep=true;}   // copied line: see matLine
@@ -551,7 +555,7 @@ function cardItems(items,m){const W=wordsOf(m.id);return items.map(x=>{const un=
     const sd=MS.phrase(x.said);if(sd){o.said=sd;const w=W[sd];if(w&&(st?w.sid===st.id:!w.sid))o.yours=true;}   // "You said …" shows only where a word this person taught was used
     return o;})}
 function sendMat(d){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
-  return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure,...(x.keep?{keep:true}:{})})),when:d.when,get:d.get,note:d.note});}
+  return TOOLS._matOld({job_id:d.job_id,address:d.address,items:d.items.map(x=>({stock_id:x.sid,name:x.t,qty:x.q,unit:x.u,unsure:!!x.unsure,...(x.keep?{keep:true}:{}),...(x.said||x.ks?{said:x.said||x.ks}:{})})),when:d.when,get:d.get,note:d.note});}
 function draftMat({job_id,address,items,when,get,note}){const m=M();try{if(!canRequestMat(m))return {error:'You cannot request material.'};}catch(e){}
   items=(Array.isArray(items)?items:[]).filter(x=>x&&(x.name||x.stock_id));if(!items.length)return {error:'no items'};
   const s=job_id?(D.sites||[]).find(x=>x.id===job_id&&vis(x)):null;if(job_id&&!s)return {error:'no such job'};address=String(address||'').trim();
@@ -618,7 +622,7 @@ function sendChg(x){const d=x.d,m=M(),r=(D.mats||[]).find(z=>z&&z.id===d.rid&&!z
     try{toast(x.text);}catch(e){}render(true);return;}
   const u={rid:r.id,ts:Date.now(),off:[],on:[],qty:[],note:r.note},e={by:m.id,ts:u.ts,off:[],on:[],qty:[]};
   d.off.forEach(o=>{if(r[o.k]&&!r[o.k].gone){liSet(r,o.k,{gone:true});u.off.push(o.k);e.off.push(o.t);}});
-  d.on.forEach(it=>{const k=matLine(r,{stock_id:it.sid,name:it.t,qty:it.q,unit:it.u,unsure:!!it.unsure}).k;u.on.push(k);e.on.push({q:r[k].q,u:r[k].u,t:r[k].t});});
+  d.on.forEach(it=>{const k=matLine(r,{stock_id:it.sid,name:it.t,qty:it.q,unit:it.u,unsure:!!it.unsure,said:it.said}).k;u.on.push(k);e.on.push({q:r[k].q,u:r[k].u,t:r[k].t});});
   d.qty.forEach(q=>{const l=r[q.k];if(l&&!l.gone&&String(l.q)!==q.to){u.qty.push({k:q.k,from:l.q});e.qty.push({t:l.t,from:String(l.q),to:q.to});liSet(r,q.k,{q:q.to});}});
   if(d.note){r.note=(r.note?r.note+' · ':'')+d.note;e.note=d.note;}
   r.items=itemsTxt(r);(r.chg=Array.isArray(r.chg)?r.chg:[]).push(e);try{liTouch('mats',r);}catch(_){save();}try{renderMat();}catch(_){}
@@ -780,6 +784,8 @@ const ordFirst=(L,n)=>L.slice(0,n).map(l=>(l.q==='1'&&/^\d/.test(l.t)?'':l.q+' '
 const ordBy=r=>{const n=nm(r.from);return n&&n!==r.from?first(n):'';};
 const ordBtn=o=>({id:o.r.id,job:ordShort(o.r),ts:o.r.ts||0,by:ordBy(o.r),n:o.L.length,first:ordFirst(o.L,6)});
 const ordInfo=o=>({request_id:o.r.id,job_id:o.r.site||'',job:ordShort(o.r),date:o.r.ts?jobDate(o.r.ts):'',by:ordBy(o.r),n:o.L.length,first:ordFirst(o.L,4)});
+// 1/1: a copied line keeps the words of the line it came from (ks on the card item — not `said`: the card shows nothing for it and it is not learned as this person's word)
+const ordSaid=(rid,L)=>{try{const r=(D.mats||[]).find(z=>z&&z.id===rid),c=log[log.length-1];if(!r||!c||c.who!=='draft'||c.kind!=='mat')return;L.forEach((l,i)=>{const o=r[l.k],it=c.d.items[i];if(it&&o&&typeof o==='object'&&o.said&&!it.said)it.ks=String(o.said).slice(0,80);});}catch(e){}};
 const ordItem=l=>Object.assign({name:l.t,qty:l.q,unit:l.u,keep:true},l.sid?{stock_id:l.sid}:{});   // a copied line goes on the card the way every item does (cardItems)
 const ordKeys=L=>L.map(l=>l.k+' = '+l.q+' '+l.u+' '+l.t).join(' | ');
 const ordJobOk=id=>!!id&&jobsAll().some(s=>s.id===id);
@@ -830,7 +836,7 @@ function ordCopy({request_id,job_id,address,remove,qty,add,when,get,note}){if(!o
   if(!keep.length&&!more.length)return {ok:false,error:'that takes every item off — there is nothing to put on a card'};
   const was=EV?null:holdCard(),had=was&&was.cp!==o.r.id?was.d.items.map(qut):[];
   const R=draftMat({job_id,address,items:keep.map(l=>ordItem(Object.assign({},l,{q:nq[l.k]||l.q}))).concat(more),when,get,note});if(!R||R.error)return R;
-  ordClose();log[log.length-1].cp=o.r.id;
+  ordClose();log[log.length-1].cp=o.r.id;ordSaid(o.r.id,keep);
   R.copied={from_request:o.r.id,from_job:ordShort(o.r),lines_copied:keep.length,taken_off:o.L.filter(l=>rm.includes(l.k)).map(qut),new_amounts:keep.filter(l=>nq[l.k]&&nq[l.k]!==l.q).map(l=>({name:l.t,unit:l.u,from:l.q,to:nq[l.k]})),added:more.length};
   if(had.length)R.replaced_an_open_card_that_held=had;
   R.next='ONE normal material card is on the screen with '+R.items.length+' item'+(R.items.length===1?'':'s')+' — nothing is sent. Say the "Done." line of M21 (with one bullet per change when there are changes); do not list the other items.'
@@ -841,7 +847,7 @@ function ordCopy({request_id,job_id,address,remove,qty,add,when,get,note}){if(!o
 P17.rbYes=(i,said)=>{const x=log[i];if(!x||x.who!=='rb'||x.state!=='open'||ORD_BUSY()){if(said)render(true);return;}
   const L=Array.isArray(x.L)?x.L:[],want=x.for||(CTR&&CTR.site)||'',was=holdCard(),had=was&&was.cp!==x.rid?was.d.items.map(qut):[];
   const R=L.length?draftMat({job_id:ordJobOk(want)?want:'',items:L.map(ordItem)}):{error:'no items'};if(!R||R.error){toast((R&&R.error)||'no items');render(true);return;}
-  ordClose();x.state='yes';const c=log[log.length-1],d=c.d,n=d.items.length,nj=noJob(d);delete c.fresh;c.cp=x.rid;
+  ordClose();x.state='yes';const c=log[log.length-1],d=c.d,n=d.items.length,nj=noJob(d);delete c.fresh;c.cp=x.rid;ordSaid(x.rid,L);
   const line={who:'ai',text:(nj?(n===1?T('**Done.** The same item is on the card. Choose the job on the card, then tap **Send**.'):T('**Done.** The same {n} items are on the card. Choose the job on the card, then tap **Send**.'))
     :(n===1?T('**Done.** The same item is on the card for **{job}**. Check it and tap **Send**.'):T('**Done.** The same {n} items are on the card for **{job}**. Check it and tap **Send**.')).replace('{job}',ordShortN(d.where))).replace('{n}',n)};
   log.splice(log.length-1,0,line);

@@ -236,7 +236,13 @@ function headline(op){const nq=op.filter(r=>r.quote).length;op=op.filter(r=>!r.q
   return '<div class="p11gl"><h2>'+E(big)+'</h2>'+(sub.length?'<p>'+E(sub.join(' · '))+'</p>':'')+'</div>';}
 function prog(n){let h='<div class="p11pr">';for(let i=0;i<4;i++)h+='<i class="'+(i<n?'on':'')+'"></i>';return h+'</div>';}
 function whoName(id){const m=M();if(m&&id===m.id)return L('You');try{return nameOf(id).split(' ')[0]}catch(e){return ''}}
-function reqCard(r){const its=(()=>{try{return liItems(r)}catch(e){return []}})();const p=pillOf(r);const h=hintOf(r);
+/* 1/1 (Baruch: "they only see one line of 40"): Purchasing can split one item between two suppliers (two lines with the same sp). On this page the parts are ONE row again with the whole amount, in the place of the first part. */
+function p11Its(r){let its=[];try{its=liItems(r);}catch(e){return [];}const by={},out=[];
+  its.forEach(i=>{if(!i.sp){out.push(i);return;}const g=by[i.sp];if(!g){const c=by[i.sp]=Object.assign({},i,{_n:num(i.q)||0,_pk:num(i.pk)||0});out.push(c);return;}
+    g._n+=num(i.q)||0;g._pk+=num(i.pk)||0;g.q=String(Math.round(g._n*1e4)/1e4);if(g._pk>0)g.pk=g._pk;const open=x=>!x.done&&!((num(x.pk)||0)>0);
+    if(open(i)){if(i.bo)g.bo=true;if(i.eta&&(g.done||!g.eta||i.eta>g.eta))g.eta=i.eta;}g.done=!!(g.done&&i.done);if(i.ai==='unsure')g.ai='unsure';});
+  return out;}
+function reqCard(r){const its=p11Its(r);const p=pillOf(r);const h=hintOf(r);
   return '<button class="p11card p11rq" onclick="P11.track(\''+J(r.id)+'\')"><div class="p11rt"><b>'+E(sName(r.site)||r.addr||L('No job picked'))+'</b><span class="p11pill '+p[1]+'">'+E(L(p[0]))+'</span></div>'
    +'<div class="p11meta">'+its.length+' '+E(L(its.length===1?'item':'items'))+' · '+E(whoName(r.from))+' · '+E((()=>{try{return when(r.ts)}catch(e){return ''}})())+'</div>'+(r.quote?'':prog(stepIx(r))+arrPill(r))+'<div class="p11hint">'+h[0]+'<span>'+h[1]+'</span></div></button>';}
 function home(){const m=M();const pg=$('pg-mat');if(!pg)return;if(!ON(m)){try{renderMat();}catch(e){}return;}   /* Menachem: back to his own page */
@@ -642,7 +648,7 @@ let curT=null;
 function p11Marks(i,m){let ok=false;try{ok=canHandleMat(m);}catch(e){}if(!ok)return '';let s=null;try{s=i.sid?mcGet(i.sid):null;}catch(e){}
   return (i.ai==='unsure'?' <span class="p11tag" style="background:#fdecc8;color:#7a4b00;white-space:nowrap">'+E(tt('Not sure — check'))+'</span>':'')+(s&&s.ai&&Date.now()-(+s.ai.ts||0)<14*864e5?' <span class="p11tag" style="white-space:nowrap">'+E(tt('New item'))+'</span>':'');}
 P11.track=function(id,re){if(!re&&id!==curT)gMore=false;const r=(D.mats||[]).find(x=>x.id===id);if(!r){toast(tt('That list is not on this phone (yet).'));return;}curT=id;esLoad();const m=M();
-  const its=(()=>{try{return liItems(r)}catch(e){return []}})();try{if(its.some(i=>p11Marks(i,m)))gMore=true;}catch(e){}   /* a marked line is never hidden behind "show all" for the people who must check it */
+  const its=p11Its(r);try{if(its.some(i=>p11Marks(i,m)))gMore=true;}catch(e){}   /* a marked line is never hidden behind "show all" for the people who must check it */
   const ix=stepIx(r);const st=stOf(r);const v=srcL(r);
   const srcTxt=v==='garage'?L('Pick up at the garage'):v==='pickup'?L('Pick up at the store'):L('Deliver to the job');
   const tm=ts=>ts?(()=>{try{return fmtT(ts)}catch(e){return new Date(ts).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}})():'';
@@ -717,7 +723,7 @@ P11.gotAll=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;con
   try{pushTo(matPeople(r,m),()=>(t('Material arrived at')+' '+jobNm(r)+' — '+nameOf(m.id)+(np?' · '+np+' '+t(np===1?'picture':'pictures'):'')),'mat',{mat:r.id});}catch(e){}
   toast('✓ '+L(canH(m)?'Marked as arrived.':'Thanks — Menachem knows everything arrived.'),'green');P11.track(curT,true);home();};
 let missSel=null;
-P11.missing=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const its=(()=>{try{return liItems(r)}catch(e){return []}})();missSel=missSel&&missSel.id===r.id?missSel:{id:r.id,keys:new Set(),note:''};
+P11.missing=function(){const r=(D.mats||[]).find(x=>x.id===curT);if(!r)return;const its=p11Its(r);missSel=missSel&&missSel.id===r.id?missSel:{id:r.id,keys:new Set(),note:''};
   const h='<div class="p11sh p11shbig"><div class="p11grab"></div><h2>'+E(L('What is missing?'))+'</h2><div class="p11rlist">'+its.map(i=>{const on=missSel.keys.has(i.k);const n=nmItem(i);return '<div class="p11it'+(on?'':' dim2')+'" onclick="P11.mT(\''+J(i.k)+'\')"><span class="p11ck'+(on?' on red':'')+'">'+(on?I('x',14,2.6):'')+'</span><div class="p11w"><b>'+E(n.a)+'</b>'+(n.b?'<small>'+E(n.b)+'</small>':'')+'</div><b class="p11qty">'+E(i.q||'')+'</b></div>';}).join('')+'</div>'
    +'<div class="p11srch p11ta" style="margin-top:12px">'+I('note',18)+'<textarea id="p11mn" class="p11in" rows="1" placeholder="'+E(L('Note for Menachem'))+'" oninput="P11.mN(this.value)">'+E(missSel.note)+'</textarea></div>'
    +'<button class="p11btn p11red" style="margin-top:14px" onclick="P11.mSend()">'+E(L('Tell Menachem'))+'</button></div>';open('m-p11m',h,true);};
