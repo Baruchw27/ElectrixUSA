@@ -12,7 +12,7 @@ const full=()=>{const m=M();return !!m&&!m.inactive&&(m.role==='owner'||m.role==
 const isLead=()=>{const m=M();return !!m&&!m.inactive&&!!m.lead&&!full();};   // 11/15: crew leaders — material by voice, their own jobs, notes
 const allowed=()=>full();   // Baruch 11/15 (late): no AI button for any field worker, crew leaders included
 const canDef=()=>{const m=M();try{return !!m&&(m.role==='owner'||canHandleMat(m));}catch(e){return false;}};
-const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','read_item_list','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word','change_material_request']);
+const LEAD_TOOLS=new Set(['find_jobs','open_job','job_summary','find_material','read_item_list','create_material_request','material_status','add_job_note','open_screen','open_tasks','remember_word','forget_word','change_material_request','hold_order']);
 const LG=()=>{try{return lang();}catch(e){return 'en';}};
 let msgs=[],busy=false,log=[];   // msgs: what Claude sees; log: what the screen shows
 let CTR=null;   // 12/25: the counter (Material screen) is open — {site, keep: the person's own assistant conversation, parked until they leave}
@@ -229,6 +229,7 @@ const TOOLS={
   set_schedule(i){return draftSched(i);},
   create_material_request(i){return draftMat(i);},
   change_material_request(i){return draftChg(i);},
+  hold_order(){return holdMark();},
   _doTask({to,text,job_id,due,priority}){const m=M();text=String(text||'').trim();if(!text)return {ok:false,error:'no text'};
     let tg=[];try{tg=assignTargets().map(x=>x.id);}catch(e){}tg.push(m.id);
     to=(Array.isArray(to)?to:[to]).filter(Boolean);const bad=to.filter(x=>!tg.includes(x));if(bad.length)return {ok:false,error:'cannot send to: '+bad.join(', ')};if(!to.length)return {ok:false,error:'nobody picked'};
@@ -647,7 +648,7 @@ function draftTask({to,text,job_id,due,priority}){const m=M();text=String(text||
   log.push({who:'draft',kind:'task',d,state:'open'});
   return {shown_to_person:true,not_sent_yet:true,to:d.who,text,job:job_id?sname(job_id):'',due:d.due,next:'A card is on the screen with Send and Cancel. Tell them in one short line to check it and tap Send (or say "send it"). Do not say it was sent.'};}
 const openDraft=()=>{for(let i=log.length-1;i>=0;i--)if(log[i].who==='draft'&&log[i].state==='open')return i;return -1;};
-P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k]){const it=x.d.items[k];if(it.q0==null)it.q0=it.q;const was=it.q;it.q=String(v).trim()||'1';if(x.kind==='mat'&&x.state==='open'&&it.q!==was)qtySet(x,i,it,was);}};
+P17.dq=(i,k,v)=>{const x=log[i];if(x&&x.d.items[k]){const it=x.d.items[k];if(it.q0==null)it.q0=it.q;const was=it.q;it.q=String(v).trim()||'1';if(x.kind==='mat'&&x.state==='open'&&it.q!==was){qtySet(x,i,it,was);holdTouch(x);}}};
 // 12/30: the amount was changed on an open card (typed in the box, or one tap on an amount button). The AI is told with the next message, so the next
 // card keeps it; when the item has amount buttons the filled one moves, and the bold number of the counter's line changes with it. Only that one
 // message is redrawn — not the whole list — so a tap on Send that follows a typed amount is not lost.
@@ -695,19 +696,19 @@ P17.jobq=v=>{const r=$('p17jr');if(!r)return;v=String(v||'').trim();let L=[];if(
   r.innerHTML=L.slice(0,8).map(s=>jobBtn(s.id,s.name)).join('')||(v?'<div class="p17jn">'+E(T('No job found'))+'</div>':'');};
 P17.jobset=id=>{const x=log[sheet.i];P17.jobx();if(!x||x.who!=='draft'||x.kind!=='mat'||x.state!=='open')return;const d=x.d;
   if(id==='@stock'){d.job_id='';d.address=d.where='Stock (garage)';}else{const s=jobsAll().find(z=>z.id===id);if(!s)return;d.job_id=s.id;d.address='';d.where=s.name;}
-  const N='[The person chose the job on the card: ';pend=pend.filter(p=>p.indexOf(N)!==0);pend.push(N+d.where+']');render();};
-P17.drm=(i,k)=>{const x=log[i];if(!x)return;const it=x.d.items.splice(k,1)[0];if(it)(x.d.gone=x.d.gone||[]).push(it.t);if(!x.d.items.length)return P17.dno(i);render();};
+  const N='[The person chose the job on the card: ';pend=pend.filter(p=>p.indexOf(N)!==0);pend.push(N+d.where+']');holdTouch(x,1);render();};
+P17.drm=(i,k)=>{const x=log[i];if(!x)return;const it=x.d.items.splice(k,1)[0];if(it)(x.d.gone=x.d.gone||[]).push(it.t);if(!x.d.items.length)return P17.dno(i);holdTouch(x,1);render();};
 // 12/24: tap an item on the card to change it to another item of the list — the assistant is told, and the person's word is learned
 P17.dch=(i,k)=>{const x=log[i];if(!x||x.state!=='open'||!x.d.items[k])return;x.d.items.forEach((it,n)=>{it.ed=n===k?!it.ed:false;});render();const e=$('p17de'+i+'_'+k);if(e)try{e.focus();}catch(_){}};
 P17.dfind=(i,k,v)=>{const r=$('p17dr'+i+'_'+k);if(!r)return;const L=String(v||'').trim().length>1?matFlat(v).slice(0,6):[];r.innerHTML=L.map(z=>'<button class="p17dpick" onclick="P17.dpick('+i+','+k+',\''+E(z.stock_id)+'\')">'+E(z.name)+'</button>').join('');};
-P17.dpick=(i,k,sid)=>{const x=log[i],st=mcGet(sid);if(!x||!st||!x.d.items[k])return;const it=x.d.items[k];if(!it.was)it.was={t:it.t,sid:it.sid};it.t=st.name;it.sid=st.id;it.u=st.unit||'pc';it.ed=false;delete it.unsure;delete it.yours;render();};
+P17.dpick=(i,k,sid)=>{const x=log[i],st=mcGet(sid);if(!x||!st||!x.d.items[k])return;const it=x.d.items[k];if(!it.was)it.was={t:it.t,sid:it.sid};it.t=st.name;it.sid=st.id;it.u=st.unit||'pc';it.ed=false;delete it.unsure;delete it.yours;holdTouch(x,1);render();};
 // what the person changed on the card before sending, in words for the assistant (and their own word for a changed item is learned right here)
 function cardChanges(d){const out=[];(d.items||[]).forEach(it=>{if(it.was&&(it.was.sid!==it.sid||it.was.t!==it.t)){let learned=false;
       if(it.said&&it.sid&&!EV){try{const r=TOOLS.remember_word({phrase:it.said,stock_id:it.sid});learned=!!(r&&r.ok);}catch(e){}}
       out.push('changed the item "'+it.was.t+'" to "'+it.t+'" (stock_id '+it.sid+')'+(it.said?' — their words for it were "'+it.said+'"'+(learned?' and that is now remembered for them':''):' — if you know the words they used for it, call remember_word'));}
     if(it.q0!=null&&String(it.q0)!==String(it.q))out.push('changed the amount of "'+it.t+'" from '+it.q0+' to '+it.q);});
   (d.gone||[]).forEach(t=>out.push('removed "'+t+'"'));return out;}
-P17.df=(i,f,v)=>{const x=log[i];if(x)x.d[f]=f==='priority'?!!v:v;};
+P17.df=(i,f,v)=>{const x=log[i];if(x){x.d[f]=f==='priority'?!!v:v;holdTouch(x);}};
 P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.kind==='mat';
   if(m&&noJob(x.d)){P17.job(i);return;}   // 12/30: nothing is sent without a job — Send asks for it
   if(x.kind==='chg'){sendChg(x);return;}
@@ -715,7 +716,7 @@ P17.dsend=i=>{const x=log[i];if(!x||x.state!=='open'||x.saving)return;const m=x.
   if(out&&typeof out.then==='function'){x.saving=true;render();const end=o=>{x.saving=false;if(!o||o.error||o.ok===false)render();dsent(x,m,o);};out.then(end,e=>end({error:String(e&&e.message||e).slice(0,200)}));return;}
   dsent(x,m,out);};
 function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.error)||T('Not sent'));return;}
-  x.state='sent';x.who='act';x.kind=x.kind==='sched'?'set_schedule':m?'create_material_request':'create_task';x.text=out._act;x.undo=out._undo||null;buzzOk();
+  x.state='sent';x.who='act';x.kind=x.kind==='sched'?'set_schedule':m?'create_material_request':'create_task';x.text=out._act;x.undo=out._undo||null;buzzOk();if(m)holdGone();
   const ch=m?cardChanges(x.d):[];if(m)pend=pend.filter(p=>p.indexOf(QNOTE)!==0);   // the Send line below says the changed amounts
   // 12/27: their own words for the items they sent are remembered by the app itself (it used to be left to the AI, which never did it).
   // Only a real nickname is kept: a word that is not in the item's own name ('slim' for a Wafer Light) — not 'plate' for a plate.
@@ -724,7 +725,7 @@ function dsent(x,m,out){if(!out||out.error||out.ok===false){toast((out&&out.erro
   pend.push('[The person checked the card and tapped Send: '+String(out._act).replace(/^[^\w]+/,'')+(ch.length?' Before sending, on the card they '+ch.join('; ')+'.':'')+(m?sentNote(out):'')+']');render(true);}
 // 12/30: what was sent, with its ids — so a change after Send can change THAT request (change_material_request)
 const sentNote=out=>{try{const r=(D.mats||[]).find(z=>z&&z.id===out.request_id);return r?' '+linesNote(r)+'.':'';}catch(e){return '';}};
-P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';if(x.kind==='mat'){pend=pend.filter(p=>p.indexOf(QNOTE)!==0);if(sheet.i===i)P17.jobx();}pend.push(x.kind==='chg'?'[The person cancelled the change card — the request they sent stays as it is.]':'[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
+P17.dno=i=>{const x=log[i];if(!x||x.state!=='open')return;x.state='cancelled';if(x.kind==='mat'){pend=pend.filter(p=>p.indexOf(QNOTE)!==0);if(sheet.i===i)P17.jobx();holdGone();}pend.push(x.kind==='chg'?'[The person cancelled the change card — the request they sent stays as it is.]':'[The person cancelled the '+(x.kind==='mat'?'material request':x.kind==='sched'?'schedule':'task')+' card — nothing was sent.]');render();};
 const buzzOk=()=>{try{buzz(20);}catch(e){}};
 function draftHtml(x,i){const d=x.d,o=x.state==='open';
   if(x.kind==='sched'&&x.state!=='cancelled')return '<div class="p17draft"><div class="p17dh"><span class="p17ci">'+IC.cal+'</span><div><b>'+E(T('Schedule'))+'</b><div class="p17dsub">'+E(T('Check it, then tap Save'))+'</div></div></div>'
@@ -738,7 +739,7 @@ function draftHtml(x,i){const d=x.d,o=x.state==='open';
   const sel=(f,opts,v)=>'<select onchange="P17.df('+i+',\''+f+'\',this.value)">'+opts.map(([k,l])=>'<option value="'+E(k)+'"'+(k===v?' selected':'')+'>'+E(T(l))+'</option>').join('')+'</select>';
   const nj=x.kind==='mat'&&noJob(d);
   let h='<div class="p17draft"><div class="p17dh"><span class="p17ci">'+(x.kind==='mat'?IC.box:IC.task)+'</span><div><b>'+E(x.kind==='mat'?T('Material request'):T('Task for')+' '+d.who)+'</b><div class="p17dsub"'+(nj||!o||x.kind!=='mat'?'':' role="button" onclick="P17.job('+i+')"')+'>'+E(x.kind==='mat'?(nj?T('No job yet'):d.where):(d.job_id?sname(d.job_id):''))+'</div></div></div>';
-  if(x.kind==='mat'){if(nj&&o)h+='<button class="p17job" onclick="P17.job('+i+')"><span><b>'+E(T('Which job?'))+'</b><small>'+E(T('Tap to choose, or just say it'))+'</small></span><i>›</i></button>';
+  if(x.kind==='mat'){if(x.hold&&o)h+=HOLDL();if(nj&&o)h+='<button class="p17job" onclick="P17.job('+i+')"><span><b>'+E(T('Which job?'))+'</b><small>'+E(T('Tap to choose, or just say it'))+'</small></span><i>›</i></button>';
     h+=d.items.map((it,k)=>{const st=it.sid?mcGet(it.sid):null;const nw=!!(st&&st.ai&&Date.now()-(+st.ai.ts||0)<14*864e5&&canDef());   // "New item": for the Material person only
       return '<div class="p17drow"><input inputmode="decimal" value="'+E(it.q)+'" onchange="P17.dq('+i+','+k+',this.value)" aria-label="'+E(T('Quantity'))+'"><span class="p17du">'+E(mcU(it.u))+'</span><span class="p17dn"'+(o?' role="button" onclick="P17.dch('+i+','+k+')"':'')+'>'+E(it.t)
         +(it.unsure?' <i class="p17tag p17tagw">'+E(T('not sure — Menachem will check'))+'</i>':it.sid?'':' <i>('+E(T('not in catalog'))+')</i>')+(nw?' <i class="p17tag">'+E(T('New item'))+'</i>':'')
@@ -762,10 +763,10 @@ function errText(e){const k=e&&e.error;if(e&&e.status===429||k==='limit')return 
 // what it's doing right now, in plain words
 const STEP={find_jobs:i=>T('Looking for')+' '+(i.query||'')+'…',open_job:()=>T('Opening the job…'),job_summary:()=>T('Reading the job…'),find_people:i=>T('Looking for')+' '+(i.query||'')+'…',
   create_task:()=>T('Preparing the task…'),set_schedule:()=>T('Preparing the schedule…'),open_tasks:()=>T('Checking open tasks…'),hours:()=>T('Adding up the hours…'),working_now:()=>T('Checking who is clocked in…'),schedule:()=>T('Checking the schedule…'),
-  orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',read_item_list:()=>T('Reading the item list…'),create_material_request:()=>T('Preparing the material request…'),change_material_request:()=>T('Preparing the change…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
+  orr_status:()=>T('Checking O&R…'),find_material:i=>T('Looking for')+' '+(i.query||'')+'…',read_item_list:()=>T('Reading the item list…'),create_material_request:()=>T('Preparing the material request…'),change_material_request:()=>T('Preparing the change…'),hold_order:()=>T('Saving…'),material_status:()=>T('Checking material…'),add_job_note:()=>T('Adding the note…'),set_job_step:()=>T('Moving the job…'),day_summary:()=>T('Putting the day together…'),job_cost:()=>T('Adding up the job cost…'),open_screen:()=>T('Opening…')};
 let status='';
 // 12/24 practice run (P17.evalRun): what a tool answers when nothing may be saved, sent or opened
-const DRY={remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),forget_word:()=>({ok:true,dry_run:true}),set_material_default:()=>({ok:true,dry_run:true}),add_job_note:()=>({ok:true,dry_run:true}),set_job_step:()=>({ok:true,dry_run:true}),
+const DRY={hold_order:()=>({ok:true,dry_run:true}),remember_word:i=>({ok:true,dry_run:true,phrase:MS.phrase(i.phrase)}),forget_word:()=>({ok:true,dry_run:true}),set_material_default:()=>({ok:true,dry_run:true}),add_job_note:()=>({ok:true,dry_run:true}),set_job_step:()=>({ok:true,dry_run:true}),
   open_job:()=>({ok:true,dry_run:true}),open_screen:()=>({ok:true,dry_run:true}),
   add_catalog_item:i=>{if(isLead()||!full())return TOOLS.add_catalog_item(i);const id='evalnew_'+(EV.news.length+1);EV.news.push({stock_id:id,name:String(i.name||''),cat:i.cat||'',unit:i.unit||''});return {ok:true,dry_run:true,stock_id:id,name:String(i.name||'')};}};
 /* P17.evalRun(lines, opts) — the manager's real-AI test. For each text: a FRESH conversation as the person signed in, the text is the first message,
@@ -814,8 +815,9 @@ async function send(text,extra){text=String(text||'').trim();if(!text||busy)retu
   }catch(e){if(left())return;if(EV)EV.err=e;log.push({who:'err',text:errText(e)});if(msgs.length&&msgs[msgs.length-1].role==='user'&&typeof msgs[msgs.length-1].content==='string')msgs.pop();}
   // 12/30: the material card of this turn goes under the counter's line about it (as on the approved pictures), and remembers that line for the amount buttons
   if(!EV&&!left()){const c=log.findIndex(x=>x.fresh),x=log[c];if(x){delete x.fresh;let a=-1;for(let k=log.length-1;k>c;k--)if(log[k].who==='ai'){a=k;break;}
-      if(a>=0&&x.state==='open'){x.msg=log[a];log.splice(c,1);log.push(x);}}}
-  busy=false;status='';render(true);if(EV)return;
+      if(a>=0&&x.state==='open'){x.msg=log[a];log.splice(c,1);log.push(x);}}
+    holdLast(1);}
+  busy=false;status='';render(true);if(EV)return;holdSave();
   if(talk||heard){const said=log.slice(P17._spoken).filter(x=>x.who==='ai').map(x=>x.text).join('. ');if(said)speak(said);}heard=false;P17._spoken=log.length;}
 // small, safe Markdown: **bold**, - bullets, 1. lists, line breaks
 function md(t){const L=E(t).split('\n');let h='',ul=false,ol=false;const close=()=>{if(ul){h+='</ul>';ul=false;}if(ol){h+='</ol>';ol=false;}};
@@ -871,23 +873,105 @@ P17.undo=id=>{id=String(id||'');const L=log.find(x=>x.undo===id);const done=t=>{
 const grow=()=>{const i=$('p17in');if(!i)return;i.style.height='auto';i.style.height=Math.min(160,i.scrollHeight)+'px';const s=$('p17send');if(s)s.classList.toggle('on',!!i.value.trim()||rec.on);};
 P17.go=()=>{if(rec.on){P17.mic();return;}const i=$('p17in');const v=i.value;i.value='';grow();send(v);};
 P17._run=async t=>{await send(t);};   // used by the practice set
-P17.clear=()=>{if(busy)return;P17.jobx();msgs=[];log=CTR?[hello()]:[];pend=[];render();};
+P17.clear=()=>{if(busy)return;P17.jobx();if(CTR){holdLeave();CTR.hid='';CTR.t=Date.now();}msgs=[];log=CTR?[hello()]:[];pend=[];render();};
 // ── 12/25: the counter — a second door to this same assistant, on the Material screen (Baruch, ideas 21 + 22). Owner, managers and office who may ask for
 //    material; not the crews. It is a conversation of its own: the person's normal chat is parked in CTR.keep and comes back when they leave. ──
 P17.canCounter=()=>{const m=M();try{return allowed()&&!!window.EX_REAL&&!!(window.EX_CFG||{}).ai&&!aiOff&&canRequestMat(m);}catch(e){return false;}};
 // the two buttons at the top of the Material screen ('' = not for this person). pick = what the old "new request" button runs; n = items already waiting on their list
 P17.door=(pick,n)=>!P17.canCounter()?'':'<div class="ctrd"><button class="ctrgo" onclick="P17.counter()"><span class="ctrmic">'+IC.mic+'</span><span class="ctrtx"><b>'+E(T('Tell the counter what you need'))+'</b><small>'+E(T('Talk or type, like at the supply house'))+'</small></span></button>'
-  +'<button class="ctrpick" onclick="'+pick+'"><span class="ctrtx">'+E(T('Pick the items myself'))+'</span>'+(n?'<span class="ctrn">'+n+'</span>':'')+'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button></div>';
+  +'<button class="ctrpick" onclick="'+pick+'"><span class="ctrtx">'+E(T('Pick the items myself'))+'</span>'+(n?'<span class="ctrn">'+n+'</span>':'')+'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>'+holdBoxes()+'</div>';
 P17.doorCss='.ctrd{position:relative;display:flex;flex-direction:column;gap:10px;margin:14px 0}.ctrd+.p11acts:empty{display:none}.ctrd button{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin:0;font-family:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}'
   +'.ctrd .ctrgo{background:var(--p11btn);color:var(--p11btnInk);border:0;border-radius:18px;padding:16px}.ctrd .ctrmic{width:46px;height:46px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:var(--p11btnInk);color:var(--p11btn)}'
   +'.ctrd .ctrtx{flex:1;min-width:0}.ctrd b{display:block;font-size:17px;font-weight:700;line-height:1.25}.ctrd small{display:block;font-size:13.5px;font-weight:400;line-height:1.3;margin-top:3px;opacity:.75}'
   +'.ctrd .ctrpick{background:var(--p11card);color:var(--p11ink);border:1px solid var(--p11line);border-radius:16px;padding:14px 16px;font-size:15px;font-weight:600;line-height:1.3}.ctrd .ctrpick svg{flex:none;color:var(--p11mut)}'
+  +'.ctrd .p17hold{border:1.5px solid #d99a00;background:rgba(240,180,0,.14);border-radius:16px;padding:13px 14px;margin-top:4px;min-width:0}.ctrd .p17hold:last-child{margin-bottom:2px}.ctrd .p17hcap{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;letter-spacing:.03em;line-height:normal;text-transform:uppercase;color:var(--p17hcap,#9a6b00)}.ctrd .p17hcap i{flex:none;width:9px;height:9px;border-radius:50%;background:#d99a00}'
+  +'.ctrd .p17hjob{font-size:16.5px;font-weight:700;line-height:normal;margin:6px 0 2px;color:var(--p11ink);overflow-wrap:anywhere}.ctrd .p17hit,.ctrd .p17hst{font-size:14px;font-weight:400;line-height:1.4;color:var(--p11mut);overflow-wrap:anywhere}.ctrd .p17hit{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}'
+  +'.ctrd .p17hact{display:flex;gap:9px;margin-top:11px}.ctrd .p17hact button{display:block;width:auto;min-width:0;min-height:45px;box-sizing:border-box;margin:0;font-family:inherit;font-size:15.5px;line-height:normal;text-align:center;white-space:nowrap;border-radius:12px;cursor:pointer}.ctrd .p17hact .p17hgo{flex:1;font-weight:700;padding:12px;border:0;background:var(--p11btn);color:var(--p11btnInk)}'
+  +'.ctrd .p17hact .p17hno{flex:none;font-weight:600;padding:12px 16px;border:1px solid var(--p11line);background:transparent;color:var(--p11ink)}.ctrd .p17hact .p17hno.on{font-size:14px;padding:12px;border-color:var(--p11redInk);color:var(--p11redInk)}:root{--p17hcap:#9a6b00}html[data-theme=dark]{--p17hcap:#f5c26b}'
   +'.ctrd .ctrn{flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;background:var(--p11red);color:#fff;font-size:12.5px}';
 const hello=()=>({who:'ai',text:CTR.site?T('What do you need for {job}?').replace('{job}',sname(CTR.site)):T('Hi {name}. What do you need?').replace('{name}',((M()||{}).name||'').split(' ')[0])});
 const ctrSent=()=>log.some(x=>x.kind==='create_material_request'&&x.state==='sent');
+// ── 1/1: an order that was not sent stays ("on hold"). 12/31 Shauly built a card for 38 Powder Horn, said "leave it on hold" and left the counter: the card
+//    was thrown away, and he had to say it all again. Now an open material card of a COUNTER conversation (never the assistant's own, never the practice run)
+//    is kept in D.ctrhold — a normal synced collection like D.aiwords, one record per unsent order:
+//    {id:'h_<emp>_<ts>', who, ts: started, upd: last save, site: job id or '', conv:{msgs,log,pend}, sum:{job, lines:[{q,u,t}]}}.
+//    The server shows a record only to its `who`; the phone shows it only to him too. It is NOT a request: nobody else sees it, nothing counts it.
+//    It is saved after every answer and every change on the card and when he leaves, and it is deleted when the card is sent, cancelled or empty. ──
+const holdAll=()=>{const A=D.ctrhold;if(!A||typeof A!=='object')return [];return (Array.isArray(A)?A:Object.keys(A).map(k=>A[k])).filter(r=>r&&/^[\w-]+$/.test(String(r.id))&&r.who&&r.conv&&typeof r.conv==='object');};
+const holdMine=()=>{const m=M();return m?holdAll().filter(r=>r.who===m.id).sort((a,b)=>(b.ts||0)-(a.ts||0)):[];};
+const holdCard=()=>{for(let i=log.length-1;i>=0;i--){const x=log[i];if(x.who==='draft'&&x.kind==='mat'&&x.state==='open')return x;}return null;};
+const matPaint=()=>{try{renderMat();}catch(e){}};
+const HOLD_KEEP=2000,HOLD_MAX=60,HOLD_BACK='[The person came back to this unsent order.';
+// what is kept of the conversation: the same messages, but a long tool answer (the whole item list can be 400,000 letters) is not carried along — the AI
+// reads the list again when it needs it. Never ends on a step the AI did not get an answer to, and a very long talk keeps its last 60 messages.
+function holdConv(){let ms=msgs.map(m=>!Array.isArray(m.content)?m:Object.assign({},m,{content:m.content.map(c=>c&&c.type==='tool_result'&&typeof c.content==='string'&&c.content.length>HOLD_KEEP?Object.assign({},c,{content:'{"note":"this older answer was not kept — call the tool again if you need it"}'}):c)}));
+  while(ms.length){const l=ms[ms.length-1];if(l.role==='assistant'&&Array.isArray(l.content)&&l.content.some(c=>c&&c.type==='tool_use'))ms=ms.slice(0,-1);else break;}
+  if(ms.length>HOLD_MAX){let k=ms.length-HOLD_MAX;while(k<ms.length&&!(ms[k].role==='user'&&typeof ms[k].content==='string'))k++;if(k<ms.length)ms=ms.slice(k);}
+  const lg=log.map(x=>{const o=Object.assign({},x);delete o.fresh;delete o.saving;delete o.mv;if(o.msg){const k=log.indexOf(o.msg);if(k>=0)o.mi=k;}delete o.msg;return o;});
+  const c=JSON.parse(JSON.stringify({msgs:ms,log:lg,pend}));c.log.forEach(x=>{if(x.d&&Array.isArray(x.d.items))x.d.items.forEach(it=>{delete it.ed;});});return c;}
+function holdPut(r){if(!D.ctrhold||typeof D.ctrhold!=='object')D.ctrhold={};const A=D.ctrhold;if(Array.isArray(A)){const i=A.findIndex(z=>z&&z.id===r.id);if(i>=0)A[i]=r;else A.push(r);}else A[r.id]=r;}
+function holdDrop(id){const A=D.ctrhold;if(!id||!A||typeof A!=='object')return false;let had=false;
+  if(Array.isArray(A)){const i=A.findIndex(z=>z&&z.id===id);if(i>=0){A.splice(i,1);had=true;}}else if(A[id]){delete A[id];had=true;}
+  if(had){save();matPaint();}return had;}
+let holdT=null;
+const holdSig=o=>JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,q)=>{a[q]=v[q];return a;},{}):v);   // the same whatever order the server gives the fields back in
+// save now. Returns the record when this conversation has an unsent card, null when it has none (then nothing of it is kept).
+function holdSave(){clearTimeout(holdT);holdT=null;if(!CTR||EV)return null;const m=M(),x=holdCard();if(!m)return null;
+  if(!x||!x.d.items.length){holdGone();return null;}
+  const fresh=!CTR.hid;if(fresh)CTR.hid='h_'+m.id+'_'+CTR.t;const old=holdAll().find(r=>r.id===CTR.hid),d=x.d;
+  const r={id:CTR.hid,who:m.id,ts:CTR.t,upd:Date.now(),site:d.job_id||'',conv:holdConv(),sum:{job:noJob(d)?'':String(d.where||''),lines:d.items.map(it=>({q:String(it.q),u:it.u||'pc',t:String(it.t)}))}};
+  if(old&&old.who===r.who&&old.site===r.site&&holdSig(old.conv)===holdSig(r.conv)&&holdSig(old.sum)===holdSig(r.sum))return old;   // nothing changed: nothing is sent again
+  holdPut(r);save();if(fresh||!old)matPaint();return r;}
+const holdSoon=()=>{clearTimeout(holdT);holdT=setTimeout(holdSave,400);};
+// the card was changed by the person: the yellow "Saved" line goes away (it comes back when they say "hold it" again), and the change is saved
+function holdTouch(x,drawn){if(!CTR||EV||!x||x.kind!=='mat'||x.state!=='open')return;if(x.hold){delete x.hold;if(!drawn){const e=document.querySelector('#p17list .p17holdl');if(e)e.remove();}}holdSoon();}
+// sent or cancelled: nothing is left behind, here and on his other devices
+function holdGone(){if(!CTR||!CTR.hid)return;const id=CTR.hid;CTR.hid='';CTR.t=Date.now();holdDrop(id);}   // what he orders next in this talk is a new order, started now
+// he leaves the counter (X, another screen, a new chat): saved, and he is told where it is
+function holdLeave(){const r=holdSave();if(r){matPaint();try{toast(T('Saved. It is on the Material page, not sent yet.'));}catch(e){}}return r;}
+// the AI's tool: "leave it on hold", "not yet", "I'll tell you if I need more"
+function holdMark(){const x=holdCard();if(!x||!x.d.items.length)return {ok:false,error:'there is no open material card to hold'};
+  if(!CTR||EV)return {ok:true,saved:false,not_sent:true,next:'The card stays on this screen and nothing is sent until they tap Send — say just that in one short line. Do not say it is saved for later.'};
+  x.hold=x.mv=true;return {ok:true,saved:true,not_sent:true,next:'Say the one line of M20. Do not call create_material_request again for it, and do not say it was sent.'};}
+// the held card sits at the end of the talk, under the counter's line about it (as on the approved picture) — its amount buttons stay with their own line
+function holdLast(said){const x=holdCard();if(!x||(said&&!x.mv))return;delete x.mv;const c=log.indexOf(x);if(c<log.length-1){log.splice(c,1);log.push(x);}}
+const HOLDL=()=>'<div class="p17holdl"><i></i><span><b>'+E(T('Saved, not sent yet.'))+'</b> '+E(T('It stays here until you tap Send or Cancel.'))+'</span></div>';
+// the job of an unsent order as the Material page names jobs (the part before the first comma); '' = no job yet, or a job that is gone
+const holdJobOk=id=>!!id&&jobsAll().some(s=>s.id===id&&s.stage!=='lost');
+const holdJob=r=>{const j=r.site?(holdJobOk(r.site)?sname(r.site):''):String((r.sum||{}).job||'');return String(j||'').split(',')[0].trim();};
+let holdArm={id:'',at:0,tm:null};
+const isMatMan=m=>!!m&&(m.id==='o2'||/menachem/i.test(m.name||''));
+// the yellow boxes on the Material page, under the two buttons of the door: one per unsent order of THIS person, newest first
+function holdBoxes(){let L=[];try{L=holdMine();}catch(e){}if(!L.length)return '';const m=M(),today=dk(Date.now());
+  return L.map(r=>{const S=r.sum||{},ln=Array.isArray(S.lines)?S.lines:[],job=holdJob(r),id=E(r.id),arm=holdArm.id===r.id&&Date.now()<holdArm.at+4000;
+    const its=ln.slice(0,3).map(l=>l.q+' '+l.t).join(', ')+(ln.length>3?', '+T('+{n} more').replace('{n}',ln.length-3):'');
+    const tm=hm(r.ts).replace(/\.$/,''),st=(dk(r.ts)===today?T('Started today {time}.').replace('{time}',tm):T('Started {date}, {time}.').replace('{date}',jobDate(r.ts)).replace('{time}',tm))+(isMatMan(m)?'':' '+T('Menachem has not got it.'));
+    return '<div class="p17hold"><div class="p17hcap"><i></i>'+E(T('Not sent yet'))+'</div><div class="p17hjob">'+E(job||T('No job yet'))+'</div><div class="p17hit">'+E(its)+'</div><div class="p17hst">'+E(st)+'</div>'
+      +'<div class="p17hact"><button class="p17hgo" onclick="P17.hold(\''+id+'\')">'+E(T('Continue'))+'</button><button class="p17hno'+(arm?' on':'')+'" onclick="P17.holdNo(\''+id+'\',this)">'+E(T(arm?'Tap again to cancel':'Cancel it'))+'</button></div></div>';}).join('');}
+// "Cancel it": no new screen — the button asks for a second tap for 4 seconds
+P17.holdNo=(id,b)=>{const m=M(),r=holdAll().find(z=>z.id===id);if(!m||!r||r.who!==m.id)return;const now=Date.now();
+  if(holdArm.id===id&&now<holdArm.at+4000){if(now<holdArm.at+300)return;clearTimeout(holdArm.tm);holdArm={id:'',at:0,tm:null};holdDrop(id);try{toast(T('Cancelled.'));}catch(e){}return;}
+  clearTimeout(holdArm.tm);const off=()=>{holdArm={id:'',at:0,tm:null};matPaint();};holdArm={id,at:now,tm:setTimeout(off,4000)};
+  try{const root=b&&b.getRootNode?b.getRootNode():document;root.querySelectorAll('.p17hno.on').forEach(z=>{z.classList.remove('on');z.textContent=T('Cancel it');});b.classList.add('on');b.textContent=T('Tap again to cancel');}catch(e){matPaint();}};
+// "Continue": the counter opens with that conversation exactly as it was, plus one line from the app, and the AI is told with the next message
+P17.hold=id=>{const m=M(),r=holdAll().find(z=>z.id===id);if(!m||!r||r.who!==m.id||!P17.canCounter())return;if(busy||EV){toast(T('The assistant is still answering — try again in a moment.'));return;}
+  if(CTR)leaveCounter();build();let c;try{c=JSON.parse(JSON.stringify(r.conv));}catch(e){c={};}const L=Array.isArray(c.log)?c.log.filter(x=>x&&typeof x==='object'):[];
+  L.forEach(x=>{if(x.mi!=null){x.msg=L[x.mi]||null;delete x.mi;}if(x.undo&&/^@[xc]:/.test(x.undo))x.undo=null;});   // an Undo that only this phone's memory knew is gone after a restart
+  const i=$('p17in');CTR={site:'',keep:convNow(),typed:i.value,hid:r.id,t:r.ts};i.value='';convPut({msgs:Array.isArray(c.msgs)?c.msgs:[],log:L,pend:Array.isArray(c.pend)?c.pend.filter(p=>typeof p==='string'):[],t0:0});
+  const x=holdCard();if(!x||!Array.isArray(x.d.items)||!x.d.items.length){const k=CTR.keep,ty=CTR.typed;CTR=null;convPut(k);i.value=ty;holdDrop(r.id);P17.counter();return;}   // a record without its card: nothing to continue
+  const d=x.d;let lost=false;if(d.job_id&&!holdJobOk(d.job_id)){d.job_id='';d.address='';d.where='';lost=true;pend=pend.filter(p=>p.indexOf('[The person chose the job on the card: ')!==0);}   // the job is gone since: the card asks for it again
+  holdLast();for(let k=log.length-1;k>=0;k--)if(log[k].who==='ai'){if(log[k].wb)log.splice(k,1);break;}   // he left and came back again: one welcome line, not a pile
+  const job=noJob(d)?'':String(d.where||'').split(',')[0].trim(),tm=whenTxt2(r.ts);
+  log.splice(log.indexOf(x),0,{who:'ai',wb:true,text:(job?T('**Welcome back.** Your order for {job} from {time} is still here, not sent. What else do you need?').replace('{job}',job):T('**Welcome back.** Your order from {time} is still here, not sent. What else do you need?')).replace('{time}',tm)});
+  pend=pend.filter(p=>p.indexOf(HOLD_BACK)!==0);pend.push(HOLD_BACK+' The card still holds: '+d.items.map(it=>it.q+' '+(it.u||'pc')+' '+it.t).join('; ')+'; job: '+(noJob(d)?'none'+(lost?' (the job they chose before is no longer in the app — the card asks for it again)':''):d.where)+'. Keep adding to the SAME card.]');
+  P17._spoken=log.length;screen();};
+// the phone is put away or the app is closed while the counter is open: what is typed in a box of the card is taken, and the order is saved
+function holdBg(){try{if(!CTR||EV)return;const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest&&a.closest('#p17list .p17drow'))a.dispatchEvent(new Event('change',{bubbles:true}));holdSave();}catch(e){}}
+try{document.addEventListener('visibilitychange',()=>{if(document.hidden)holdBg();});window.addEventListener('pagehide',holdBg);}catch(e){}
+P17._hold=()=>({all:holdAll(),mine:holdMine(),id:CTR?CTR.hid:null});
 P17.counter=site=>{if(!P17.canCounter()||CTR)return;if(busy||EV){toast(T('The assistant is still answering — try again in a moment.'));return;}
-  build();const i=$('p17in');CTR={site:site&&jobsAll().some(s=>s.id===site)?site:'',keep:convNow(),typed:i.value};i.value='';convPut({msgs:[],log:[hello()],pend:[],t0:0});P17._spoken=log.length;screen();};
-function leaveCounter(){P17.jobx();if(!CTR)return;if(rec.on)stopRec(false);const c=CTR;CTR=null;convPut(c.keep);busy=heard=false;status='';P17._spoken=log.length;const i=$('p17in');if(i)i.value=c.typed;}
+  build();const i=$('p17in');CTR={site:site&&jobsAll().some(s=>s.id===site)?site:'',keep:convNow(),typed:i.value,hid:'',t:Date.now()};i.value='';convPut({msgs:[],log:[hello()],pend:[],t0:0});P17._spoken=log.length;screen();};
+function leaveCounter(){P17.jobx();if(!CTR)return;if(rec.on)stopRec(false);holdLeave();const c=CTR;CTR=null;convPut(c.keep);busy=heard=false;status='';P17._spoken=log.length;const i=$('p17in');if(i)i.value=c.typed;}
 P17.open=()=>{if(!allowed())return;leaveCounter();screen();};
 function screen(){build();paintSpk();try{$('p17ttl').textContent=CTR?T('Order material'):LG()==='es'?'Asistente Electrix':'Electrix Assistant';$('p17lis').lastChild.textContent=T('Listening… talk as long as you want, then tap ■');}catch(e){}try{$('p17in').placeholder=T(CTR?'Say or type what you need…':'Ask anything, or tell me what to do…');grow();}catch(e){}$('p17').classList.remove('hid');render(true);setTimeout(()=>{try{$('p17in').focus();}catch(e){}},150);}
 P17.close=()=>{try{speechSynthesis.cancel();}catch(e){}if(rec.on)stopRec(false);const c=!!CTR,sent=c&&ctrSent();closeAsk();if(!c)return;
@@ -926,7 +1010,8 @@ function build(){if($('p17'))return;const o=document.createElement('div');o.id='
     +'<div class="p17foot"><div class="p17comp" id="p17comp"><div class="p17lis" id="p17lis" hidden><span class="p17dot"></span>'+E(T('Listening… talk as long as you want, then tap ■'))+'</div>'
     +'<textarea id="p17in" data-nomic="1" rows="1" oninput="P17._g()" onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();P17.go();}"></textarea>'
     +'<div class="p17bar"><button class="p17ib p17mic" id="p17mic" onclick="P17.mic()" aria-label="talk">'+IC.mic+'</button><span style="flex:1"></span><button class="p17send" id="p17send" onclick="P17.go()" aria-label="send">'+IC.up+'</button></div></div></div>';
-  document.body.appendChild(o);}
+  document.body.appendChild(o);
+  o.addEventListener('input',e=>{const n=e.target;if(!CTR||!n||!n.matches||!n.matches('#p17list .p17draft>input.p17dnote'))return;const x=holdCard();if(x){x.d.note=n.value;holdTouch(x);}});}
 P17._g=()=>grow();
 const css=document.createElement('style');css.textContent=
  '#p17{--a-bg:#faf9f7;--a-ink:#1f1e1c;--a-mute:#77746d;--a-line:#e7e4dd;--a-user:#efece6;--a-card:#fff;--a-acc:var(--blue-mid,#d93a2b);position:fixed;inset:0;z-index:260;background:var(--a-bg);color:var(--a-ink);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}'
@@ -947,6 +1032,7 @@ const css=document.createElement('style');css.textContent=
 +'.p17card{display:flex;align-items:center;gap:10px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:10px 12px;font-size:14.5px}.p17ci{width:32px;height:32px;border-radius:9px;background:var(--a-user);display:inline-flex;align-items:center;justify-content:center;color:var(--a-acc);flex:none}.p17ct{flex:1;min-width:0}.p17bad{color:var(--red,#b42318)}'
 +'.p17who{font-size:11.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--a-mute);line-height:1.4;margin-bottom:2px}.p17back{font:inherit;font-size:15.5px;font-weight:600;width:100%;padding:13px;border-radius:14px;border:1px solid var(--a-line);background:var(--a-card);color:var(--a-ink);cursor:pointer}'
 +'.p17lnk{border:0;background:transparent;color:var(--a-acc);font-weight:600;font-size:14px;padding:6px}'
++'.p17holdl{display:flex;align-items:center;gap:8px;border:1.5px solid #d99a00;background:rgba(240,180,0,.14);border-radius:10px;padding:8px 11px;font-size:13.5px;line-height:1.3;color:var(--a-ink);margin:2px 0 4px}.p17holdl b{font-weight:700}.p17holdl i{flex:none;width:9px;height:9px;border-radius:50%;background:#d99a00}'
 +'.p17st{display:flex;align-items:center;gap:10px;color:var(--a-mute);font-size:14.5px}.p17spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--a-line);border-top-color:var(--a-acc);animation:p17r .8s linear infinite}@keyframes p17r{to{transform:rotate(360deg)}}'
 +'.p17home{max-width:560px;margin:0 auto;padding:12vh 22px 20px;text-align:center}.p17mark{color:var(--a-acc);margin-bottom:10px}.p17hi{font-size:27px;font-weight:600;letter-spacing:-.3px;margin-bottom:6px}.p17sub{color:var(--a-mute);font-size:15px;margin-bottom:24px}'
 +'.p17sug{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}.p17sug button{display:flex;align-items:center;gap:9px;background:var(--a-card);border:1px solid var(--a-line);border-radius:14px;padding:12px;color:var(--a-ink);font-size:14.5px;line-height:1.25;cursor:pointer}.p17sug span{color:var(--a-acc);display:inline-flex}'
@@ -971,6 +1057,10 @@ try{Object.assign(ES,{"Tell the counter what you need":"Diga en el mostrador lo 
     "{new} in place of {old}":"{new} en lugar de {old}","added {item}":"se agregó {item}","{item} came off":"se quitó {item}","+{n} more":"+{n} más","changed a material request":"cambió un pedido de material","undid the change":"deshizo el cambio","Change undone":"Cambio deshecho",
     "Menachem already ordered it ({who}) — nothing was changed.":"Menachem ya lo pidió ({who}) — no se cambió nada.","Menachem already ordered it — nothing was changed.":"Menachem ya lo pidió — no se cambió nada.","Preparing the change…":"Preparando el cambio…","Note":"Nota","new address":"dirección nueva"};
   Object.keys(Z).forEach(k=>{if(!ES[k])ES[k]=Z[k];});if(!ES["Which job?"])ES["Which job?"]="¿Para qué trabajo?";if(!ES["Garage stock"])ES["Garage stock"]="Inventario garaje";}catch(e){}
+try{const H={"Not sent yet":"Todavía sin enviar","Continue":"Continuar","Cancel it":"Cancelarlo","Tap again to cancel":"Toque otra vez","Cancelled.":"Cancelado.","Started today {time}.":"Empezado hoy {time}.","Started {date}, {time}.":"Empezado el {date}, {time}.","Menachem has not got it.":"Menachem todavía no lo recibió.",
+  "Saved. It is on the Material page, not sent yet.":"Guardado. Está en la página de Material, todavía sin enviar.","Saved, not sent yet.":"Guardado, todavía sin enviar.","It stays here until you tap Send or Cancel.":"Se queda aquí hasta que toque Enviar o Cancelar.",
+  "**Welcome back.** Your order for {job} from {time} is still here, not sent. What else do you need?":"**Hola de nuevo.** Su pedido para {job} de {time} sigue aquí, sin enviar. ¿Qué más necesita?","**Welcome back.** Your order from {time} is still here, not sent. What else do you need?":"**Hola de nuevo.** Su pedido de {time} sigue aquí, sin enviar. ¿Qué más necesita?"};
+  Object.keys(H).forEach(k=>{if(!ES[k])ES[k]=H[k];});}catch(e){}
 try{Object.assign(ES,{"You said":"Usted dijo","not sure — Menachem will check":"no estoy seguro — Menachem lo revisa","Not sure — check":"No seguro — revisar","Remembered":"Aprendido","Forgot":"Olvidado","Tap an item to change it":"Toque un artículo para cambiarlo"});if(!ES["New item"])ES["New item"]="Artículo nuevo";}catch(e){}
 try{Object.assign(ES,{"from {crew}":"de {crew}","from {time}":"desde {time}","start of day":"inicio del día","now":"ahora","Then back with {crew}":"Después, de vuelta con {crew}","Saving…":"Guardando…","This day is a day off.":"Este día es día libre.",
   "Not sent yet — it goes out when the phone is online":"Aún no se envió — sale cuando el teléfono tenga señal","Not saved — someone else changed this day first. Look at the Schedule and ask again.":"No se guardó — otra persona cambió este día primero. Mire el Horario y pida otra vez.",
